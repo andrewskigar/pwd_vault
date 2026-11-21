@@ -23,3 +23,14 @@ func restrictDir(path string) error {
 	}
 	return nil
 }
+
+// exposedToOthers reports whether path grants its group or others any
+// permission bit. Only the file is judged, not its directory; a file that
+// cannot be stat'ed is not reported.
+func exposedToOthers(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	return info.Mode().Perm()&0o077 != 0
+}

@@ -46,6 +46,19 @@ In short:
   - Elsewhere: mode `0600` for the file and `0700` for the vault directory.
   - Only the vault's own directory, and only if save_pwd created it, gets
     owner-only rights; existing directories are left untouched.
+- **Exposure warning**: after the master password unlocks the vault, `get`,
+  `list`, `add`, `update` and `delete` print one `save_pwd: warning: ...` line
+  on stderr if other accounts can read the vault file (for example after a
+  copy, a restore from backup or a sync tool):
+  - Windows: the file's DACL has an allow entry for anyone other than you,
+    SYSTEM and BUILTIN\Administrators (inherited or explicit).
+  - Elsewhere: the mode has any group or other bit set (`mode & 077`).
+  - The warning is all it does: stdout, the exit code and the result are
+    unchanged, and read commands never change the file. The next command that
+    saves (any `add`, `update` or `delete`) rewrites the file owner-only. On
+    Unix you can also run the `chmod 600` the warning names.
+  - A wrong master password shows only the usual unlock error, never the
+    warning.
 - **Symlinks**: if the vault path is a symlink, saves follow it and replace the
   target, so the link survives (useful for vaults kept in a synced folder).
 - **No secrets on the command line**: the master password and entry passwords
@@ -427,6 +440,11 @@ These are accepted trade-offs, documented in
 - No key-file unlock in v1 (the header reserves a field for it).
 - On volumes without ACL support (FAT/exFAT) on Windows, the vault is written
   without an ACL.
+- The exposure warning only reports: read commands (`get`, `list`) never
+  chmod or rewrite the vault, so it keeps warning until a command saves or
+  you fix the permissions yourself. Only the vault file is judged, not the
+  permissions of its directory. On FAT/exFAT, or when the mode or ACL cannot
+  be read, there is no warning.
 - Hardlinks and Windows junctions are not handled specially. The symlink target
   is resolved once per save, so retargeting it mid-save requires write access to
   the vault directory, which is outside the threat model.

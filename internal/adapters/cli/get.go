@@ -43,8 +43,11 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 }
 
 func runGet(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword, name domain.Name, opts getOptions) error {
-	svc := app.NewService(d.NewStore(path), d.Clock)
-	e, err := svc.Get(cmd.Context(), mp, name)
+	store := d.NewStore(path)
+	e, err := app.NewService(store, d.Clock).Get(cmd.Context(), mp, name)
+	// Before the error is handled: Exposed is false unless the unlock
+	// succeeded, so only a found or missing entry can follow a warning.
+	warnIfExposed(d.Streams.Err, store, path)
 	if err != nil {
 		return entryFailure(err, path, name)
 	}

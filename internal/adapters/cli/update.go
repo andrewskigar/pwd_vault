@@ -86,10 +86,12 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			// Unlock and find the entry before asking for or generating the new
 			// password, so a wrong master password, a missing vault or a missing
 			// entry fails before the user types more.
-			sess, err := app.NewService(d.NewStore(path), d.Clock).Open(cmd.Context(), mp)
+			store := d.NewStore(path)
+			sess, err := app.NewService(store, d.Clock).Open(cmd.Context(), mp)
 			if err != nil {
 				return entryFailure(err, path, name)
 			}
+			warnIfExposed(d.Streams.Err, store, path)
 			if _, err := sess.Find(name); err != nil {
 				return entryFailure(err, path, name)
 			}

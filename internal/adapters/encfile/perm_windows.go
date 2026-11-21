@@ -3,6 +3,8 @@ package encfile
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -73,4 +75,95 @@ func fullControl(sid *windows.SID, kind windows.TRUSTEE_TYPE, inheritance uint32
 			TrusteeValue: windows.TrusteeValueFromSID(sid),
 		},
 	}
+}
+
+// exposedToOthers reports whether path's DACL lets an account other than the
+// current user, SYSTEM and BUILTIN\Administrators access the file. Any failure
+// to read the volume, the DACL or the trusted SIDs reports false. Volumes that
+// keep no ACLs (FAT/exFAT) report a NULL DACL for every file, which no save
+// can restrict, so they report false too instead of warning on every command.
+func exposedToOthers(path string) bool {
+	if !keepsACLs(path) {
+		return false
+	}
+	trusted, err := trustedSIDs()
+	if err != nil {
+		return false
+	}
+	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return false
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return false
+	}
+	return daclExposes(dacl, trusted)
+}
+
+// keepsACLs reports whether the volume holding path stores ACLs at all.
+func keepsACLs(path string) bool {
+	name, err := windows.UTF16FromString(path)
+	if err != nil {
+		return false
+	}
+	// The volume root is a prefix of path plus a trailing separator, so this
+	// buffer always fits it.
+	root := make([]uint16, len(name)+windows.MAX_PATH)
+	if err := windows.GetVolumePathName(&name[0], &root[0], uint32(len(root))); err != nil {
+		return false
+	}
+	var flags uint32
+	if err := windows.GetVolumeInformation(&root[0], nil, 0, nil, nil, &flags, nil, 0); err != nil {
+		return false
+	}
+	return flags&windows.FILE_PERSISTENT_ACLS != 0
+}
+
+// trustedSIDs are the accounts whose access does not count as exposure: the
+// current user and SYSTEM, which restrictFile grants, and
+// BUILTIN\Administrators. Administrators are tolerated because the default
+// DACL every profile folder passes on includes them, so warning about them
+// would fire for nearly every copied or restored vault, and an administrator
+// can take any file anyway.
+func trustedSIDs() ([]*windows.SID, error) {
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return nil, fmt.Errorf("current user: %w", err)
+	}
+	system, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	if err != nil {
+		return nil, fmt.Errorf("SYSTEM account: %w", err)
+	}
+	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		return nil, fmt.Errorf("administrators group: %w", err)
+	}
+	return []*windows.SID{user.User.Sid, system, admins}, nil
+}
+
+// daclExposes is the exposure rule. A NULL DACL grants everyone full access.
+// Otherwise only allow ACEs that apply to the file itself count: an
+// inherit-only ACE affects only children, and deny ACEs and other ACE types
+// never widen access, so they are ignored. An unreadable ACE ends the check
+// with false, like any other failure to make it.
+func daclExposes(acl *windows.ACL, trusted []*windows.SID) bool {
+	if acl == nil {
+		return true
+	}
+	for i := range uint32(acl.AceCount) {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(acl, i, &ace); err != nil {
+			return false
+		}
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE || ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 {
+			continue
+		}
+		// The SID is stored inline, starting at SidStart.
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		if !slices.ContainsFunc(trusted, sid.Equals) {
+			return true
+		}
+	}
+	return false
 }

@@ -48,6 +48,9 @@ type Store struct {
 	// nil until then. It is a change detector, not a secret: every save uses a
 	// fresh salt and nonce, so any other writer's commit changes the bytes.
 	version *[sha256.Size]byte
+	// exposed records whether other accounts could read the vault file when
+	// this store last loaded it successfully.
+	exposed bool
 }
 
 // New returns a store for path that encrypts with p.
@@ -129,6 +132,7 @@ func (s *Store) abandon(cause error) error {
 // Load decrypts the vault. Every problem with the file's content yields the
 // same app.ErrUnlock, so a wrong password and tampering look alike.
 func (s *Store) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, error) {
+	s.exposed = false
 	if err := ctx.Err(); err != nil {
 		return domain.Vault{}, err
 	}
@@ -156,7 +160,26 @@ func (s *Store) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, 
 	// in which the version and the loaded vault could disagree.
 	sum := sha256.Sum256(raw)
 	s.version = &sum
+	// Judged only after the unlock succeeded, so a wrong password learns
+	// nothing about the file's permissions.
+	s.exposed = s.targetExposed()
 	return v, nil
+}
+
+// Exposed reports whether the vault file this store last loaded successfully
+// could be read by other accounts when it was loaded. It is false before a
+// successful Load, after a failed one, and whenever the check could not be made.
+func (s *Store) Exposed() bool { return s.exposed }
+
+// targetExposed judges the file a symlinked vault path points to, since the
+// link's own permissions say nothing about who can read the vault. It costs a
+// stat or a volume and ACL query, and never runs the KDF.
+func (s *Store) targetExposed() bool {
+	target, err := s.target()
+	if err != nil {
+		return false
+	}
+	return exposedToOthers(target)
 }
 
 // readLimited checks the size before reading, so an oversize file is
