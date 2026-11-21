@@ -503,65 +503,25 @@ func TestCopyClearsBeforeFailingWhenStdoutCannotBeWritten(t *testing.T) {
 	h.assertNoPasswordPrinted(t)
 }
 
-func TestCopyRefusesAPasswordThePlatformWouldMangle(t *testing.T) {
+// TestCopyRefusesAPasswordWithANULByte covers the only uncopyable password a
+// vault can hold: entry passwords are valid UTF-8 by construction, but NUL is
+// stored as is and CF_UNICODETEXT would cut the text at it.
+func TestCopyRefusesAPasswordWithANULByte(t *testing.T) {
 	const refusal = "save_pwd: this password cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field password\n"
-	t.Run("NUL byte", func(t *testing.T) {
-		path := newVault(t)
-		add := newVaultHarness(t).withStdin(masterPassword + "\n" + "pw\x00with-nul\n")
-		if code := add.run(t, "--password-stdin", "--vault", path, "add", "nul"); code != 0 {
-			t.Fatalf("add exit = %d (stderr %q)", code, add.stderr.String())
-		}
-		h := newCopyHarness(t, masterPassword)
-
-		code := h.run(t, "--vault", path, "get", "nul", "--copy")
-
-		assertFailure(t, h.vaultHarness, code, "cannot be copied safely")
-		if got := h.stderr.String(); got != refusal {
-			t.Fatalf("stderr = %q, want %q", got, refusal)
-		}
-		h.assertClipboardUntouched(t)
-	})
-	t.Run("invalid UTF-8", func(t *testing.T) {
-		// The vault's JSON payload turns invalid UTF-8 from a stdin line into
-		// U+FFFD on save, so the entry is served by the store as another
-		// writer of the format could have stored it.
-		path := vaultWithGithub(t)
-		h := newCopyHarness(t, masterPassword)
-		h.hookLoad(func(v *domain.Vault) { replaceGithubPassword(t, v, "pw\xff\xfe") })
-
-		code := h.run(t, "--vault", path, "get", "github", "--copy")
-
-		assertFailure(t, h.vaultHarness, code, "cannot be copied safely")
-		if got := h.stderr.String(); got != refusal {
-			t.Fatalf("stderr = %q, want %q", got, refusal)
-		}
-		h.assertClipboardUntouched(t)
-	})
-}
-
-func replaceGithubPassword(t *testing.T, v *domain.Vault, password string) {
-	t.Helper()
-	name, err := domain.NewName("github")
-	if err != nil {
-		t.Fatalf("NewName: %v", err)
+	path := newVault(t)
+	add := newVaultHarness(t).withStdin(masterPassword + "\n" + "pw\x00with-nul\n")
+	if code := add.run(t, "--password-stdin", "--vault", path, "add", "nul"); code != 0 {
+		t.Fatalf("add exit = %d (stderr %q)", code, add.stderr.String())
 	}
-	e, err := v.Get(name)
-	if err != nil {
-		t.Fatalf("Get github: %v", err)
+	h := newCopyHarness(t, masterPassword)
+
+	code := h.run(t, "--vault", path, "get", "nul", "--copy")
+
+	assertFailure(t, h.vaultHarness, code, "cannot be copied safely")
+	if got := h.stderr.String(); got != refusal {
+		t.Fatalf("stderr = %q, want %q", got, refusal)
 	}
-	pw, err := domain.NewPassword(password)
-	if err != nil {
-		t.Fatalf("NewPassword: %v", err)
-	}
-	f := e.Fields()
-	f.Password = pw
-	changed, err := domain.NewEntry(f)
-	if err != nil {
-		t.Fatalf("NewEntry: %v", err)
-	}
-	if err := v.Replace(changed); err != nil {
-		t.Fatalf("Replace: %v", err)
-	}
+	h.assertClipboardUntouched(t)
 }
 
 func TestCopyUsageErrorsBeforeAnyAccess(t *testing.T) {

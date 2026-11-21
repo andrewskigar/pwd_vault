@@ -226,6 +226,14 @@ A generated password is never printed by `add`; use the hint to view it. Adding
 a name that already exists (in any case) fails with
 `save_pwd: entry "Bank" already exists`.
 
+The entry password, username, URL and notes must be valid UTF-8, whether they
+come from a flag, a stdin line or a prompt. Anything else is a usage error
+(exit 2) and nothing is saved, for example
+`save_pwd: password must be valid UTF-8: invalid input`; the value itself is
+never printed. A bad `--username`, `--url` or `--notes` is rejected before any
+prompt. NUL bytes are allowed and stored exactly. The same rules apply to
+`update`.
+
 ### get
 
 `save_pwd get <name> [flags]`: print an entry, with the password masked.
@@ -308,9 +316,11 @@ Clipboard cleared.
   before anything is printed. A failure to clear exits 1 with
   `save_pwd: could not clear clipboard: <reason>`, even after Ctrl+C, because
   the password is still on the clipboard.
-- A password containing a NUL byte or invalid UTF-8 (possible only through
-  `--password-stdin`) is refused with exit 1, because the clipboard would not
-  hold it exactly; use `--field password` for it.
+- A password containing a NUL byte is refused with exit 1, because the
+  clipboard would not hold it exactly; use `--field password` or `--show` for
+  it. Such a password can only come from a `--password-stdin` line (the hidden
+  prompt drops control bytes). Entry passwords are always valid UTF-8, since
+  anything else is rejected when it is entered.
 - `--copy` with `--field`, `--json` or `--show`, `--clear-after` without
   `--copy`, and a `--clear-after` of 0 or less or over `10m` are usage errors
   (exit 2), so the clear can never be turned off.
@@ -489,6 +499,9 @@ this order:
 - A trailing `\r` is stripped, so CRLF input works.
 - An empty or missing secret line is an error:
   `save_pwd: no password provided on stdin`.
+- An entry password or notes line that is not valid UTF-8 is a usage error
+  (exit 2): nothing is saved and no later line is read after a rejected
+  password. NUL bytes are kept.
 - The notes line is one line and is read last, after every secret the command
   already reads, so adding `--notes-stdin` never moves the other lines. An
   empty or missing notes line means empty notes: `add` stores none and `update`
@@ -568,7 +581,7 @@ printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].nam
 |------|---------|
 | `0`  | success |
 | `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), I/O error |
-| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length or `--clear-after`, conflicting or missing flags |
+| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length or `--clear-after`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin or a prompt), conflicting or missing flags |
 | `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
@@ -619,6 +632,13 @@ These are accepted trade-offs, documented in
   have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.
   Notes read with `--notes-stdin` are wiped as bytes but then kept as a Go
   string like every other entry field.
+- Entry passwords, usernames, URLs and notes must be valid UTF-8 (exit 2
+  otherwise), because the vault stores them as JSON text. Versions before this
+  rule saved invalid bytes as U+FFFD without a warning; such entries
+  still open and keep the U+FFFD, and save_pwd cannot restore the original
+  bytes. On Windows, a flag value with an unpaired UTF-16 surrogate reaches
+  save_pwd already turned into U+FFFD by the Go runtime, so it cannot be
+  detected and is stored as U+FFFD.
 - `passwd` re-encrypts only the vault file at the vault path. Older copies of
   it (backups, sync-folder versions, snapshots, a copy on another machine)
   still open with the old master password, and `passwd` does not touch them.

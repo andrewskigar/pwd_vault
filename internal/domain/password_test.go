@@ -92,3 +92,36 @@ func TestNewPasswordRejectsInvalidValues(t *testing.T) {
 		t.Fatalf("NewPassword(1024 bytes) error = %v, want nil", err)
 	}
 }
+
+func TestNewPasswordRejectsInvalidUTF8WithoutEchoingIt(t *testing.T) {
+	_, err := domain.NewPassword("pw\xffend")
+
+	if !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("NewPassword(invalid UTF-8) error = %v, want ErrInvalid", err)
+	}
+	if got, want := err.Error(), "password must be valid UTF-8: invalid input"; got != want {
+		t.Fatalf("error = %q, want %q", got, want)
+	}
+}
+
+func TestNewPasswordKeepsAnyValidUTF8Exactly(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{name: "multi-byte", value: "pässwörd-日本"},
+		{name: "replacement character", value: "pw\uFFFD\uFFFDend"},
+		{name: "NUL byte", value: "ab\x00cd"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pw, err := domain.NewPassword(tt.value)
+			if err != nil {
+				t.Fatalf("NewPassword(%q) error = %v, want nil", tt.value, err)
+			}
+			if pw.Reveal() != tt.value {
+				t.Fatalf("Reveal() = %q, want %q", pw.Reveal(), tt.value)
+			}
+		})
+	}
+}

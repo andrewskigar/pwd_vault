@@ -26,7 +26,7 @@ One public API on every OS: `New(lookupEnv) *System`, `(*System).Set`, `(*System
 ### Clear policy (`internal/adapters/cli/copy.go`)
 All policy is in one platform-neutral file, tested at `cli.Execute` on every host:
 1. `fetchEntry` unlocks the vault and finds the entry; the master password is wiped when it returns. Unlock failures, a missing vault and a missing entry never reach the clipboard.
-2. A password that contains a NUL or is invalid UTF-8 is refused (exit 1, "use --field password"): `CF_UNICODETEXT` ends at a NUL and the tools or UTF-16 would replace invalid bytes, so the copy would read back as "changed" and never be cleared. (The vault's JSON payload already turns invalid UTF-8 into U+FFFD on save, so in practice only NUL reaches this check.)
+2. A password that contains a NUL or is invalid UTF-8 is refused (exit 1, "use --field password"): `CF_UNICODETEXT` ends at a NUL and the tools or UTF-16 would replace invalid bytes, so the copy would read back as "changed" and never be cleared. Entry passwords are valid UTF-8 by construction (`domain.NewPassword` rejects anything else when it is entered; see ADR-0002), so a stored password can reach this check only through a NUL byte. The invalid-UTF-8 half of `copyable` stays as defence in depth, and the `errUncopyable` wording is unchanged.
 3. A context cancelled before the copy returns at once, clipboard untouched.
 4. `Set(password)`. A failure with a live context exits 1 (`copy to clipboard: ...`) with nothing printed and nothing to clear.
 5. The masked block goes to stdout and the notice to stderr, then `select` on `After(clearAfter)` and `ctx.Done()`.

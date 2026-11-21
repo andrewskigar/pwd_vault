@@ -126,6 +126,59 @@ func TestNewEntryInvariants(t *testing.T) {
 	})
 }
 
+func TestNewEntryRejectsInvalidUTF8TextFields(t *testing.T) {
+	tests := []struct {
+		name    string
+		mutate  func(f *domain.EntryFields)
+		wantMsg string
+	}{
+		{name: "username", mutate: func(f *domain.EntryFields) { f.Username = "al\xffice" }, wantMsg: "username must be valid UTF-8: invalid input"},
+		{name: "URL", mutate: func(f *domain.EntryFields) { f.URL = "http://x/\xc3" }, wantMsg: "URL must be valid UTF-8: invalid input"},
+		{name: "notes", mutate: func(f *domain.EntryFields) { f.Notes = "notes\xc3(" }, wantMsg: "notes must be valid UTF-8: invalid input"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := validFields(t)
+			tt.mutate(&f)
+
+			_, err := domain.NewEntry(f)
+
+			if !errors.Is(err, domain.ErrInvalid) {
+				t.Fatalf("NewEntry error = %v, want ErrInvalid", err)
+			}
+			if err.Error() != tt.wantMsg {
+				t.Fatalf("error = %q, want %q", err.Error(), tt.wantMsg)
+			}
+		})
+	}
+}
+
+func TestNewEntryKeepsValidUTF8TextFieldsExactly(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{name: "multi-byte", value: "pässwörd-日本"},
+		{name: "replacement character", value: "al�ice"},
+		{name: "NUL byte", value: "n\x00n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := validFields(t)
+			f.Username, f.URL, f.Notes = tt.value, tt.value, tt.value
+
+			e, err := domain.NewEntry(f)
+
+			if err != nil {
+				t.Fatalf("NewEntry: %v", err)
+			}
+			if e.Username() != tt.value || e.URL() != tt.value || e.Notes() != tt.value {
+				t.Fatalf("username, URL, notes = %q, %q, %q; want %q each", e.Username(), e.URL(), e.Notes(), tt.value)
+			}
+		})
+	}
+}
+
 func TestVaultAddAndGetAreCaseInsensitive(t *testing.T) {
 	first := validFields(t)
 	e, err := domain.NewEntry(first)

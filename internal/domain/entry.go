@@ -54,7 +54,19 @@ func (f EntryFields) validate() error {
 	case f.UpdatedAt.Before(f.CreatedAt):
 		return fmt.Errorf("updated time must not precede created time: %w", ErrInvalid)
 	}
-	return nil
+	return f.validateText()
+}
+
+// validateText applies CheckText to the free-text fields. It accepts anything
+// a stored vault can hold, because JSON decoding always yields valid UTF-8.
+func (f EntryFields) validateText() error {
+	if err := CheckText("username", f.Username); err != nil {
+		return err
+	}
+	if err := CheckText("URL", f.URL); err != nil {
+		return err
+	}
+	return CheckText("notes", f.Notes)
 }
 
 func (e Entry) Name() Name           { return e.f.Name }

@@ -105,6 +105,9 @@ func (o addOptions) draft(rawName string) (app.EntryDraft, error) {
 	if err != nil {
 		return app.EntryDraft{}, err
 	}
+	if err := checkTextFlags(o.username, o.url, o.notes); err != nil {
+		return app.EntryDraft{}, err
+	}
 	return app.EntryDraft{
 		Name:      name,
 		Kind:      kind,
@@ -113,6 +116,19 @@ func (o addOptions) draft(rawName string) (app.EntryDraft, error) {
 		Notes:     o.notes,
 		ExpiresOn: expires,
 	}, nil
+}
+
+// checkTextFlags rejects --username, --url and --notes values that are not
+// valid UTF-8 (possible on Unix, where argv is raw bytes) before any prompt.
+// NewEntry would reject them too, but only after the user typed the secrets.
+func checkTextFlags(username, url, notes string) error {
+	if err := domain.CheckText("username", username); err != nil {
+		return err
+	}
+	if err := domain.CheckText("URL", url); err != nil {
+		return err
+	}
+	return domain.CheckText("notes", notes)
 }
 
 func runAdd(ctx context.Context, out io.Writer, sess *app.Session, path string, draft app.EntryDraft) error {

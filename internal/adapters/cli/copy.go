@@ -109,7 +109,8 @@ func (c passwordCopy) clearIfOurs(ctx context.Context, pw string) error {
 
 // copyable reports whether every platform clipboard keeps text unchanged:
 // CF_UNICODETEXT ends at a NUL, and UTF-16 or a paste tool would replace
-// invalid UTF-8.
+// invalid UTF-8. domain.Password already rejects invalid UTF-8, so only NUL
+// reaches the refusal; the UTF-8 check stays as defence in depth.
 func copyable(text string) bool {
 	return utf8.ValidString(text) && !strings.ContainsRune(text, 0)
 }

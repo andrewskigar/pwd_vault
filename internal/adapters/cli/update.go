@@ -136,6 +136,10 @@ func (o updateOptions) fieldChanges(fs *pflag.FlagSet) (app.EntryChanges, error)
 	if fs.Changed(flagNotes) && o.notesStdin {
 		return app.EntryChanges{}, errNotesSourceConflict
 	}
+	// An unset flag holds "", which always passes.
+	if err := checkTextFlags(o.username, o.url, o.notes); err != nil {
+		return app.EntryChanges{}, err
+	}
 	var c app.EntryChanges
 	if fs.Changed(flagKind) {
 		kind, err := domain.ParseKind(o.kind)

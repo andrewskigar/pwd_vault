@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"save_pwd/internal/app"
+	"save_pwd/internal/domain"
 )
 
 const (
@@ -152,7 +153,9 @@ func newRootCommand(d Deps) *cobra.Command {
 }
 
 // action adapts a command body to cobra, marking its errors as run failures
-// unless the body already classified them as usage errors.
+// unless the body already classified them as usage errors. A value the domain
+// rejects (domain.ErrInvalid) is a usage error too, even when it was read
+// after the unlock, such as an entry password or notes from stdin.
 func action(body func(cmd *cobra.Command, args []string) error) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
 		err := body(cmd, args)
@@ -162,6 +165,9 @@ func action(body func(cmd *cobra.Command, args []string) error) func(*cobra.Comm
 		var usage usageError
 		if errors.As(err, &usage) {
 			return err
+		}
+		if errors.Is(err, domain.ErrInvalid) {
+			return usageError{err: err}
 		}
 		return runError{err: err}
 	}

@@ -12,10 +12,14 @@ const (
 // fmt and slog never leak it; only Reveal exposes the value.
 type Password struct{ value string }
 
-// NewPassword returns ErrInvalid when s is empty or longer than 1024 bytes.
+// NewPassword returns ErrInvalid when s is empty, not valid UTF-8 or longer
+// than 1024 bytes.
 func NewPassword(s string) (Password, error) {
 	if s == "" {
 		return Password{}, fmt.Errorf("password must not be empty: %w", ErrInvalid)
+	}
+	if err := CheckText("password", s); err != nil {
+		return Password{}, err
 	}
 	if len(s) > maxPasswordBytes {
 		return Password{}, fmt.Errorf("password must be at most %d bytes: %w", maxPasswordBytes, ErrInvalid)
