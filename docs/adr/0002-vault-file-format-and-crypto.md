@@ -23,7 +23,7 @@ Status: accepted
 - Symlinked vault paths: each save resolves the vault path once (`filepath.EvalSymlinks`), creates the temp file in the target's directory and renames it onto the target, so the link itself survives and the rename stays atomic within one directory. Why: users keep the vault in a synced or dotfiles folder and link to it; replacing the link with a regular file would silently stop syncing, and Load already follows links, so saves should too. If nothing exists at the path, the save writes the path itself.
   - Dangling link: Load reports `ErrVaultNotFound`; Create keeps its O_EXCL reservation, so it reports `ErrVaultExists` and never follows or replaces the link.
   - Limits: the path is resolved once per save, so retargeting the link mid-save is possible only for an attacker with write access to the vault directory, which is outside the threat model. Hardlinks and Windows junctions are not handled specially.
-- Secrets never come from argv or env: the master password and entry passwords are read only from a hidden prompt or stdin. Notes are optional on argv (`--notes`, like `--username` and `--url`, whose flag help says they are visible in the process list); `--notes-stdin` keeps them off it by reading the next stdin line after every secret the command already reads, or one hidden `Notes: ` prompt, only after unlock (and, for `update`, after the entry is found). `--notes` with `--notes-stdin` is a usage error. `get` masks by default; `list` never prints passwords.
+- Secrets never come from argv or env: the master password and entry passwords are read only from a hidden prompt or stdin. Notes are optional on argv (`--notes`, like `--username` and `--url`, whose flag help says they are visible in the process list); `--notes-stdin` keeps them off it by reading the next stdin line after every secret the command already reads, or one hidden `Notes: ` prompt, only after unlock (and, for `update`, after the entry is found). `--notes` with `--notes-stdin` is a usage error. `get` masks by default; `--show` reveals the password in the block, and `--field password` is the explicit reveal of the bare value (only that field reveals). `list` never prints passwords.
 - Password generation uses `crypto/rand` with unbiased sampling and Fisher-Yates shuffling.
 
 ## Secret handling
@@ -43,7 +43,7 @@ Residual limits (accepted):
 - `bufio.Reader`'s internal buffer still holds the stdin lines (`--password-stdin` secrets) it has read.
 - `math/big` values for the random indices exist during generation and are not cleared.
 - Library internals (Argon2 working memory, the AEAD's key schedule) are not under our control.
-- `get --show` prints the secret to stdout by design.
+- `get --show` and `get --field password` print the secret to stdout by design. `--field password` is the explicit reveal for scripts; no other `--field` value reveals it, and `--show` with `--field` is a usage error. `get` wipes the master password before it prints anything.
 
 Changing `domain.Password` to a byte type, mlock and swap protection are out of scope; `domain.Password` stays string-backed.
 

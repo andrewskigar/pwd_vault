@@ -75,8 +75,8 @@ In short:
   only if the file is still the one it unlocked. If another save_pwd process
   saved in between, it saves nothing and exits 1, so neither change is lost
   silently.
-- **Masked output**: `get` masks the password unless you pass `--show`; `list`
-  never shows passwords.
+- **Masked output**: `get` masks the password unless you pass `--show` or ask
+  for `--field password`; `list` never shows passwords.
 - **Wiping**: secret byte buffers (master password, typed and generated entry
   passwords, derived key, decrypted plaintext) are zeroed as soon as they are no
   longer needed. See [Limitations](#limitations) for what Go cannot wipe.
@@ -222,9 +222,17 @@ a name that already exists (in any case) fails with
 `save_pwd get <name> [flags]`: print an entry, with the password masked.
 Timestamps are RFC 3339 in UTC.
 
-| Flag     | Meaning                           |
-|----------|-----------------------------------|
-| `--show` | print the password in clear text  |
+| Flag             | Meaning                           |
+|------------------|-----------------------------------|
+| `--show`         | print the password in clear text  |
+| `--field string` | print only this field's value and a newline: `password`, `username`, `url`, `notes`, `kind`, `name`, `created`, `updated` or `expires` |
+
+With `--field`, `created` and `updated` are RFC 3339 in UTC, `expires` is
+`YYYY-MM-DD` (or empty), `name` is the name as stored, and `notes` are printed
+raw, even across lines. An empty value prints just the newline.
+`--field password` prints the password in clear text without `--show`; no other
+field reveals it. An unknown field is a usage error (exit 2) that lists the
+valid names, and so is `--show` with `--field`.
 
 ```console
 $ printf '%s\n' correct-horse-demo | save_pwd get github --password-stdin
@@ -439,6 +447,19 @@ shell history and are visible to other local users while the command runs: in
 notes in through `--notes-stdin`, and store a URL that carries a token or key as
 notes rather than with `--url`.
 
+### Reading one value
+
+`get --field` prints one bare value with no label, so a script needs no
+parsing:
+
+```console
+$ printf '%s\n' correct-horse-demo | save_pwd get github --field username --password-stdin
+alice
+```
+
+`--field password` prints the entry password itself, in clear text, to stdout.
+A missing entry or a wrong master password leaves stdout empty and exits 1.
+
 ## Exit codes and errors
 
 | Code | Meaning |
@@ -483,7 +504,7 @@ These are accepted trade-offs, documented in
   `--password-stdin` lines, `math/big` values used during generation and library
   internals (Argon2 working memory, the AEAD key schedule) are not cleared.
 - No `mlock` or swap protection.
-- `get --show` prints the secret to stdout by design.
+- `get --show` and `get --field password` print the secret to stdout by design.
 - Values given as flags (`--username`, `--url`, `--notes`) are visible in shell
   history, in `ps` output and in the Windows process command line. Only notes
   have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.

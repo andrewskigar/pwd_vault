@@ -3,16 +3,55 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
 )
 
+const (
+	flagShow  = "show"
+	flagField = "field"
+)
+
 type getOptions struct {
-	show bool
+	show  bool
+	field string
+}
+
+// getMode is what get prints once the entry is found.
+type getMode int
+
+const (
+	modeBlock getMode = iota
+	modeField
+)
+
+// entryField is a --field value: one entry attribute printed bare.
+type entryField string
+
+const (
+	fieldPassword entryField = "password"
+	fieldUsername entryField = "username"
+	fieldURL      entryField = "url"
+	fieldNotes    entryField = "notes"
+	fieldKind     entryField = "kind"
+	fieldName     entryField = "name"
+	fieldCreated  entryField = "created"
+	fieldUpdated  entryField = "updated"
+	fieldExpires  entryField = "expires"
+)
+
+// entryFields is the --field vocabulary in the order help and errors list it.
+func entryFields() []entryField {
+	return []entryField{
+		fieldPassword, fieldUsername, fieldURL, fieldNotes, fieldKind,
+		fieldName, fieldCreated, fieldUpdated, fieldExpires,
+	}
 }
 
 func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
@@ -26,35 +65,130 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			if err != nil {
 				return usageError{err: err}
 			}
+			mode, err := opts.mode(cmd.Flags())
+			if err != nil {
+				return usageError{err: err}
+			}
+			var field entryField
+			if mode == modeField {
+				if field, err = parseEntryField(opts.field); err != nil {
+					return usageError{err: err}
+				}
+			}
 			path, err := locator.resolve()
 			if err != nil {
 				return err
 			}
-			mp, err := secrets.master()
+			e, err := fetchEntry(cmd, d, path, secrets, name)
 			if err != nil {
 				return err
 			}
-			defer mp.Wipe()
-			return runGet(cmd, d, path, mp, name, opts)
+			switch mode {
+			case modeBlock:
+				if err := writeEntry(d.Streams.Out, e, opts.passwordText(e.Password())); err != nil {
+					return fmt.Errorf("write entry: %w", err)
+				}
+			case modeField:
+				return writeField(d.Streams.Out, e, field)
+			}
+			return nil
 		}),
 	}
-	cmd.Flags().BoolVar(&opts.show, "show", false, "print the password in clear text")
+	cmd.Flags().BoolVar(&opts.show, flagShow, false, "print the password in clear text")
+	cmd.Flags().StringVar(&opts.field, flagField, "",
+		"print only this field's value: "+fieldNames()+"; password is printed in clear text")
 	return cmd
 }
 
-func runGet(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword, name domain.Name, opts getOptions) error {
+// mode resolves the output flags before any prompt or file access. --field
+// counts as given when set at all, so --field "" is an unknown field rather
+// than the default block.
+func (o getOptions) mode(fs *pflag.FlagSet) (getMode, error) {
+	if !fs.Changed(flagField) {
+		return modeBlock, nil
+	}
+	if o.show {
+		// --field password is already the explicit reveal; --show would be a
+		// silent no-op on every other field.
+		return modeBlock, fmt.Errorf("--%s and --%s are mutually exclusive", flagShow, flagField)
+	}
+	return modeField, nil
+}
+
+// fetchEntry unlocks the vault and finds name. The master password is wiped
+// when it returns, so nothing the caller prints can precede the wipe.
+func fetchEntry(cmd *cobra.Command, d Deps, path string, secrets *secretSource, name domain.Name) (domain.Entry, error) {
+	mp, err := secrets.master()
+	if err != nil {
+		return domain.Entry{}, err
+	}
+	defer mp.Wipe()
 	store := d.NewStore(path)
 	e, err := app.NewService(store, d.Clock).Get(cmd.Context(), mp, name)
 	// Before the error is handled: Exposed is false unless the unlock
 	// succeeded, so only a found or missing entry can follow a warning.
 	warnIfExposed(d.Streams.Err, store, path)
 	if err != nil {
-		return entryFailure(err, path, name)
+		return domain.Entry{}, entryFailure(err, path, name)
 	}
-	if err := writeEntry(d.Streams.Out, e, opts.passwordText(e.Password())); err != nil {
-		return fmt.Errorf("write entry: %w", err)
+	return e, nil
+}
+
+func parseEntryField(s string) (entryField, error) {
+	for _, f := range entryFields() {
+		if string(f) == s {
+			return f, nil
+		}
+	}
+	return "", fmt.Errorf("unknown field %q; valid fields: %s", s, fieldNames())
+}
+
+func fieldNames() string {
+	fields := entryFields()
+	names := make([]string, len(fields))
+	for i, f := range fields {
+		names[i] = string(f)
+	}
+	return strings.Join(names, ", ")
+}
+
+// writeField prints one bare value and a newline; an empty value is just the
+// newline, and multi-line notes are printed raw.
+func writeField(w io.Writer, e domain.Entry, f entryField) error {
+	v, err := f.value(e)
+	if err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, v+"\n"); err != nil {
+		return fmt.Errorf("write field: %w", err)
 	}
 	return nil
+}
+
+// value is the field in the same format as the block. Only the password
+// field reveals a secret.
+func (f entryField) value(e domain.Entry) (string, error) {
+	switch f {
+	case fieldPassword:
+		return e.Password().Reveal(), nil
+	case fieldUsername:
+		return e.Username(), nil
+	case fieldURL:
+		return e.URL(), nil
+	case fieldNotes:
+		return e.Notes(), nil
+	case fieldKind:
+		return string(e.Kind()), nil
+	case fieldName:
+		return e.Name().String(), nil
+	case fieldCreated:
+		return e.CreatedAt().UTC().Format(time.RFC3339), nil
+	case fieldUpdated:
+		return e.UpdatedAt().UTC().Format(time.RFC3339), nil
+	case fieldExpires:
+		return e.ExpiresOn().String(), nil
+	}
+	return "", fmt.Errorf("unknown field %q", string(f))
 }
 
 // passwordText is the Password line's value: the mask unless --show.
