@@ -134,6 +134,7 @@ func newRootCommand(d Deps) *cobra.Command {
 	root.AddCommand(newListCommand(d, locator, secrets))
 	root.AddCommand(newUpdateCommand(d, locator, secrets))
 	root.AddCommand(newDeleteCommand(d, locator, secrets))
+	root.AddCommand(newPasswdCommand(d, locator, secrets))
 	return root
 }
 

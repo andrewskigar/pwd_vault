@@ -47,7 +47,7 @@ In short:
   - Only the vault's own directory, and only if save_pwd created it, gets
     owner-only rights; existing directories are left untouched.
 - **Exposure warning**: after the master password unlocks the vault, `get`,
-  `list`, `add`, `update` and `delete` print one `save_pwd: warning: ...` line
+  `list`, `add`, `update`, `delete` and `passwd` print one `save_pwd: warning: ...` line
   on stderr if other accounts can read the vault file (for example after a
   copy, a restore from backup or a sync tool):
   - Windows: the file's DACL has an allow entry for anyone other than you,
@@ -55,7 +55,7 @@ In short:
   - Elsewhere: the mode has any group or other bit set (`mode & 077`).
   - The warning is all it does: stdout, the exit code and the result are
     unchanged, and read commands never change the file. The next command that
-    saves (any `add`, `update` or `delete`) rewrites the file owner-only. On
+    saves (any `add`, `update`, `delete` or `passwd`) rewrites the file owner-only. On
     Unix you can also run the `chmod 600` the warning names.
   - A wrong master password shows only the usual unlock error, never the
     warning.
@@ -320,6 +320,46 @@ The question is written to stderr. Only `y` or `yes` (any case) confirms;
 anything else, including no answer, fails with `save_pwd: deletion aborted`
 (exit 1).
 
+### passwd
+
+`save_pwd passwd`: change the master password and re-encrypt the vault. No
+command-specific flags and no arguments.
+
+```console
+$ printf '%s\n%s\n' correct-horse-demo new-horse-demo-pw | save_pwd passwd --password-stdin
+Master password changed for vault at /tmp/demo/vault.db
+```
+
+With `--password-stdin`, line 1 is the current master password and line 2 the
+new one, which is not confirmed (as with `init`). Interactively, `passwd` asks
+for `Master password: `, then `New master password: ` and
+`Repeat new master password: `.
+
+The vault is unlocked first, so a wrong current password or a missing vault
+fails before the new password is asked for (or line 2 is read). The whole vault
+is then saved under the new password in one atomic save, with a fresh salt and
+nonce and the current Argon2id parameters. If the command fails or is
+interrupted, nothing is saved and the old password still works.
+
+The new password follows the `init` rules. Under 8 characters it fails with
+`save_pwd: master password must be at least 8 characters` (exit 1). With 8-11
+characters the change is made and a warning is printed to stderr afterwards:
+
+```console
+$ printf '%s\n%s\n' correct-horse-demo demo-pw2 | save_pwd passwd --password-stdin
+Master password changed for vault at /tmp/demo/vault.db
+save_pwd: warning: a 8-character master password is weak; use at least 12
+```
+
+The new password must also differ from the current one. Otherwise `passwd`
+fails with `save_pwd: new master password is the same as the current one`
+(exit 1) and writes nothing. Two different new passwords at the prompts fail
+with `save_pwd: master passwords do not match`.
+
+`passwd` changes only the vault file at the vault path. Older copies of it
+(backups, sync-folder versions, snapshots) still open with the old password;
+see [Limitations](#limitations).
+
 ### generate
 
 `save_pwd generate [flags]`: print a random password. Needs no vault and no
@@ -360,6 +400,7 @@ this order:
 | `update` (other flags)                     | master password | (none)                        |        |
 | `update --notes-stdin` (other flags)       | master password | notes                         |        |
 | `delete` (without `--yes`)                 | master password | confirmation answer, e.g. `y` |        |
+| `passwd`                                   | master password | new master password (not confirmed) |  |
 | `get`, `list`, `delete --yes`              | master password | (none)                        |        |
 
 - A trailing `\r` is stripped, so CRLF input works.
@@ -403,7 +444,7 @@ notes rather than with `--url`.
 | Code | Meaning |
 |------|---------|
 | `0`  | success |
-| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, I/O error |
+| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), I/O error |
 | `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date or length, conflicting or missing flags |
 | `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved |
@@ -448,6 +489,10 @@ These are accepted trade-offs, documented in
   have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.
   Notes read with `--notes-stdin` are wiped as bytes but then kept as a Go
   string like every other entry field.
+- `passwd` re-encrypts only the vault file at the vault path. Older copies of
+  it (backups, sync-folder versions, snapshots, a copy on another machine)
+  still open with the old master password, and `passwd` does not touch them.
+  If the old password leaked, delete or re-create those copies too.
 - No key-file unlock in v1 (the header reserves a field for it).
 - On volumes without ACL support (FAT/exFAT) on Windows, the vault is written
   without an ACL.

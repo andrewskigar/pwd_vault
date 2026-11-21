@@ -70,6 +70,34 @@ func TestMasterPasswordLengthAndIsWeak(t *testing.T) {
 	}
 }
 
+func TestMasterPasswordEqual(t *testing.T) {
+	tests := []struct {
+		name string
+		a, b string
+		want bool
+	}{
+		{name: "equal", a: "hunter2-secret", b: "hunter2-secret", want: true},
+		{name: "different bytes, same length", a: "hunter2-secret", b: "hunter3-secret", want: false},
+		{name: "different length", a: "hunter2-secret", b: "hunter2-secre", want: false},
+		{name: "prefix", a: "hunter2", b: "hunter2-secret", want: false},
+		{name: "one empty", a: "", b: "hunter2-secret", want: false},
+		{name: "both empty", a: "", b: "", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := app.NewMasterPassword([]byte(tt.a))
+			b := app.NewMasterPassword([]byte(tt.b))
+
+			if got := a.Equal(b); got != tt.want {
+				t.Errorf("Equal = %v, want %v", got, tt.want)
+			}
+			if got := b.Equal(a); got != tt.want {
+				t.Errorf("reversed Equal = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestWeakMasterBelowIsTwelve(t *testing.T) {
 	if app.WeakMasterBelow != 12 {
 		t.Fatalf("WeakMasterBelow = %d, want 12", app.WeakMasterBelow)

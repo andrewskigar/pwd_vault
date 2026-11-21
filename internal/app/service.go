@@ -8,8 +8,6 @@ import (
 	"save_pwd/internal/domain"
 )
 
-const minMasterRunes = 8
-
 // VaultStore is the driven port for one vault location.
 type VaultStore interface {
 	// Create writes a new vault and never overwrites: ErrVaultExists.
@@ -93,8 +91,8 @@ func NewService(store VaultStore, now Clock) *Service {
 
 // Init creates an empty vault protected by mp.
 func (s *Service) Init(ctx context.Context, mp MasterPassword) error {
-	if mp.Length() < minMasterRunes {
-		return ErrWeakMaster
+	if err := requireMinimum(mp); err != nil {
+		return err
 	}
 	if err := s.store.Create(ctx, mp, domain.NewVault()); err != nil {
 		return fmt.Errorf("create vault: %w", err)
@@ -162,6 +160,17 @@ func (s *Service) Delete(ctx context.Context, mp MasterPassword, n domain.Name) 
 		return err
 	}
 	return sess.Delete(ctx, n)
+}
+
+// ChangeMaster saves the whole vault under next instead of current: ErrUnlock,
+// ErrWeakMaster or ErrSameMaster save nothing. It is Open followed by
+// Session.ChangeMaster.
+func (s *Service) ChangeMaster(ctx context.Context, current, next MasterPassword) error {
+	sess, err := s.Open(ctx, current)
+	if err != nil {
+		return err
+	}
+	return sess.ChangeMaster(ctx, next)
 }
 
 func (f ListFilter) matches(e domain.Entry) bool {

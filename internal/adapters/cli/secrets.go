@@ -32,11 +32,13 @@ var (
 )
 
 const (
-	promptMaster       = "Master password: "
-	promptRepeatMaster = "Repeat master password: "
-	promptEntry        = "Entry password: "
-	promptRepeatEntry  = "Repeat entry password: "
-	promptNotes        = "Notes: "
+	promptMaster          = "Master password: "
+	promptRepeatMaster    = "Repeat master password: "
+	promptNewMaster       = "New master password: "
+	promptRepeatNewMaster = "Repeat new master password: "
+	promptEntry           = "Entry password: "
+	promptRepeatEntry     = "Repeat entry password: "
+	promptNotes           = "Notes: "
 )
 
 // rootOptions are the persistent flags shared by every vault command.
@@ -90,6 +92,19 @@ type secretSource struct {
 // newMaster reads a master password for a new vault. Prompted passwords are
 // confirmed; a stdin password is not, since scripts cannot mistype.
 func (s *secretSource) newMaster() (app.MasterPassword, error) {
+	return s.confirmedMaster(promptMaster, promptRepeatMaster)
+}
+
+// replacementMaster reads the master password that replaces the current one:
+// two matching prompts, or the next stdin line (the one after the current
+// master password) without confirmation, like newMaster.
+func (s *secretSource) replacementMaster() (app.MasterPassword, error) {
+	return s.confirmedMaster(promptNewMaster, promptRepeatNewMaster)
+}
+
+// confirmedMaster reads a master password a vault is about to be written
+// with: the next stdin line, or the prompt and repeat prompt given, matching.
+func (s *secretSource) confirmedMaster(prompt, repeat string) (app.MasterPassword, error) {
 	if s.opts.passwordStdin {
 		line, err := s.lines.next()
 		if err != nil {
@@ -97,7 +112,7 @@ func (s *secretSource) newMaster() (app.MasterPassword, error) {
 		}
 		return app.NewMasterPassword(line), nil
 	}
-	first, err := s.promptConfirmed(promptMaster, promptRepeatMaster, errMasterMismatch)
+	first, err := s.promptConfirmed(prompt, repeat, errMasterMismatch)
 	if err != nil {
 		return app.MasterPassword{}, err
 	}

@@ -101,6 +101,28 @@ func (s *Session) Delete(ctx context.Context, n domain.Name) error {
 	return s.save(ctx)
 }
 
+// ChangeMaster saves the whole vault under next, in one store Save that uses
+// a fresh salt and nonce and the store's current KDF parameters. ErrWeakMaster
+// and ErrSameMaster return before anything is written; a failed Save is
+// wrapped "save vault: %w" (ErrVaultChanged included) and leaves the session on
+// the old password. On success the session uses next for any later save; next
+// is borrowed like the current password, so the caller still wipes both.
+func (s *Session) ChangeMaster(ctx context.Context, next MasterPassword) error {
+	if err := requireMinimum(next); err != nil {
+		return err
+	}
+	// The command exists to rotate a leaked password, so "changing" it to
+	// itself would leave the user believing the leak was contained.
+	if next.Equal(s.mp) {
+		return ErrSameMaster
+	}
+	if err := s.store.Save(ctx, next, s.vault); err != nil {
+		return fmt.Errorf("save vault: %w", err)
+	}
+	s.mp = next
+	return nil
+}
+
 func (s *Session) save(ctx context.Context) error {
 	if err := s.store.Save(ctx, s.mp, s.vault); err != nil {
 		return fmt.Errorf("save vault: %w", err)
