@@ -51,8 +51,11 @@ In short:
 - **No secrets on the command line**: the master password and entry passwords
   never come from arguments or environment variables. They are read from a
   hidden terminal prompt or from stdin with `--password-stdin`.
-- **Ctrl+C at a prompt** aborts the command (exit 130): the terminal is
-  restored, the secret typed so far is wiped and nothing is saved.
+- **Ctrl+C, SIGTERM or SIGHUP** aborts the command: the terminal is
+  restored, the secret typed so far is wiped and nothing is saved. The exit
+  code is 130 for Ctrl+C, 143 for SIGTERM and 129 for SIGHUP. On Windows,
+  closing the console window, logging off or shutting down counts as SIGTERM
+  and also restores the console.
 - **Concurrent changes are detected**: a command that changes the vault saves
   only if the file is still the one it unlocked. If another save_pwd process
   saved in between, it saves nothing and exits 1, so neither change is lost
@@ -355,7 +358,9 @@ protected file or a secret manager rather than typing them literally.
 | `0`  | success |
 | `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, I/O error |
 | `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date or length, conflicting or missing flags |
+| `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved |
+| `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved |
 
 Errors are printed to stderr as `save_pwd: <message>`; usage errors add
 `Run 'save_pwd --help' for usage.` Common messages:
@@ -375,7 +380,8 @@ The "vault changed" message (exit 1) means another save_pwd process saved the
 vault after this command unlocked it, for example an `add` in a second
 terminal while this one waited for a password. Nothing was saved, so the other
 change is kept; run the command again to apply yours on top of it.
-`save_pwd: interrupted` (exit 130) means you pressed Ctrl+C; nothing was saved.
+`save_pwd: interrupted` means you pressed Ctrl+C (exit 130), or the process
+received SIGTERM (exit 143) or SIGHUP (exit 129); nothing was saved.
 
 ## Limitations
 
@@ -411,8 +417,11 @@ These are accepted trade-offs, documented in
   exactly the bytes this command unlocked (from a backup or by a sync tool),
   the save goes ahead.
   Read-only commands (`get`, `list`) are not re-checked.
-- Argon2 key derivation cannot be interrupted. A Ctrl+C during it takes effect
-  when it finishes; press Ctrl+C a second time to stop the process at once.
+- Argon2 key derivation cannot be interrupted. A Ctrl+C, SIGTERM or SIGHUP
+  during it takes effect when it finishes; a second one stops the process at
+  once. The same holds for a SIGTERM or SIGHUP during the `delete` y/N
+  question, which is read with the terminal in its normal mode: it takes effect
+  when the answer is read.
 
 ## Development
 

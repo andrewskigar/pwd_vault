@@ -74,6 +74,7 @@ func Execute(ctx context.Context, args []string, d Deps) int {
 	if code == exitInterrupted {
 		// The user stopped the command; which step was cut short is noise.
 		err = ErrInterrupted
+		code = interruptedExitCode(ctx)
 	}
 	fmt.Fprintf(d.Streams.Err, "%s: %v\n", programName, err)
 	if code == exitUsage {
@@ -96,6 +97,16 @@ func exitCode(err error) int {
 		return exitFailure
 	}
 	return exitUsage
+}
+
+// interruptedExitCode reports which signal stopped the command, so a shell or
+// supervisor can tell SIGTERM (143) and SIGHUP (129) from Ctrl+C (130).
+func interruptedExitCode(ctx context.Context) int {
+	var se SignalError
+	if errors.As(context.Cause(ctx), &se) {
+		return signalExitCode(se.Signal)
+	}
+	return exitInterrupted
 }
 
 func newRootCommand(d Deps) *cobra.Command {
