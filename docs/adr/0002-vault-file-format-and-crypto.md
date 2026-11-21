@@ -14,7 +14,7 @@ Status: accepted
 - Symlinked vault paths: each save resolves the vault path once (`filepath.EvalSymlinks`), creates the temp file in the target's directory and renames it onto the target, so the link itself survives and the rename stays atomic within one directory. Why: users keep the vault in a synced or dotfiles folder and link to it; replacing the link with a regular file would silently stop syncing, and Load already follows links, so saves should too. If nothing exists at the path, the save writes the path itself.
   - Dangling link: Load reports `ErrVaultNotFound`; Create keeps its O_EXCL reservation, so it reports `ErrVaultExists` and never follows or replaces the link.
   - Limits: the path is resolved once per save, so retargeting the link mid-save is possible only for an attacker with write access to the vault directory, which is outside the threat model. Hardlinks and Windows junctions are not handled specially.
-- Secrets never come from argv or env. `get` masks by default; `list` never prints passwords.
+- Secrets never come from argv or env: the master password and entry passwords are read only from a hidden prompt or stdin. Notes are optional on argv (`--notes`, like `--username` and `--url`, whose flag help says they are visible in the process list); `--notes-stdin` keeps them off it by reading the next stdin line after every secret the command already reads, or one hidden `Notes: ` prompt, only after unlock (and, for `update`, after the entry is found). `--notes` with `--notes-stdin` is a usage error. `get` masks by default; `list` never prints passwords.
 - Password generation uses `crypto/rand` with unbiased sampling and Fisher-Yates shuffling.
 
 ## Secret handling
@@ -24,10 +24,12 @@ What is wiped, and where:
 - Master password: it stays `[]byte` from the prompt or stdin line (`secretSource.master`/`newMaster`) through `app.NewMasterPassword`, which takes the buffer without copying, to `argon2.IDKey(mp.Bytes(), ...)`. Every command wipes it with `defer mp.Wipe()`. It is never converted to a string.
 - Entry password typed by the user: `newEntryPassword` converts the bytes to `domain.Password` exactly once and clears the buffer on the next line, before validation can return. `promptConfirmed` clears the repeat buffer always and the first buffer on mismatch or error; `lineReader` clears a partial line on a read error.
 - Generated password: `passgen.Generate` builds it in a fixed-capacity byte buffer, converts it once and clears the buffer, and also clears it on every randomness error.
+- Notes read with `--notes-stdin`: `secretSource.notes` converts the prompt or stdin bytes to the notes string exactly once and clears the buffer on the next line.
 - Vault storage: the derived key and the JSON plaintext are cleared after encrypting (`seal`) and after decrypting (`Load`).
 
 Residual limits (accepted):
 - `domain.Password` and every JSON-decoded entry field are immutable Go strings. They cannot be wiped and may linger in the heap, and from there in swap or crash dumps, until the GC reuses the memory. The GC may also copy them.
+- The notes string made from `--notes-stdin` bytes goes into `app.EntryDraft`/`EntryChanges` and `domain.Entry`; like every entry field it cannot be wiped.
 - `encoding/json` makes intermediate copies while encoding and decoding that are not cleared.
 - `bufio.Reader`'s internal buffer still holds the stdin lines (`--password-stdin` secrets) it has read.
 - `math/big` values for the random indices exist during generation and are not cleared.

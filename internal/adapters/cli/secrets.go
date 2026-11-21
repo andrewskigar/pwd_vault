@@ -36,6 +36,7 @@ const (
 	promptRepeatMaster = "Repeat master password: "
 	promptEntry        = "Entry password: "
 	promptRepeatEntry  = "Repeat entry password: "
+	promptNotes        = "Notes: "
 )
 
 // rootOptions are the persistent flags shared by every vault command.
@@ -135,6 +136,27 @@ func (s *secretSource) newEntryPassword() (domain.Password, error) {
 		return domain.Password{}, err
 	}
 	return pw, nil
+}
+
+// notes reads an entry's notes: one hidden prompt with no confirmation, or the
+// next stdin line, where an empty or missing line is empty notes. The raw bytes
+// are wiped right after the single conversion into the string the entry keeps.
+func (s *secretSource) notes() (string, error) {
+	var (
+		b   []byte
+		err error
+	)
+	if s.opts.passwordStdin {
+		b, err = s.lines.line()
+	} else {
+		b, err = s.prompter.ReadSecret(promptNotes)
+	}
+	if err != nil {
+		return "", err
+	}
+	notes := string(b)
+	clear(b)
+	return notes, nil
 }
 
 // answer reads a plain, non-secret reply from the next stdin line. Without

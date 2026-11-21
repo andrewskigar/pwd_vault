@@ -18,6 +18,7 @@ type addOptions struct {
 	username   string
 	url        string
 	notes      string
+	notesStdin bool
 	expires    string
 	generation optionalGeneration
 }
@@ -29,6 +30,9 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 		Short: "Add an entry; its password is prompted or generated, never taken from flags",
 		Args:  cobra.ExactArgs(1),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed(flagNotes) && opts.notesStdin {
+				return usageError{err: errNotesSourceConflict}
+			}
 			draft, err := opts.draft(args[0])
 			if err != nil {
 				return usageError{err: err}
@@ -60,6 +64,11 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			if err != nil {
 				return err
 			}
+			if opts.notesStdin {
+				if draft.Notes, err = secrets.notes(); err != nil {
+					return err
+				}
+			}
 			if err := runAdd(cmd.Context(), d.Streams.Out, sess, path, draft); err != nil {
 				return err
 			}
@@ -70,9 +79,10 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 		}),
 	}
 	cmd.Flags().StringVar(&opts.kind, "kind", string(domain.KindSite), "entry kind: site, card, note or other")
-	cmd.Flags().StringVar(&opts.username, "username", "", "user name or login")
-	cmd.Flags().StringVar(&opts.url, "url", "", "address of the resource")
-	cmd.Flags().StringVar(&opts.notes, "notes", "", "free-form notes")
+	cmd.Flags().StringVar(&opts.username, "username", "", "user name or login (visible in the process list)")
+	cmd.Flags().StringVar(&opts.url, "url", "", "address of the resource (visible in the process list; put URLs with tokens in notes)")
+	cmd.Flags().StringVar(&opts.notes, flagNotes, "", "free-form notes (visible in the process list; use --"+flagNotesStdin+" for secrets)")
+	cmd.Flags().BoolVar(&opts.notesStdin, flagNotesStdin, false, notesStdinUsage)
 	cmd.Flags().StringVar(&opts.expires, "expires", "", "expiry date, YYYY-MM-DD")
 	opts.generation.register(cmd.Flags())
 	return cmd

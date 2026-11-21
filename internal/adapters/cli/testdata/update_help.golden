@@ -1,0 +1,22 @@
+Change an entry's fields or password; only the flags given are changed
+
+Usage:
+  save_pwd update <name> [flags]
+
+Flags:
+      --change-password   prompt for a new entry password
+      --expires string    new expiry date, YYYY-MM-DD; empty clears it
+      --generate          generate a random entry password instead of prompting
+  -h, --help              help for update
+      --kind string       new entry kind: site, card, note or other
+      --length int        password length (default 20)
+      --no-ambiguous      leave out look-alike characters (O0o1lI)
+      --no-symbols        leave out symbol characters
+      --notes string      new notes; empty clears them (visible in the process list; use --notes-stdin for secrets)
+      --notes-stdin       read the notes from the next stdin line with --password-stdin, otherwise from a hidden prompt
+      --url string        new address; empty clears it (visible in the process list; put URLs with tokens in notes)
+      --username string   new user name; empty clears it (visible in the process list)
+
+Global Flags:
+      --password-stdin   read the master password from the first line of stdin instead of prompting
+      --vault string     path of the vault file

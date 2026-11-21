@@ -50,7 +50,9 @@ In short:
   target, so the link survives (useful for vaults kept in a synced folder).
 - **No secrets on the command line**: the master password and entry passwords
   never come from arguments or environment variables. They are read from a
-  hidden terminal prompt or from stdin with `--password-stdin`.
+  hidden terminal prompt or from stdin with `--password-stdin`. Notes can be
+  given on the command line with `--notes`, but `--notes-stdin` keeps them off
+  it: they are read from the next stdin line or a hidden `Notes: ` prompt.
 - **Ctrl+C, SIGTERM or SIGHUP** aborts the command: the terminal is
   restored, the secret typed so far is wiped and nothing is saved. The exit
   code is 130 for Ctrl+C, 143 for SIGTERM and 129 for SIGHUP. On Windows,
@@ -169,9 +171,10 @@ or generated, never taken from flags.
 | Flag                | Default | Meaning                                         |
 |---------------------|---------|-------------------------------------------------|
 | `--kind string`     | `site`  | entry kind: `site`, `card`, `note` or `other`   |
-| `--username string` |         | user name or login                              |
-| `--url string`      |         | address of the resource                         |
-| `--notes string`    |         | free-form notes                                 |
+| `--username string` |         | user name or login (visible in the process list) |
+| `--url string`      |         | address of the resource (visible in the process list; put URLs with tokens in notes) |
+| `--notes string`    |         | free-form notes (visible in the process list; use `--notes-stdin` for secrets) |
+| `--notes-stdin`     | off     | read the notes from the next stdin line with `--password-stdin`, otherwise from a hidden prompt; not with `--notes` |
 | `--expires string`  |         | expiry date, `YYYY-MM-DD`                       |
 | `--generate`        | off     | generate a random entry password instead of prompting |
 | `--length int`      | `20`    | password length (requires `--generate`)         |
@@ -244,9 +247,10 @@ field.
 | Flag                | Default | Meaning                                         |
 |---------------------|---------|-------------------------------------------------|
 | `--kind string`     |         | new entry kind: `site`, `card`, `note` or `other` |
-| `--username string` |         | new user name; empty clears it                  |
-| `--url string`      |         | new address; empty clears it                    |
-| `--notes string`    |         | new notes; empty clears them                    |
+| `--username string` |         | new user name; empty clears it (visible in the process list) |
+| `--url string`      |         | new address; empty clears it (visible in the process list; put URLs with tokens in notes) |
+| `--notes string`    |         | new notes; empty clears them (visible in the process list; use `--notes-stdin` for secrets) |
+| `--notes-stdin`     | off     | read the notes from the next stdin line with `--password-stdin`, otherwise from a hidden prompt; an empty line clears them; not with `--notes` |
 | `--expires string`  |         | new expiry date, `YYYY-MM-DD`; empty clears it  |
 | `--change-password` | off     | prompt for a new entry password                 |
 | `--generate`        | off     | generate a random entry password instead of prompting |
@@ -320,24 +324,35 @@ same rules apply to `--length` on `add` and `update`.
 With `--password-stdin`, save_pwd reads secrets from stdin, one per line, in
 this order:
 
-| Command                          | Line 1          | Line 2                        |
-|----------------------------------|-----------------|-------------------------------|
-| `init`                           | master password | (none; not confirmed)         |
-| `add` (without `--generate`)     | master password | entry password                |
-| `add --generate`                 | master password | (none)                        |
-| `update --change-password`       | master password | new entry password            |
-| `update` (other flags)           | master password | (none)                        |
-| `delete` (without `--yes`)       | master password | confirmation answer, e.g. `y` |
-| `get`, `list`, `delete --yes`    | master password | (none)                        |
+| Command                                    | Line 1          | Line 2                        | Line 3 |
+|--------------------------------------------|-----------------|-------------------------------|--------|
+| `init`                                     | master password | (none; not confirmed)         |        |
+| `add` (without `--generate`)               | master password | entry password                |        |
+| `add --notes-stdin`                        | master password | entry password                | notes  |
+| `add --generate`                           | master password | (none)                        |        |
+| `add --generate --notes-stdin`             | master password | notes                         |        |
+| `update --change-password`                 | master password | new entry password            |        |
+| `update --change-password --notes-stdin`   | master password | new entry password            | notes  |
+| `update` (other flags)                     | master password | (none)                        |        |
+| `update --notes-stdin` (other flags)       | master password | notes                         |        |
+| `delete` (without `--yes`)                 | master password | confirmation answer, e.g. `y` |        |
+| `get`, `list`, `delete --yes`              | master password | (none)                        |        |
 
 - A trailing `\r` is stripped, so CRLF input works.
 - An empty or missing secret line is an error:
   `save_pwd: no password provided on stdin`.
+- The notes line is one line and is read last, after every secret the command
+  already reads, so adding `--notes-stdin` never moves the other lines. An
+  empty or missing notes line means empty notes: `add` stores none and `update`
+  clears them, like `--notes ""`. `--notes` and `--notes-stdin` together are a
+  usage error (exit 2).
 - Prompts and notices go to stderr, so stdout carries only results.
 - Without `--password-stdin`, secrets are read from a hidden terminal prompt.
   If stdin is not a terminal the command fails with
   `save_pwd: no terminal available; use --password-stdin`. (For `delete`
   without `--password-stdin`, the confirmation answer is read from stdin.)
+  The same holds for `--notes-stdin`, which then asks once at a hidden
+  `Notes: ` prompt after the passwords, with no confirmation.
 
 Example:
 
@@ -345,11 +360,19 @@ Example:
 export SAVE_PWD_VAULT=/tmp/demo/vault.db
 printf '%s\n' "$MASTER" | save_pwd init --password-stdin
 printf '%s\n%s\n' "$MASTER" "$ENTRY_PW" | save_pwd add github --username alice --password-stdin
+printf '%s\n%s\n%s\n' "$MASTER" "$CARD_PW" "$PIN" | save_pwd add bank --kind card --password-stdin --notes-stdin
 printf '%s\n' "$MASTER" | save_pwd list --password-stdin
 ```
 
-Keep real secrets out of shell history: load `$MASTER` and `$ENTRY_PW` from a
-protected file or a secret manager rather than typing them literally.
+Keep real secrets out of shell history: load `$MASTER`, `$ENTRY_PW` and `$PIN`
+from a protected file or a secret manager rather than typing them literally.
+
+Flag values are not secret. `--username`, `--url` and `--notes` end up in your
+shell history and are visible to other local users while the command runs: in
+`ps` output on Unix and in the process command line on Windows (Task Manager,
+`Get-CimInstance Win32_Process`). Put PINs, recovery codes and other secret
+notes in through `--notes-stdin`, and store a URL that carries a token or key as
+notes rather than with `--url`.
 
 ## Exit codes and errors
 
@@ -396,6 +419,11 @@ These are accepted trade-offs, documented in
   internals (Argon2 working memory, the AEAD key schedule) are not cleared.
 - No `mlock` or swap protection.
 - `get --show` prints the secret to stdout by design.
+- Values given as flags (`--username`, `--url`, `--notes`) are visible in shell
+  history, in `ps` output and in the Windows process command line. Only notes
+  have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.
+  Notes read with `--notes-stdin` are wiped as bytes but then kept as a Go
+  string like every other entry field.
 - No key-file unlock in v1 (the header reserves a field for it).
 - On volumes without ACL support (FAT/exFAT) on Windows, the vault is written
   without an ACL.

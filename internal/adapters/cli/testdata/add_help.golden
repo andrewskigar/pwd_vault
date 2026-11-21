@@ -1,0 +1,21 @@
+Add an entry; its password is prompted or generated, never taken from flags
+
+Usage:
+  save_pwd add <name> [flags]
+
+Flags:
+      --expires string    expiry date, YYYY-MM-DD
+      --generate          generate a random entry password instead of prompting
+  -h, --help              help for add
+      --kind string       entry kind: site, card, note or other (default "site")
+      --length int        password length (default 20)
+      --no-ambiguous      leave out look-alike characters (O0o1lI)
+      --no-symbols        leave out symbol characters
+      --notes string      free-form notes (visible in the process list; use --notes-stdin for secrets)
+      --notes-stdin       read the notes from the next stdin line with --password-stdin, otherwise from a hidden prompt
+      --url string        address of the resource (visible in the process list; put URLs with tokens in notes)
+      --username string   user name or login (visible in the process list)
+
+Global Flags:
+      --password-stdin   read the master password from the first line of stdin instead of prompting
+      --vault string     path of the vault file
