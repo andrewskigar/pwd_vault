@@ -22,6 +22,7 @@ const (
 
 type listOptions struct {
 	kind string
+	json bool
 }
 
 func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
@@ -44,10 +45,19 @@ func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 				return err
 			}
 			defer mp.Wipe()
-			return runList(cmd, d, path, mp, filter)
+			entries, err := loadEntries(cmd, d, path, mp, filter)
+			if err != nil {
+				return err
+			}
+			if opts.json {
+				return writeEntriesJSON(d.Streams.Out, entries)
+			}
+			return printListing(d.Streams.Out, d.Streams.Err, entries)
 		}),
 	}
 	cmd.Flags().StringVar(&opts.kind, "kind", "", "only list entries of this kind: site, card, note or other")
+	cmd.Flags().BoolVar(&opts.json, flagJSON, false,
+		"print the entries as one JSON array ([] when none), without passwords or notes")
 	return cmd
 }
 
@@ -64,21 +74,27 @@ func (o listOptions) filter() (app.ListFilter, error) {
 	return app.ListFilter{Kind: kind}, nil
 }
 
-func runList(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword, filter app.ListFilter) error {
+func loadEntries(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword, filter app.ListFilter) ([]domain.Entry, error) {
 	store := d.NewStore(path)
 	entries, err := app.NewService(store, d.Clock).List(cmd.Context(), mp, filter)
 	warnIfExposed(d.Streams.Err, store, path)
 	if err != nil {
-		return vaultFailure(err, path)
+		return nil, vaultFailure(err, path)
 	}
+	return entries, nil
+}
+
+// printListing writes the table, or the No entries. notice when there is
+// nothing to list.
+func printListing(out, notice io.Writer, entries []domain.Entry) error {
 	// The notice goes to stderr so a pipe reading stdout sees an empty table.
 	if len(entries) == 0 {
-		if _, err := fmt.Fprintln(d.Streams.Err, noEntries); err != nil {
+		if _, err := fmt.Fprintln(notice, noEntries); err != nil {
 			return fmt.Errorf("write notice: %w", err)
 		}
 		return nil
 	}
-	if err := writeTable(d.Streams.Out, entries); err != nil {
+	if err := writeTable(out, entries); err != nil {
 		return fmt.Errorf("write table: %w", err)
 	}
 	return nil

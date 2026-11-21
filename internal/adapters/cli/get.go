@@ -16,11 +16,13 @@ import (
 const (
 	flagShow  = "show"
 	flagField = "field"
+	flagJSON  = "json"
 )
 
 type getOptions struct {
 	show  bool
 	field string
+	json  bool
 }
 
 // getMode is what get prints once the entry is found.
@@ -29,6 +31,7 @@ type getMode int
 const (
 	modeBlock getMode = iota
 	modeField
+	modeJSON
 )
 
 // entryField is a --field value: one entry attribute printed bare.
@@ -90,6 +93,8 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 				}
 			case modeField:
 				return writeField(d.Streams.Out, e, field)
+			case modeJSON:
+				return writeEntryJSON(d.Streams.Out, e, opts.passwordText(e.Password()))
 			}
 			return nil
 		}),
@@ -97,6 +102,8 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 	cmd.Flags().BoolVar(&opts.show, flagShow, false, "print the password in clear text")
 	cmd.Flags().StringVar(&opts.field, flagField, "",
 		"print only this field's value: "+fieldNames()+"; password is printed in clear text")
+	cmd.Flags().BoolVar(&opts.json, flagJSON, false,
+		"print the entry as one JSON object, with the password masked unless --show")
 	return cmd
 }
 
@@ -104,15 +111,20 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 // counts as given when set at all, so --field "" is an unknown field rather
 // than the default block.
 func (o getOptions) mode(fs *pflag.FlagSet) (getMode, error) {
-	if !fs.Changed(flagField) {
-		return modeBlock, nil
-	}
-	if o.show {
+	field := fs.Changed(flagField)
+	switch {
+	case field && o.json:
+		return modeBlock, fmt.Errorf("--%s and --%s are mutually exclusive", flagField, flagJSON)
+	case field && o.show:
 		// --field password is already the explicit reveal; --show would be a
 		// silent no-op on every other field.
 		return modeBlock, fmt.Errorf("--%s and --%s are mutually exclusive", flagShow, flagField)
+	case field:
+		return modeField, nil
+	case o.json:
+		return modeJSON, nil
 	}
-	return modeField, nil
+	return modeBlock, nil
 }
 
 // fetchEntry unlocks the vault and finds name. The master password is wiped

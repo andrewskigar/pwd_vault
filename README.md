@@ -75,8 +75,9 @@ In short:
   only if the file is still the one it unlocked. If another save_pwd process
   saved in between, it saves nothing and exits 1, so neither change is lost
   silently.
-- **Masked output**: `get` masks the password unless you pass `--show` or ask
-  for `--field password`; `list` never shows passwords.
+- **Masked output**: `get` masks the password, in the block and in `--json`,
+  unless you pass `--show` or ask for `--field password`; `list` never shows
+  passwords, and `list --json` carries neither passwords nor notes.
 - **Wiping**: secret byte buffers (master password, typed and generated entry
   passwords, derived key, decrypted plaintext) are zeroed as soon as they are no
   longer needed. See [Limitations](#limitations) for what Go cannot wipe.
@@ -226,13 +227,21 @@ Timestamps are RFC 3339 in UTC.
 |------------------|-----------------------------------|
 | `--show`         | print the password in clear text  |
 | `--field string` | print only this field's value and a newline: `password`, `username`, `url`, `notes`, `kind`, `name`, `created`, `updated` or `expires` |
+| `--json`         | print the entry as one JSON object on one line, with the password masked unless `--show` |
 
 With `--field`, `created` and `updated` are RFC 3339 in UTC, `expires` is
 `YYYY-MM-DD` (or empty), `name` is the name as stored, and `notes` are printed
 raw, even across lines. An empty value prints just the newline.
 `--field password` prints the password in clear text without `--show`; no other
 field reveals it. An unknown field is a usage error (exit 2) that lists the
-valid names, and so is `--show` with `--field`.
+valid names, and so is `--show` with `--field`, or `--field` with `--json`.
+
+With `--json` (see [Machine-readable output](#machine-readable-output)):
+
+```console
+$ printf '%s\n' correct-horse-demo | save_pwd get github --json --password-stdin
+{"name":"github","kind":"site","username":"alice","password":"********","url":"https://github.com","notes":"","created":"2026-11-20T20:34:28Z","updated":"2026-11-20T20:34:28Z","expires":"2027-01-31"}
+```
 
 ```console
 $ printf '%s\n' correct-horse-demo | save_pwd get github --password-stdin
@@ -258,6 +267,7 @@ never shown; dates are `YYYY-MM-DD`.
 | Flag            | Meaning                                                   |
 |-----------------|-----------------------------------------------------------|
 | `--kind string` | only list entries of this kind: `site`, `card`, `note` or `other` |
+| `--json`        | print the entries as one JSON array on one line (`[]` when none), without passwords or notes |
 
 ```console
 $ printf '%s\n' correct-horse-demo | save_pwd list --password-stdin
@@ -266,9 +276,12 @@ bank    card            2026-11-20
 github  site  alice     2026-11-20  2027-01-31
 $ printf '%s\n' correct-horse-demo | save_pwd list --kind note --password-stdin
 No entries.
+$ printf '%s\n' correct-horse-demo | save_pwd list --kind card --json --password-stdin
+[{"name":"bank","kind":"card","username":"","url":"","created":"2026-11-20T20:35:02Z","updated":"2026-11-20T20:35:02Z","expires":""}]
 ```
 
 `No entries.` goes to stderr (exit 0), so a pipe reading stdout sees nothing.
+With `--json`, no matches print `[]` on stdout and no notice.
 
 ### update
 
@@ -460,6 +473,33 @@ alice
 `--field password` prints the entry password itself, in clear text, to stdout.
 A missing entry or a wrong master password leaves stdout empty and exits 1.
 
+### Machine-readable output
+
+`get --json` and `list --json` print compact JSON, one line ending in a
+newline, for `jq` and other tools:
+
+- `get <name> --json` prints one object with the keys `name`, `kind`,
+  `username`, `password`, `url`, `notes`, `created`, `updated` and `expires`,
+  in that order. Every key is always present and every value is a string.
+- `list --json` prints an array sorted by name, like the table. Each element
+  has `name`, `kind`, `username`, `url`, `created`, `updated` and `expires`.
+  It never contains passwords or notes (notes can be secret, see
+  `--notes-stdin`). `--kind` still filters. No matches print `[]` (exit 0),
+  with no `No entries.` notice.
+- `created` and `updated` are RFC 3339 in UTC; `expires` is `YYYY-MM-DD`, or
+  `""` when unset.
+- The password is `"********"` unless you add `--show`. For the bare password,
+  use `--field password`.
+- `<`, `>` and `&` are not escaped; newlines in notes are escaped as `\n`, so
+  the output stays on one line.
+- Warnings (such as an exposed vault file) go to stderr, so stdout always
+  parses. A missing entry or a wrong master password leaves stdout empty and
+  exits 1.
+
+```sh
+printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].name'
+```
+
 ## Exit codes and errors
 
 | Code | Meaning |
@@ -504,7 +544,8 @@ These are accepted trade-offs, documented in
   `--password-stdin` lines, `math/big` values used during generation and library
   internals (Argon2 working memory, the AEAD key schedule) are not cleared.
 - No `mlock` or swap protection.
-- `get --show` and `get --field password` print the secret to stdout by design.
+- `get --show`, `get --field password` and `get --json --show` print the
+  secret to stdout by design.
 - Values given as flags (`--username`, `--url`, `--notes`) are visible in shell
   history, in `ps` output and in the Windows process command line. Only notes
   have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.
