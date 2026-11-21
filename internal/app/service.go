@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"unicode/utf8"
 
 	"save_pwd/internal/domain"
 )
@@ -94,7 +93,7 @@ func NewService(store VaultStore, now Clock) *Service {
 
 // Init creates an empty vault protected by mp.
 func (s *Service) Init(ctx context.Context, mp MasterPassword) error {
-	if utf8.RuneCount(mp.Bytes()) < minMasterRunes {
+	if mp.Length() < minMasterRunes {
 		return ErrWeakMaster
 	}
 	if err := s.store.Create(ctx, mp, domain.NewVault()); err != nil {

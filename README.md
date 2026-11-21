@@ -144,7 +144,7 @@ Name:     github
 ...
 ```
 
-The master password must be at least 8 characters.
+The master password must be at least 8 characters; 12 or more is recommended.
 
 ## Command reference
 
@@ -175,6 +175,17 @@ save_pwd: vault already exists at /tmp/demo/vault.db
 Interactively, the master password is asked for twice. A master password
 shorter than 8 characters fails with
 `save_pwd: master password must be at least 8 characters`.
+
+A master password of 8-11 characters still creates the vault and exits 0, but
+`init` then prints a warning to stderr. Stdout is unchanged, and the same
+applies with `--password-stdin`. Characters are counted, not bytes. At 12 or
+more characters, nothing is printed.
+
+```console
+$ printf '%s\n' demo-pw1 | save_pwd init --password-stdin
+Created vault at /tmp/demo/vault.db
+save_pwd: warning: a 8-character master password is weak; use at least 12
+```
 
 ### add
 

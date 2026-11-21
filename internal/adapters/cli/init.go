@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/spf13/cobra"
 
@@ -36,5 +37,16 @@ func runInit(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword) err
 	if _, err := fmt.Fprintf(d.Streams.Out, "Created vault at %s\n", path); err != nil {
 		return fmt.Errorf("write result: %w", err)
 	}
+	warnIfWeakMaster(d.Streams.Err, mp)
 	return nil
+}
+
+// warnIfWeakMaster flags a master password that met the hard minimum but is
+// short of the recommended length; like warnIfWeak, a failed write of a
+// warning is not worth failing an init that already created the vault.
+func warnIfWeakMaster(w io.Writer, mp app.MasterPassword) {
+	if mp.IsWeak() {
+		fmt.Fprintf(w, "%s: warning: a %d-character master password is weak; use at least %d\n",
+			programName, mp.Length(), app.WeakMasterBelow)
+	}
 }
