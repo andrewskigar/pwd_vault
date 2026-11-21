@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -32,6 +33,13 @@ type Streams struct {
 	Err io.Writer
 }
 
+// Clipboard is the system clipboard as plain text. Set with "" clears it.
+// Implementations never put the text in an error message or on a command line.
+type Clipboard interface {
+	Set(ctx context.Context, text string) error
+	Get(ctx context.Context) (string, error)
+}
+
 // Deps is the composition boundary: every field is a distinct, required port.
 type Deps struct {
 	Streams   Streams
@@ -42,6 +50,11 @@ type Deps struct {
 	Clock     app.Clock
 	Random    io.Reader
 	Version   string
+	// Clipboard is where get --copy puts the password and clears it again.
+	Clipboard Clipboard
+	// After is time.After in production: it times the get --copy countdown,
+	// so tests can end the countdown without sleeping.
+	After func(d time.Duration) <-chan time.Time
 }
 
 // usageError marks a problem with how the command was invoked (exit 2).

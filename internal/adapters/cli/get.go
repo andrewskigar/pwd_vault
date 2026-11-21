@@ -14,24 +14,29 @@ import (
 )
 
 const (
-	flagShow  = "show"
-	flagField = "field"
-	flagJSON  = "json"
+	flagShow       = "show"
+	flagField      = "field"
+	flagJSON       = "json"
+	flagCopy       = "copy"
+	flagClearAfter = "clear-after"
 )
 
 type getOptions struct {
-	show  bool
-	field string
-	json  bool
+	show       bool
+	field      string
+	json       bool
+	copy       bool
+	clearAfter time.Duration
 }
 
-// getMode is what get prints once the entry is found.
+// getMode is what get does once the entry is found.
 type getMode int
 
 const (
 	modeBlock getMode = iota
 	modeField
 	modeJSON
+	modeCopy
 )
 
 // entryField is a --field value: one entry attribute printed bare.
@@ -95,6 +100,8 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 				return writeField(d.Streams.Out, e, field)
 			case modeJSON:
 				return writeEntryJSON(d.Streams.Out, e, opts.passwordText(e.Password()))
+			case modeCopy:
+				return newPasswordCopy(d).run(cmd.Context(), e, opts.clearAfter)
 			}
 			return nil
 		}),
@@ -104,6 +111,10 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 		"print only this field's value: "+fieldNames()+"; password is printed in clear text")
 	cmd.Flags().BoolVar(&opts.json, flagJSON, false,
 		"print the entry as one JSON object, with the password masked unless --show")
+	cmd.Flags().BoolVar(&opts.copy, flagCopy, false,
+		"copy the password to the clipboard and clear it after --clear-after")
+	cmd.Flags().DurationVar(&opts.clearAfter, flagClearAfter, defaultClearAfter,
+		"how long --copy keeps the password on the clipboard, e.g. 45s; at most 10m")
 	return cmd
 }
 
@@ -114,17 +125,36 @@ func (o getOptions) mode(fs *pflag.FlagSet) (getMode, error) {
 	field := fs.Changed(flagField)
 	switch {
 	case field && o.json:
-		return modeBlock, fmt.Errorf("--%s and --%s are mutually exclusive", flagField, flagJSON)
+		return modeBlock, mutuallyExclusive(flagField, flagJSON)
+	case field && o.copy:
+		return modeBlock, mutuallyExclusive(flagField, flagCopy)
+	case o.json && o.copy:
+		return modeBlock, mutuallyExclusive(flagJSON, flagCopy)
 	case field && o.show:
 		// --field password is already the explicit reveal; --show would be a
 		// silent no-op on every other field.
-		return modeBlock, fmt.Errorf("--%s and --%s are mutually exclusive", flagShow, flagField)
+		return modeBlock, mutuallyExclusive(flagShow, flagField)
+	case o.copy && o.show:
+		// --copy exists to keep the password off the screen.
+		return modeBlock, mutuallyExclusive(flagShow, flagCopy)
+	case fs.Changed(flagClearAfter) && !o.copy:
+		return modeBlock, fmt.Errorf("--%s requires --%s", flagClearAfter, flagCopy)
+	case o.copy && (o.clearAfter <= 0 || o.clearAfter > maxClearAfter):
+		// No value turns the clear off: the password always leaves the
+		// clipboard again.
+		return modeBlock, fmt.Errorf("--%s must be greater than 0 and at most 10m", flagClearAfter)
 	case field:
 		return modeField, nil
 	case o.json:
 		return modeJSON, nil
+	case o.copy:
+		return modeCopy, nil
 	}
 	return modeBlock, nil
+}
+
+func mutuallyExclusive(a, b string) error {
+	return fmt.Errorf("--%s and --%s are mutually exclusive", a, b)
 }
 
 // fetchEntry unlocks the vault and finds name. The master password is wiped

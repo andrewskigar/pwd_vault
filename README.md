@@ -78,6 +78,14 @@ In short:
 - **Masked output**: `get` masks the password, in the block and in `--json`,
   unless you pass `--show` or ask for `--field password`; `list` never shows
   passwords, and `list --json` carries neither passwords nor notes.
+- **Clipboard**: `get --copy` puts the password on the clipboard without
+  printing it and clears it automatically after `--clear-after` (30 s by
+  default, at most 10 minutes; it cannot be turned off) or at once on Ctrl+C,
+  SIGTERM or SIGHUP. It clears only if the clipboard still holds that
+  password, so something you copied since is kept; an unreadable clipboard is
+  cleared anyway. On Windows the copy is excluded from clipboard history
+  (Win+V), cloud clipboard sync and clipboard monitors. Design:
+  [ADR-0004](docs/adr/0004-clipboard-copy.md).
 - **Wiping**: secret byte buffers (master password, typed and generated entry
   passwords, derived key, decrypted plaintext) are zeroed as soon as they are no
   longer needed. See [Limitations](#limitations) for what Go cannot wipe.
@@ -228,6 +236,8 @@ Timestamps are RFC 3339 in UTC.
 | `--show`         | print the password in clear text  |
 | `--field string` | print only this field's value and a newline: `password`, `username`, `url`, `notes`, `kind`, `name`, `created`, `updated` or `expires` |
 | `--json`         | print the entry as one JSON object on one line, with the password masked unless `--show` |
+| `--copy`         | copy the password to the clipboard and clear it after `--clear-after` |
+| `--clear-after duration` | how long `--copy` keeps the password on the clipboard, as a Go duration such as `45s` or `2m`: above 0 and at most `10m` (default `30s`; requires `--copy`) |
 
 With `--field`, `created` and `updated` are RFC 3339 in UTC, `expires` is
 `YYYY-MM-DD` (or empty), `name` is the name as stored, and `notes` are printed
@@ -258,6 +268,58 @@ Expires:  2027-01-31
 
 With `--show`, the `Password:` line holds the real password
 (here `example-entry-pw`).
+
+With `--copy`, the password goes to the clipboard instead of the screen:
+
+```console
+$ save_pwd get github --copy
+Master password:
+Name:     github
+Kind:     site
+Username: alice
+Password: ********
+URL:      https://github.com
+Notes:    
+Created:  2026-11-20T20:34:28Z
+Updated:  2026-11-20T20:34:28Z
+Expires:  2027-01-31
+Password copied to the clipboard; it will be cleared in 30s (Ctrl+C clears it now)
+Clipboard cleared.
+```
+
+- The vault is unlocked and the entry found first, so a wrong master password,
+  a missing vault or an unknown name never touches the clipboard. The master
+  password is wiped before the password is copied.
+- stdout gets the usual masked block; the notice and `Clipboard cleared.` go
+  to stderr. The password itself is never printed.
+- The command stays in the foreground for `--clear-after` (one notice, no
+  ticker), then reads the clipboard back. If it still holds the password
+  (one trailing newline is ignored), save_pwd clears it and prints
+  `Clipboard cleared.`. If you copied something else in the meantime, it is
+  left alone and save_pwd prints
+  `The clipboard changed since the copy, so it was not cleared.`. If the
+  clipboard cannot be read back, it is cleared anyway, after a
+  `save_pwd: warning: could not read the clipboard back (...); clearing it anyway`
+  line.
+- Ctrl+C, SIGTERM or SIGHUP during the countdown clears the clipboard at once
+  (with the same rule), prints `save_pwd: interrupted` and exits 130, 143 or
+  129. A second signal ends the process without clearing.
+- A failure to copy exits 1 with `save_pwd: copy to clipboard: <reason>`,
+  before anything is printed. A failure to clear exits 1 with
+  `save_pwd: could not clear clipboard: <reason>`, even after Ctrl+C, because
+  the password is still on the clipboard.
+- A password containing a NUL byte or invalid UTF-8 (possible only through
+  `--password-stdin`) is refused with exit 1, because the clipboard would not
+  hold it exactly; use `--field password` for it.
+- `--copy` with `--field`, `--json` or `--show`, `--clear-after` without
+  `--copy`, and a `--clear-after` of 0 or less or over `10m` are usage errors
+  (exit 2), so the clear can never be turned off.
+- Windows uses the Win32 clipboard and marks the copy as excluded from
+  clipboard history (Win+V), cloud clipboard sync and clipboard monitors.
+  macOS runs `pbcopy` and `pbpaste`. Linux and the BSDs run `wl-copy` and
+  `wl-paste` when `WAYLAND_DISPLAY` is set, otherwise `xclip` or `xsel` when
+  `DISPLAY` is set; with neither variable set, or no tool installed, the copy
+  fails with exit 1.
 
 ### list
 
@@ -505,11 +567,11 @@ printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].nam
 | Code | Meaning |
 |------|---------|
 | `0`  | success |
-| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), I/O error |
-| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date or length, conflicting or missing flags |
-| `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved |
-| `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved |
-| `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved |
+| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), I/O error |
+| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length or `--clear-after`, conflicting or missing flags |
+| `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
+| `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
+| `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 
 Errors are printed to stderr as `save_pwd: <message>`; usage errors add
 `Run 'save_pwd --help' for usage.` Common messages:
@@ -519,6 +581,8 @@ save_pwd: cannot unlock vault: wrong master password or corrupted file
 save_pwd: no vault at /tmp/demo/vault.db; run "save_pwd init" first
 save_pwd: entry "nope" not found
 save_pwd: vault changed since it was unlocked; nothing was saved; run the command again
+save_pwd: copy to clipboard: no clipboard tool found; install wl-clipboard, xclip or xsel
+save_pwd: could not clear clipboard: <reason>
 save_pwd: interrupted
 ```
 
@@ -530,7 +594,11 @@ vault after this command unlocked it, for example an `add` in a second
 terminal while this one waited for a password. Nothing was saved, so the other
 change is kept; run the command again to apply yours on top of it.
 `save_pwd: interrupted` means you pressed Ctrl+C (exit 130), or the process
-received SIGTERM (exit 143) or SIGHUP (exit 129); nothing was saved.
+received SIGTERM (exit 143) or SIGHUP (exit 129); nothing was saved. During
+the `get --copy` countdown, `Clipboard cleared.` comes first: the clipboard was
+cleared before the exit. If that clear fails, the exit code is 1 with
+`save_pwd: could not clear clipboard: <reason>` instead, because the password
+is still on the clipboard.
 
 ## Limitations
 
@@ -581,6 +649,21 @@ These are accepted trade-offs, documented in
   exactly the bytes this command unlocked (from a backup or by a sync tool),
   the save goes ahead.
   Read-only commands (`get`, `list`) are not re-checked.
+- `get --copy` clears the clipboard only while the process runs. A second
+  Ctrl+C, SIGTERM or SIGHUP during the countdown, SIGKILL, a crash or a power
+  loss leave the password on the clipboard until something else replaces it.
+- Clipboard managers and clipboard history on macOS and Linux (for example
+  KDE Klipper, GNOME extensions, Maccy, Alfred) are not told to skip the copy,
+  so they may keep their own copy of the password; some even put the previous
+  item back after save_pwd clears the clipboard. Only Windows clipboard
+  history, cloud sync and monitors are excluded.
+- On Linux and the BSDs, `get --copy` needs a graphical session
+  (`WAYLAND_DISPLAY` or `DISPLAY`) and one of `wl-clipboard`, `xclip` or
+  `xsel`. It does not work over plain SSH or on a text console.
+- The read-back and the clear are two steps, so if you copy something else in
+  the few milliseconds between them, the clear wipes that instead.
+- The clipboard read-back is a Go string that cannot be wiped, and on Windows
+  the system frees the clipboard memory without zeroing it.
 - Argon2 key derivation cannot be interrupted. A Ctrl+C, SIGTERM or SIGHUP
   during it takes effect when it finishes; a second one stops the process at
   once. The same holds for a SIGTERM or SIGHUP during the `delete` y/N
@@ -618,6 +701,7 @@ The code follows a hexagonal layout
 | `internal/passgen`          | core: password generation from an injected randomness source |
 | `internal/adapters/cli`     | driving adapter: the cobra command tree and exit codes |
 | `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
+| `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |
 | `cmd/save_pwd`              | composition root wiring real resources into the CLI |
 
 `internal/architecture_test.go` enforces the import rules: it fails if a core

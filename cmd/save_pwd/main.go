@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"save_pwd/internal/adapters/cli"
+	"save_pwd/internal/adapters/clipboard"
 	"save_pwd/internal/adapters/encfile"
 	"save_pwd/internal/app"
 )
@@ -39,5 +40,7 @@ func run() int {
 		Clock:     time.Now,
 		Random:    rand.Reader,
 		Version:   version,
+		Clipboard: clipboard.New(os.LookupEnv),
+		After:     time.After,
 	})
 }
