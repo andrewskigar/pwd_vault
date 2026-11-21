@@ -26,6 +26,16 @@ func main() {
 func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	// The handler catches only the first Ctrl+C: it cancels ctx, which the
+	// commands check between steps. Releasing it then gives a second Ctrl+C
+	// Go's default behaviour, terminating the process, so a step that never
+	// checks ctx (Argon2, the cooked-mode y/N read) cannot trap the user.
+	// Hidden prompts read Ctrl+C as a byte in raw mode and do not depend on
+	// this.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
 
 	return cli.Execute(ctx, os.Args[1:], cli.Deps{
 		Streams:   cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},

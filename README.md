@@ -51,6 +51,12 @@ In short:
 - **No secrets on the command line**: the master password and entry passwords
   never come from arguments or environment variables. They are read from a
   hidden terminal prompt or from stdin with `--password-stdin`.
+- **Ctrl+C at a prompt** aborts the command (exit 130): the terminal is
+  restored, the secret typed so far is wiped and nothing is saved.
+- **Concurrent changes are detected**: a command that changes the vault saves
+  only if the file is still the one it unlocked. If another save_pwd process
+  saved in between, it saves nothing and exits 1, so neither change is lost
+  silently.
 - **Masked output**: `get` masks the password unless you pass `--show`; `list`
   never shows passwords.
 - **Wiping**: secret byte buffers (master password, typed and generated entry
@@ -347,8 +353,9 @@ protected file or a secret manager rather than typing them literally.
 | Code | Meaning |
 |------|---------|
 | `0`  | success |
-| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, I/O error |
+| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, I/O error |
 | `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date or length, conflicting or missing flags |
+| `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved |
 
 Errors are printed to stderr as `save_pwd: <message>`; usage errors add
 `Run 'save_pwd --help' for usage.` Common messages:
@@ -357,10 +364,18 @@ Errors are printed to stderr as `save_pwd: <message>`; usage errors add
 save_pwd: cannot unlock vault: wrong master password or corrupted file
 save_pwd: no vault at /tmp/demo/vault.db; run "save_pwd init" first
 save_pwd: entry "nope" not found
+save_pwd: vault changed since it was unlocked; nothing was saved; run the command again
+save_pwd: interrupted
 ```
 
 The unlock message is the same for a wrong password and a damaged or tampered
 file, by design.
+
+The "vault changed" message (exit 1) means another save_pwd process saved the
+vault after this command unlocked it, for example an `add` in a second
+terminal while this one waited for a password. Nothing was saved, so the other
+change is kept; run the command again to apply yours on top of it.
+`save_pwd: interrupted` (exit 130) means you pressed Ctrl+C; nothing was saved.
 
 ## Limitations
 
@@ -388,6 +403,16 @@ These are accepted trade-offs, documented in
   double-quoted names.
 - Vaults written with more than 256 MiB of Argon2 memory do not open (save_pwd
   never writes such vaults).
+- Concurrent changes are detected, not prevented: there is no file lock. A
+  save compares the file with the one it unlocked just before replacing it, so
+  another process that saves in the few microseconds between that check and
+  the rename can still be overwritten. The check compares the file's bytes
+  only: if another process changes the vault and the file is then restored to
+  exactly the bytes this command unlocked (from a backup or by a sync tool),
+  the save goes ahead.
+  Read-only commands (`get`, `list`) are not re-checked.
+- Argon2 key derivation cannot be interrupted. A Ctrl+C during it takes effect
+  when it finishes; press Ctrl+C a second time to stop the process at once.
 
 ## Development
 

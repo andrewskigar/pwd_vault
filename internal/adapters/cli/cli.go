@@ -17,6 +17,9 @@ const (
 	exitOK      = 0
 	exitFailure = 1
 	exitUsage   = 2
+	// exitInterrupted is the shell convention for a process stopped by
+	// SIGINT: 128 + 2.
+	exitInterrupted = 130
 
 	programName = "save_pwd"
 	helpHint    = "Run 'save_pwd --help' for usage."
@@ -68,6 +71,10 @@ func Execute(ctx context.Context, args []string, d Deps) int {
 		return exitOK
 	}
 	code := exitCode(err)
+	if code == exitInterrupted {
+		// The user stopped the command; which step was cut short is noise.
+		err = ErrInterrupted
+	}
 	fmt.Fprintf(d.Streams.Err, "%s: %v\n", programName, err)
 	if code == exitUsage {
 		fmt.Fprintln(d.Streams.Err, helpHint)
@@ -76,6 +83,10 @@ func Execute(ctx context.Context, args []string, d Deps) int {
 }
 
 func exitCode(err error) int {
+	// First, so the usage and run marks wrapping an interrupt never hide it.
+	if errors.Is(err, ErrInterrupted) || errors.Is(err, context.Canceled) {
+		return exitInterrupted
+	}
 	var usage usageError
 	if errors.As(err, &usage) {
 		return exitUsage

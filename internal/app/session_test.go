@@ -258,3 +258,42 @@ func TestServiceUpdateLoadsOnceAndSavesOnce(t *testing.T) {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
 }
+
+func TestSessionMutationsReturnTheVaultChangedError(t *testing.T) {
+	bob := "bob"
+	tests := []struct {
+		name   string
+		mutate func(t *testing.T, sess *app.Session) error
+	}{
+		{name: "Add", mutate: func(t *testing.T, sess *app.Session) error {
+			_, err := sess.Add(t.Context(), draft(t, "gitlab"))
+			return err
+		}},
+		{name: "Update", mutate: func(t *testing.T, sess *app.Session) error {
+			_, err := sess.Update(t.Context(), mustName(t, "github"), app.EntryChanges{Username: &bob})
+			return err
+		}},
+		{name: "Delete", mutate: func(t *testing.T, sess *app.Session) error {
+			return sess.Delete(t.Context(), mustName(t, "github"))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, _, store := seededForUpdate(t)
+			store.saveErr = app.ErrVaultChanged
+			sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte("master")))
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+
+			err = tt.mutate(t, sess)
+
+			if !errors.Is(err, app.ErrVaultChanged) {
+				t.Fatalf("error = %v, want app.ErrVaultChanged", err)
+			}
+			if store.saves != 1 {
+				t.Fatalf("saves = %d, want 1", store.saves)
+			}
+		})
+	}
+}

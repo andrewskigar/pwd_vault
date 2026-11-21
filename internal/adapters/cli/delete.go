@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -59,7 +60,7 @@ func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, m
 	}
 	stored := e.Name().String()
 	if !opts.yes {
-		if err := confirmDeletion(d.Streams.Err, secrets, stored); err != nil {
+		if err := confirmDeletion(cmd.Context(), d.Streams.Err, secrets, stored); err != nil {
 			return err
 		}
 	}
@@ -74,12 +75,17 @@ func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, m
 
 // confirmDeletion asks on stderr, so stdout stays clean for scripts, and
 // returns errDeleteAborted for anything but an explicit yes, including EOF.
-func confirmDeletion(w io.Writer, secrets *secretSource, name string) error {
+// The cooked-mode read cannot see a Ctrl+C, so a context cancelled while the
+// user typed wins over the answer and nothing is deleted.
+func confirmDeletion(ctx context.Context, w io.Writer, secrets *secretSource, name string) error {
 	if _, err := fmt.Fprintf(w, "Delete entry %q? [y/N] ", name); err != nil {
 		return fmt.Errorf("write confirmation question: %w", err)
 	}
 	answer, err := secrets.answer()
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if !isYes(answer) {

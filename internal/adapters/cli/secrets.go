@@ -12,13 +12,18 @@ import (
 	"save_pwd/internal/domain"
 )
 
-// Prompter reads a secret without echo; the prompt goes to stderr.
+// Prompter reads a secret without echo; the prompt goes to stderr. Ctrl+C at
+// the prompt is ErrInterrupted.
 type Prompter interface {
 	ReadSecret(prompt string) ([]byte, error)
 }
 
 // ErrNoTerminal means a secret was needed but stdin is not a terminal.
 var ErrNoTerminal = errors.New("no terminal available; use --password-stdin")
+
+// ErrInterrupted means the user pressed Ctrl+C at a prompt. Execute maps it,
+// like a cancelled context, to exit code 130.
+var ErrInterrupted = errors.New("interrupted")
 
 var (
 	errNoStdinPassword = errors.New("no password provided on stdin")

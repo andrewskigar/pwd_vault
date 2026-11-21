@@ -5,6 +5,7 @@ package encfile
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +44,10 @@ type Store struct {
 	// resolve follows symlinks in the vault path; tests swap it to stand in
 	// for a link where creating one needs privileges.
 	resolve func(path string) (string, error)
+	// version is the SHA-256 of the file bytes this store last loaded or wrote,
+	// nil until then. It is a change detector, not a secret: every save uses a
+	// fresh salt and nonce, so any other writer's commit changes the bytes.
+	version *[sha256.Size]byte
 }
 
 // New returns a store for path that encrypts with p.
@@ -99,7 +104,9 @@ func (s *Store) makeDir() error {
 }
 
 // Save re-encrypts v with a fresh salt and nonce and atomically replaces the
-// vault file.
+// vault file. After a Load it fails with app.ErrVaultChanged, writing
+// nothing, when the file no longer holds the bytes this store last loaded or
+// wrote; a store that never loaded skips that check.
 func (s *Store) Save(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -145,6 +152,10 @@ func (s *Store) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, 
 	if !ok {
 		return domain.Vault{}, app.ErrUnlock
 	}
+	// Hashing the bytes just decrypted, not a second read, leaves no window
+	// in which the version and the loaded vault could disagree.
+	sum := sha256.Sum256(raw)
+	s.version = &sum
 	return v, nil
 }
 
@@ -255,8 +266,34 @@ func (s *Store) writeAtomic(ctx context.Context, data []byte) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// Checked as late as possible, so the window in which another writer's
+	// commit can still be overwritten is the gap to the rename, not the time
+	// spent on Argon2 and the write.
+	if err := s.checkUnchanged(target); err != nil {
+		return err
+	}
 	if err := s.rename(tmp.Name(), target); err != nil {
 		return fmt.Errorf("replace vault: %w", err)
+	}
+	sum := sha256.Sum256(data)
+	s.version = &sum
+	return nil
+}
+
+// checkUnchanged returns app.ErrVaultChanged when target no longer holds the
+// bytes this store last loaded or wrote. A missing, unreadable or oversize
+// file counts as changed. It only hashes, so it costs no KDF run and can never
+// report app.ErrUnlock.
+func (s *Store) checkUnchanged(target string) error {
+	if s.version == nil {
+		return nil
+	}
+	raw, err := readLimited(target)
+	if err != nil {
+		return app.ErrVaultChanged
+	}
+	if sha256.Sum256(raw) != *s.version {
+		return app.ErrVaultChanged
 	}
 	return nil
 }

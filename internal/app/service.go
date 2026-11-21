@@ -17,7 +17,9 @@ type VaultStore interface {
 	Create(ctx context.Context, mp MasterPassword, v domain.Vault) error
 	// Load decrypts the vault: ErrVaultNotFound or ErrUnlock.
 	Load(ctx context.Context, mp MasterPassword) (domain.Vault, error)
-	// Save atomically replaces the stored vault.
+	// Save atomically replaces the stored vault. It fails with
+	// ErrVaultChanged, writing nothing, when the stored vault differs from the
+	// one this store last loaded.
 	Save(ctx context.Context, mp MasterPassword, v domain.Vault) error
 }
 

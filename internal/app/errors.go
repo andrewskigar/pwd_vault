@@ -11,4 +11,7 @@ var (
 	ErrUnlock     = errors.New("cannot unlock vault: wrong master password or corrupted file")
 	ErrWeakMaster = errors.New("master password must be at least 8 characters")
 	ErrNoChanges  = errors.New("no changes requested")
+	// ErrVaultChanged means another writer replaced the vault after this
+	// command loaded it; saving would silently drop that writer's change.
+	ErrVaultChanged = errors.New("vault changed since it was unlocked; nothing was saved; run the command again")
 )

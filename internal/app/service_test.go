@@ -12,13 +12,14 @@ import (
 )
 
 // memStore is an in-memory app.VaultStore that counts loads and saves. Load
-// fails with loadErr when it is set. Load hands out the stored vault itself,
-// so its entry map is shared with the caller.
+// fails with loadErr and Save with saveErr when set. Load hands out the
+// stored vault itself, so its entry map is shared with the caller.
 type memStore struct {
 	vault   domain.Vault
 	loads   int
 	saves   int
 	loadErr error
+	saveErr error
 }
 
 func (s *memStore) Create(_ context.Context, _ app.MasterPassword, v domain.Vault) error {
@@ -36,6 +37,9 @@ func (s *memStore) Load(context.Context, app.MasterPassword) (domain.Vault, erro
 
 func (s *memStore) Save(_ context.Context, _ app.MasterPassword, v domain.Vault) error {
 	s.saves++
+	if s.saveErr != nil {
+		return s.saveErr
+	}
 	s.vault = v
 	return nil
 }

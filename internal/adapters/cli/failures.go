@@ -15,6 +15,9 @@ func vaultFailure(err error, path string) error {
 	case errors.Is(err, app.ErrUnlock):
 		// Bare sentinel: the message must not reveal which step failed.
 		return app.ErrUnlock
+	case errors.Is(err, app.ErrVaultChanged):
+		// Bare sentinel: "save vault:" adds nothing the message lacks.
+		return app.ErrVaultChanged
 	case errors.Is(err, app.ErrVaultNotFound):
 		return fmt.Errorf("no vault at %s; run \"save_pwd init\" first", path)
 	case errors.Is(err, app.ErrVaultExists):
