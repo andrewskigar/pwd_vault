@@ -48,17 +48,26 @@ func applyOwnerOnlyDACL(path string, inheritance uint32) error {
 	return nil
 }
 
-func ownerOnlyACL(inheritance uint32) (*windows.ACL, error) {
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+// ownerSIDs are the accounts restrictFile grants: the current user and SYSTEM.
+func ownerSIDs() (user, system *windows.SID, err error) {
+	token, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
-		return nil, fmt.Errorf("current user: %w", err)
+		return nil, nil, fmt.Errorf("current user: %w", err)
 	}
-	system, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+	system, err = windows.CreateWellKnownSid(windows.WinLocalSystemSid)
 	if err != nil {
-		return nil, fmt.Errorf("SYSTEM account: %w", err)
+		return nil, nil, fmt.Errorf("SYSTEM account: %w", err)
+	}
+	return token.User.Sid, system, nil
+}
+
+func ownerOnlyACL(inheritance uint32) (*windows.ACL, error) {
+	user, system, err := ownerSIDs()
+	if err != nil {
+		return nil, err
 	}
 	entries := []windows.EXPLICIT_ACCESS{
-		fullControl(user.User.Sid, windows.TRUSTEE_IS_USER, inheritance),
+		fullControl(user, windows.TRUSTEE_IS_USER, inheritance),
 		fullControl(system, windows.TRUSTEE_IS_WELL_KNOWN_GROUP, inheritance),
 	}
 	return windows.ACLFromEntries(entries, nil)
@@ -127,19 +136,15 @@ func keepsACLs(path string) bool {
 // would fire for nearly every copied or restored vault, and an administrator
 // can take any file anyway.
 func trustedSIDs() ([]*windows.SID, error) {
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	user, system, err := ownerSIDs()
 	if err != nil {
-		return nil, fmt.Errorf("current user: %w", err)
-	}
-	system, err := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
-	if err != nil {
-		return nil, fmt.Errorf("SYSTEM account: %w", err)
+		return nil, err
 	}
 	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
 	if err != nil {
 		return nil, fmt.Errorf("administrators group: %w", err)
 	}
-	return []*windows.SID{user.User.Sid, system, admins}, nil
+	return []*windows.SID{user, system, admins}, nil
 }
 
 // daclExposes is the exposure rule. A NULL DACL grants everyone full access.

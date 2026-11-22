@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"time"
 
 	"save_pwd/internal/domain"
 )
@@ -39,15 +38,15 @@ type entrySummaryJSON struct {
 // would show: the mask unless --show.
 func writeEntryJSON(w io.Writer, e domain.Entry, password string) error {
 	return encodeJSON(w, entryJSON{
-		Name:     e.Name().String(),
-		Kind:     string(e.Kind()),
-		Username: e.Username(),
+		Name:     fieldName.value(e),
+		Kind:     fieldKind.value(e),
+		Username: fieldUsername.value(e),
 		Password: password,
-		URL:      e.URL(),
-		Notes:    e.Notes(),
-		Created:  e.CreatedAt().UTC().Format(time.RFC3339),
-		Updated:  e.UpdatedAt().UTC().Format(time.RFC3339),
-		Expires:  e.ExpiresOn().String(),
+		URL:      fieldURL.value(e),
+		Notes:    fieldNotes.value(e),
+		Created:  fieldCreated.value(e),
+		Updated:  fieldUpdated.value(e),
+		Expires:  fieldExpires.value(e),
 	})
 }
 
@@ -57,13 +56,13 @@ func writeEntriesJSON(w io.Writer, entries []domain.Entry) error {
 	summaries := make([]entrySummaryJSON, 0, len(entries))
 	for _, e := range entries {
 		summaries = append(summaries, entrySummaryJSON{
-			Name:     e.Name().String(),
-			Kind:     string(e.Kind()),
-			Username: e.Username(),
-			URL:      e.URL(),
-			Created:  e.CreatedAt().UTC().Format(time.RFC3339),
-			Updated:  e.UpdatedAt().UTC().Format(time.RFC3339),
-			Expires:  e.ExpiresOn().String(),
+			Name:     fieldName.value(e),
+			Kind:     fieldKind.value(e),
+			Username: fieldUsername.value(e),
+			URL:      fieldURL.value(e),
+			Created:  fieldCreated.value(e),
+			Updated:  fieldUpdated.value(e),
+			Expires:  fieldExpires.value(e),
 		})
 	}
 	return encodeJSON(w, summaries)

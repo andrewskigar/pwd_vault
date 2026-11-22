@@ -54,19 +54,20 @@ func (f EntryFields) validate() error {
 	case f.UpdatedAt.Before(f.CreatedAt):
 		return fmt.Errorf("updated time must not precede created time: %w", ErrInvalid)
 	}
-	return f.validateText()
+	return CheckEntryText(f.Username, f.URL, f.Notes)
 }
 
-// validateText applies CheckText to the free-text fields. It accepts anything
-// a stored vault can hold, because JSON decoding always yields valid UTF-8.
-func (f EntryFields) validateText() error {
-	if err := CheckText("username", f.Username); err != nil {
+// CheckEntryText applies CheckText to an entry's free-text fields. Adapters
+// call it to reject input before prompting for secrets; it accepts anything a
+// stored vault can hold, because JSON decoding always yields valid UTF-8.
+func CheckEntryText(username, url, notes string) error {
+	if err := CheckText("username", username); err != nil {
 		return err
 	}
-	if err := CheckText("URL", f.URL); err != nil {
+	if err := CheckText("URL", url); err != nil {
 		return err
 	}
-	return CheckText("notes", f.Notes)
+	return CheckText("notes", notes)
 }
 
 func (e Entry) Name() Name           { return e.f.Name }

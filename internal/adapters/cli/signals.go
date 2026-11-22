@@ -24,7 +24,6 @@ func NotifyTermination(parent context.Context) (ctx context.Context, stop func()
 	ctx, cancel := context.WithCancelCause(parent)
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, TerminationSignals()...)
-	released := make(chan struct{})
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
@@ -32,17 +31,13 @@ func NotifyTermination(parent context.Context) (ctx context.Context, stop func()
 		select {
 		case sig := <-sigs:
 			cancel(SignalError{Signal: sig})
-		case <-released:
 		case <-ctx.Done():
 		}
 	}()
-	var once sync.Once
+	// Cancelling ends the goroutine, and both steps are safe to repeat.
 	return ctx, func() {
-		once.Do(func() {
-			close(released)
-			<-finished
-			cancel(nil)
-		})
+		cancel(nil)
+		<-finished
 	}
 }
 

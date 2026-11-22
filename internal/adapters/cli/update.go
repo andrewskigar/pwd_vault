@@ -24,19 +24,30 @@ const (
 	flagChangePassword = "change-password"
 )
 
-const notesStdinUsage = "read the notes from the next stdin line with --password-stdin, otherwise from a hidden prompt"
+// notesInput is --notes plus --notes-stdin, which reads secret notes after the
+// unlock so they never appear in argv.
+type notesInput struct {
+	text      string
+	fromStdin bool
+}
 
-var (
-	errPasswordSourceConflict = fmt.Errorf("--%s and --%s are mutually exclusive", flagChangePassword, flagGenerate)
-	errNotesSourceConflict    = fmt.Errorf("--%s and --%s are mutually exclusive", flagNotes, flagNotesStdin)
-)
+func (n *notesInput) register(fs *pflag.FlagSet, usage string) {
+	fs.StringVar(&n.text, flagNotes, "", usage+" (visible in the process list; use --"+flagNotesStdin+" for secrets)")
+	fs.BoolVar(&n.fromStdin, flagNotesStdin, false, "read the notes from the next stdin line with --password-stdin, otherwise from a hidden prompt")
+}
+
+func (n notesInput) check(fs *pflag.FlagSet) error {
+	if fs.Changed(flagNotes) && n.fromStdin {
+		return mutuallyExclusive(flagNotes, flagNotesStdin)
+	}
+	return nil
+}
 
 type updateOptions struct {
 	kind           string
 	username       string
 	url            string
-	notes          string
-	notesStdin     bool
+	notes          notesInput
 	expires        string
 	changePassword bool
 	generation     optionalGeneration
@@ -70,7 +81,7 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if err != nil {
 				return usageError{err: err}
 			}
-			if source == keepPassword && changes.IsEmpty() && !opts.notesStdin {
+			if source == keepPassword && changes.IsEmpty() && !opts.notes.fromStdin {
 				return usageError{err: fmt.Errorf("%w; give a field flag, --%s or --%s",
 					app.ErrNoChanges, flagChangePassword, flagGenerate)}
 			}
@@ -86,12 +97,10 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			// Unlock and find the entry before asking for or generating the new
 			// password, so a wrong master password, a missing vault or a missing
 			// entry fails before the user types more.
-			store := d.NewStore(path)
-			sess, err := app.NewService(store, d.Clock).Open(cmd.Context(), mp)
+			sess, err := vaultService(d, path).Open(cmd.Context(), mp)
 			if err != nil {
 				return entryFailure(err, path, name)
 			}
-			warnIfExposed(d.Streams.Err, store, path)
 			if _, err := sess.Find(name); err != nil {
 				return entryFailure(err, path, name)
 			}
@@ -102,7 +111,7 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if source != keepPassword {
 				changes.Password = &pw
 			}
-			if opts.notesStdin {
+			if opts.notes.fromStdin {
 				notes, err := secrets.notes()
 				if err != nil {
 					return err
@@ -122,8 +131,7 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 	cmd.Flags().StringVar(&opts.kind, flagKind, "", "new entry kind: site, card, note or other")
 	cmd.Flags().StringVar(&opts.username, flagUsername, "", "new user name; empty clears it (visible in the process list)")
 	cmd.Flags().StringVar(&opts.url, flagURL, "", "new address; empty clears it (visible in the process list; put URLs with tokens in notes)")
-	cmd.Flags().StringVar(&opts.notes, flagNotes, "", "new notes; empty clears them (visible in the process list; use --"+flagNotesStdin+" for secrets)")
-	cmd.Flags().BoolVar(&opts.notesStdin, flagNotesStdin, false, notesStdinUsage)
+	opts.notes.register(cmd.Flags(), "new notes; empty clears them")
 	cmd.Flags().StringVar(&opts.expires, flagExpires, "", "new expiry date, YYYY-MM-DD; empty clears it")
 	cmd.Flags().BoolVar(&opts.changePassword, flagChangePassword, false, "prompt for a new entry password")
 	opts.generation.register(cmd.Flags())
@@ -133,11 +141,11 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 // fieldChanges turns only the flags the user set into changes, so an omitted
 // flag keeps the stored value while an explicit empty value clears it.
 func (o updateOptions) fieldChanges(fs *pflag.FlagSet) (app.EntryChanges, error) {
-	if fs.Changed(flagNotes) && o.notesStdin {
-		return app.EntryChanges{}, errNotesSourceConflict
+	if err := o.notes.check(fs); err != nil {
+		return app.EntryChanges{}, err
 	}
 	// An unset flag holds "", which always passes.
-	if err := checkTextFlags(o.username, o.url, o.notes); err != nil {
+	if err := domain.CheckEntryText(o.username, o.url, o.notes.text); err != nil {
 		return app.EntryChanges{}, err
 	}
 	var c app.EntryChanges
@@ -162,7 +170,7 @@ func (o updateOptions) fieldChanges(fs *pflag.FlagSet) (app.EntryChanges, error)
 		c.URL = &o.url
 	}
 	if fs.Changed(flagNotes) {
-		c.Notes = &o.notes
+		c.Notes = &o.notes.text
 	}
 	return c, nil
 }
@@ -174,7 +182,7 @@ func (o updateOptions) passwordSource(fs *pflag.FlagSet) (passwordSource, passge
 	}
 	switch {
 	case generating && o.changePassword:
-		return keepPassword, passgen.Policy{}, errPasswordSourceConflict
+		return keepPassword, passgen.Policy{}, mutuallyExclusive(flagChangePassword, flagGenerate)
 	case generating:
 		return generatePassword, policy, nil
 	case o.changePassword:

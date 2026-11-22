@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-
-	"save_pwd/internal/app"
 )
 
 func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
@@ -26,12 +24,10 @@ func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			// Unlock before asking for the new password, so a wrong current
 			// password or a missing vault fails before the user types more
 			// and, with --password-stdin, before line 2 is read.
-			store := d.NewStore(path)
-			sess, err := app.NewService(store, d.Clock).Open(cmd.Context(), mp)
+			sess, err := vaultService(d, path).Open(cmd.Context(), mp)
 			if err != nil {
 				return vaultFailure(err, path)
 			}
-			warnIfExposed(d.Streams.Err, store, path)
 			next, err := secrets.replacementMaster()
 			if err != nil {
 				return err

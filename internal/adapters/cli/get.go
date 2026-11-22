@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
 )
 
@@ -165,11 +164,7 @@ func fetchEntry(cmd *cobra.Command, d Deps, path string, secrets *secretSource, 
 		return domain.Entry{}, err
 	}
 	defer mp.Wipe()
-	store := d.NewStore(path)
-	e, err := app.NewService(store, d.Clock).Get(cmd.Context(), mp, name)
-	// Before the error is handled: Exposed is false unless the unlock
-	// succeeded, so only a found or missing entry can follow a warning.
-	warnIfExposed(d.Streams.Err, store, path)
+	e, err := vaultService(d, path).Get(cmd.Context(), mp, name)
 	if err != nil {
 		return domain.Entry{}, entryFailure(err, path, name)
 	}
@@ -197,40 +192,42 @@ func fieldNames() string {
 // writeField prints one bare value and a newline; an empty value is just the
 // newline, and multi-line notes are printed raw.
 func writeField(w io.Writer, e domain.Entry, f entryField) error {
-	v, err := f.value(e)
-	if err != nil {
-		return err
+	// Two writes, so the value is never copied into a concatenated string.
+	if _, err := io.WriteString(w, f.value(e)); err != nil {
+		return fmt.Errorf("write field: %w", err)
 	}
-	if _, err := io.WriteString(w, v+"\n"); err != nil {
+	if _, err := io.WriteString(w, "\n"); err != nil {
 		return fmt.Errorf("write field: %w", err)
 	}
 	return nil
 }
 
-// value is the field in the same format as the block. Only the password
-// field reveals a secret.
-func (f entryField) value(e domain.Entry) (string, error) {
+// value is the one place an entry attribute is formatted as text: the block,
+// --field and both JSON shapes all take it from here. Only the password field
+// reveals a secret. f is always one of entryFields, which parseEntryField
+// enforces.
+func (f entryField) value(e domain.Entry) string {
 	switch f {
 	case fieldPassword:
-		return e.Password().Reveal(), nil
+		return e.Password().Reveal()
 	case fieldUsername:
-		return e.Username(), nil
+		return e.Username()
 	case fieldURL:
-		return e.URL(), nil
+		return e.URL()
 	case fieldNotes:
-		return e.Notes(), nil
+		return e.Notes()
 	case fieldKind:
-		return string(e.Kind()), nil
+		return string(e.Kind())
 	case fieldName:
-		return e.Name().String(), nil
+		return e.Name().String()
 	case fieldCreated:
-		return e.CreatedAt().UTC().Format(time.RFC3339), nil
+		return e.CreatedAt().UTC().Format(time.RFC3339)
 	case fieldUpdated:
-		return e.UpdatedAt().UTC().Format(time.RFC3339), nil
+		return e.UpdatedAt().UTC().Format(time.RFC3339)
 	case fieldExpires:
-		return e.ExpiresOn().String(), nil
+		return e.ExpiresOn().String()
 	}
-	return "", fmt.Errorf("unknown field %q", string(f))
+	panic("unknown entry field " + string(f))
 }
 
 // passwordText is the Password line's value: the mask unless --show.
@@ -245,15 +242,15 @@ func (o getOptions) passwordText(pw domain.Password) string {
 // columns and timestamps in RFC 3339 UTC.
 func writeEntry(w io.Writer, e domain.Entry, password string) error {
 	rows := [][2]string{
-		{"Name:", e.Name().String()},
-		{"Kind:", string(e.Kind())},
-		{"Username:", e.Username()},
+		{"Name:", fieldName.value(e)},
+		{"Kind:", fieldKind.value(e)},
+		{"Username:", fieldUsername.value(e)},
 		{"Password:", password},
-		{"URL:", e.URL()},
-		{"Notes:", e.Notes()},
-		{"Created:", e.CreatedAt().UTC().Format(time.RFC3339)},
-		{"Updated:", e.UpdatedAt().UTC().Format(time.RFC3339)},
-		{"Expires:", e.ExpiresOn().String()},
+		{"URL:", fieldURL.value(e)},
+		{"Notes:", fieldNotes.value(e)},
+		{"Created:", fieldCreated.value(e)},
+		{"Updated:", fieldUpdated.value(e)},
+		{"Expires:", fieldExpires.value(e)},
 	}
 	for _, r := range rows {
 		if _, err := fmt.Fprintf(w, "%-10s%s\n", r[0], r[1]); err != nil {

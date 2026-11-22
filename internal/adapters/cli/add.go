@@ -17,8 +17,7 @@ type addOptions struct {
 	kind       string
 	username   string
 	url        string
-	notes      string
-	notesStdin bool
+	notes      notesInput
 	expires    string
 	generation optionalGeneration
 }
@@ -30,8 +29,8 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 		Short: "Add an entry; its password is prompted or generated, never taken from flags",
 		Args:  cobra.ExactArgs(1),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed(flagNotes) && opts.notesStdin {
-				return usageError{err: errNotesSourceConflict}
+			if err := opts.notes.check(cmd.Flags()); err != nil {
+				return usageError{err: err}
 			}
 			draft, err := opts.draft(args[0])
 			if err != nil {
@@ -52,12 +51,10 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			defer mp.Wipe()
 			// Unlock before asking for the entry password, so a wrong master
 			// password or a missing vault fails before the user types more.
-			store := d.NewStore(path)
-			sess, err := app.NewService(store, d.Clock).Open(cmd.Context(), mp)
+			sess, err := vaultService(d, path).Open(cmd.Context(), mp)
 			if err != nil {
 				return entryFailure(err, path, draft.Name)
 			}
-			warnIfExposed(d.Streams.Err, store, path)
 			if generating {
 				draft.Password, err = passgen.New(d.Random).Generate(policy)
 			} else {
@@ -66,7 +63,7 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			if err != nil {
 				return err
 			}
-			if opts.notesStdin {
+			if opts.notes.fromStdin {
 				if draft.Notes, err = secrets.notes(); err != nil {
 					return err
 				}
@@ -83,8 +80,7 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 	cmd.Flags().StringVar(&opts.kind, "kind", string(domain.KindSite), "entry kind: site, card, note or other")
 	cmd.Flags().StringVar(&opts.username, "username", "", "user name or login (visible in the process list)")
 	cmd.Flags().StringVar(&opts.url, "url", "", "address of the resource (visible in the process list; put URLs with tokens in notes)")
-	cmd.Flags().StringVar(&opts.notes, flagNotes, "", "free-form notes (visible in the process list; use --"+flagNotesStdin+" for secrets)")
-	cmd.Flags().BoolVar(&opts.notesStdin, flagNotesStdin, false, notesStdinUsage)
+	opts.notes.register(cmd.Flags(), "free-form notes")
 	cmd.Flags().StringVar(&opts.expires, "expires", "", "expiry date, YYYY-MM-DD")
 	opts.generation.register(cmd.Flags())
 	return cmd
@@ -105,7 +101,7 @@ func (o addOptions) draft(rawName string) (app.EntryDraft, error) {
 	if err != nil {
 		return app.EntryDraft{}, err
 	}
-	if err := checkTextFlags(o.username, o.url, o.notes); err != nil {
+	if err := domain.CheckEntryText(o.username, o.url, o.notes.text); err != nil {
 		return app.EntryDraft{}, err
 	}
 	return app.EntryDraft{
@@ -113,22 +109,9 @@ func (o addOptions) draft(rawName string) (app.EntryDraft, error) {
 		Kind:      kind,
 		Username:  o.username,
 		URL:       o.url,
-		Notes:     o.notes,
+		Notes:     o.notes.text,
 		ExpiresOn: expires,
 	}, nil
-}
-
-// checkTextFlags rejects --username, --url and --notes values that are not
-// valid UTF-8 (possible on Unix, where argv is raw bytes) before any prompt.
-// NewEntry would reject them too, but only after the user typed the secrets.
-func checkTextFlags(username, url, notes string) error {
-	if err := domain.CheckText("username", username); err != nil {
-		return err
-	}
-	if err := domain.CheckText("URL", url); err != nil {
-		return err
-	}
-	return domain.CheckText("notes", notes)
 }
 
 func runAdd(ctx context.Context, out io.Writer, sess *app.Session, path string, draft app.EntryDraft) error {

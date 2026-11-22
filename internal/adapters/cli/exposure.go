@@ -1,16 +1,40 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 
 	"save_pwd/internal/app"
+	"save_pwd/internal/domain"
 )
 
 // exposureReporter is the optional store capability the CLI asks after an
 // unlock: Exposed is true only after a successful Load of a vault file that
 // other accounts can read.
 type exposureReporter interface{ Exposed() bool }
+
+// warningStore wraps a vault store so every successful Load prints the
+// exposure warning, whichever command unlocked the vault. The warning comes
+// right after the unlock, before any not-found error or prompt that follows.
+type warningStore struct {
+	app.VaultStore
+	warn io.Writer
+	path string
+}
+
+func (s warningStore) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, error) {
+	v, err := s.VaultStore.Load(ctx, mp)
+	if err == nil {
+		warnIfExposed(s.warn, s.VaultStore, s.path)
+	}
+	return v, err
+}
+
+// vaultService is the service every command that unlocks the vault uses.
+func vaultService(d Deps, path string) *app.Service {
+	return app.NewService(warningStore{VaultStore: d.NewStore(path), warn: d.Streams.Err, path: path}, d.Clock)
+}
 
 // warnIfExposed prints the platform's exposure warning for path to w when
 // store implements exposureReporter and reports true. A failed write is
