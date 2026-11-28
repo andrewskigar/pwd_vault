@@ -40,7 +40,7 @@ func commitAsOtherWriter(t *testing.T, path string) []byte {
 	ctx := context.Background()
 	mp := app.NewMasterPassword([]byte(masterPassword))
 	store := encfile.New(path, cheapParams)
-	v, err := store.Load(ctx, mp)
+	v, _, err := store.Load(ctx, app.MasterCredential(mp))
 	if err != nil {
 		t.Fatalf("other writer Load: %v", err)
 	}
@@ -60,7 +60,7 @@ func commitAsOtherWriter(t *testing.T, path string) []byte {
 	if err := v.Add(e); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if err := store.Save(ctx, mp, v); err != nil {
+	if err := store.Save(ctx, app.MasterCredential(mp), v); err != nil {
 		t.Fatalf("other writer Save: %v", err)
 	}
 	return readFile(t, path)

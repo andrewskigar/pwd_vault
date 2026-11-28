@@ -49,7 +49,7 @@ func TestExposedFollowsGroupAndOtherModeBits(t *testing.T) {
 func TestWrongPasswordOnExposedVaultIsNotReportedExposed(t *testing.T) {
 	store := encfile.New(vaultWithMode(t, 0o644), cheapParams())
 
-	_, err := store.Load(t.Context(), master("not the password"))
+	_, _, err := store.Load(t.Context(), app.MasterCredential(master("not the password")))
 
 	if !errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("Load error = %v, want app.ErrUnlock", err)
@@ -61,14 +61,14 @@ func TestWrongPasswordOnExposedVaultIsNotReportedExposed(t *testing.T) {
 
 func TestFailedLoadClearsAnEarlierExposure(t *testing.T) {
 	store := encfile.New(vaultWithMode(t, 0o644), cheapParams())
-	if _, err := store.Load(t.Context(), master(exposurePassword)); err != nil {
+	if _, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword))); err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	if !store.Exposed() {
 		t.Fatal("Exposed() = false after loading a 0644 vault, want true")
 	}
 
-	if _, err := store.Load(t.Context(), master("not the password")); !errors.Is(err, app.ErrUnlock) {
+	if _, _, err := store.Load(t.Context(), app.MasterCredential(master("not the password"))); !errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("second Load error = %v, want app.ErrUnlock", err)
 	}
 
@@ -103,11 +103,11 @@ func TestExposedJudgesTheSymlinkTarget(t *testing.T) {
 func TestSaveRepairsAnExposedVault(t *testing.T) {
 	path := vaultWithMode(t, 0o644)
 	store := encfile.New(path, cheapParams())
-	if _, err := store.Load(t.Context(), master(exposurePassword)); err != nil {
+	if _, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword))); err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 
-	if err := store.Save(t.Context(), master(exposurePassword), domain.NewVault()); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master(exposurePassword)), domain.NewVault()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 

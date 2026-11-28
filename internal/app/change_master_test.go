@@ -15,7 +15,7 @@ const currentMaster = "master"
 func openedSession(t *testing.T) (*app.Service, *app.Session, *memStore) {
 	t.Helper()
 	svc, _, store := seededForUpdate(t)
-	sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte(currentMaster)))
+	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte(currentMaster))))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestInitAndChangeMasterShareTheMinimumLength(t *testing.T) {
 func TestChangeMasterToTheCurrentPasswordIsRefusedWithoutSaving(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
 	current := "current master pw"
-	sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte(current)))
+	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte(current))))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

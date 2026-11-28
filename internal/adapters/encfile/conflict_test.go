@@ -36,7 +36,7 @@ func createdVault(t *testing.T, path string) string {
 func loaded(t *testing.T, path string) app.VaultStore {
 	t.Helper()
 	store := newStore(path)
-	if _, err := store.Load(t.Context(), master("first password")); err != nil {
+	if _, _, err := store.Load(t.Context(), app.MasterCredential(master("first password"))); err != nil {
 		t.Fatalf("Load %s: %v", path, err)
 	}
 	return store
@@ -54,7 +54,7 @@ func readBytes(t *testing.T, path string) []byte {
 // assertOnlyNames loads path afresh and checks it holds exactly names.
 func assertOnlyNames(t *testing.T, path string, names ...string) {
 	t.Helper()
-	v, err := newStore(path).Load(t.Context(), master("first password"))
+	v, _, err := newStore(path).Load(t.Context(), app.MasterCredential(master("first password")))
 	if err != nil {
 		t.Fatalf("Load %s: %v", path, err)
 	}
@@ -77,11 +77,11 @@ func TestSecondWriterIsRefusedAndTheFirstWritersChangeSurvives(t *testing.T) {
 	path := createdVault(t, filepath.Join(dir, "v.db"))
 	first, second := loaded(t, path), loaded(t, path)
 
-	if err := first.Save(t.Context(), master("first password"), vaultWith(t, "github")); err != nil {
+	if err := first.Save(t.Context(), app.MasterCredential(master("first password")), vaultWith(t, "github")); err != nil {
 		t.Fatalf("first Save: %v", err)
 	}
 	firstOutput := readBytes(t, path)
-	err := second.Save(t.Context(), master("first password"), vaultWith(t, "gitlab"))
+	err := second.Save(t.Context(), app.MasterCredential(master("first password")), vaultWith(t, "gitlab"))
 
 	if !errors.Is(err, app.ErrVaultChanged) {
 		t.Fatalf("second Save error = %v, want app.ErrVaultChanged", err)
@@ -97,10 +97,10 @@ func TestRepeatedSavesOnOneStoreAreNoConflict(t *testing.T) {
 	path := createdVault(t, filepath.Join(t.TempDir(), "v.db"))
 	store := loaded(t, path)
 
-	if err := store.Save(t.Context(), master("first password"), vaultWith(t, "github")); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master("first password")), vaultWith(t, "github")); err != nil {
 		t.Fatalf("first Save: %v", err)
 	}
-	if err := store.Save(t.Context(), master("first password"), vaultWith(t, "github", "gitlab")); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master("first password")), vaultWith(t, "github", "gitlab")); err != nil {
 		t.Fatalf("second Save: %v", err)
 	}
 
@@ -115,7 +115,7 @@ func TestSaveAfterTheVaultWasDeletedIsRefusedAndRecreatesNothing(t *testing.T) {
 		t.Fatalf("Remove: %v", err)
 	}
 
-	err := store.Save(t.Context(), master("first password"), vaultWith(t, "github"))
+	err := store.Save(t.Context(), app.MasterCredential(master("first password")), vaultWith(t, "github"))
 
 	if !errors.Is(err, app.ErrVaultChanged) {
 		t.Fatalf("Save error = %v, want app.ErrVaultChanged", err)
@@ -131,12 +131,12 @@ func TestConflictThroughSymlinkKeepsLinkAndLeavesTargetUntouched(t *testing.T) {
 	link := filepath.Join(t.TempDir(), "link.db")
 	symlink(t, target, link)
 	viaLink, direct := loaded(t, link), loaded(t, target)
-	if err := direct.Save(t.Context(), master("first password"), vaultWith(t, "github")); err != nil {
+	if err := direct.Save(t.Context(), app.MasterCredential(master("first password")), vaultWith(t, "github")); err != nil {
 		t.Fatalf("Save through the target: %v", err)
 	}
 	otherOutput := readBytes(t, target)
 
-	err := viaLink.Save(t.Context(), master("first password"), vaultWith(t, "gitlab"))
+	err := viaLink.Save(t.Context(), app.MasterCredential(master("first password")), vaultWith(t, "gitlab"))
 
 	if !errors.Is(err, app.ErrVaultChanged) {
 		t.Fatalf("Save through the link error = %v, want app.ErrVaultChanged", err)

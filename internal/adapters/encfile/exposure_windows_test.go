@@ -9,6 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"save_pwd/internal/adapters/encfile"
+	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
 )
 
@@ -92,11 +93,11 @@ func TestVaultInheritingEveryoneReadIsExposed(t *testing.T) {
 func TestSaveRepairsAVaultInheritingEveryoneRead(t *testing.T) {
 	path := copiedIntoSharedDir(t)
 	store := encfile.New(path, cheapParams())
-	if _, err := store.Load(t.Context(), master(exposurePassword)); err != nil {
+	if _, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword))); err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 
-	if err := store.Save(t.Context(), master(exposurePassword), domain.NewVault()); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master(exposurePassword)), domain.NewVault()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 

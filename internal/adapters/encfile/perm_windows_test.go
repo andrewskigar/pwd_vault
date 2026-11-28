@@ -152,7 +152,7 @@ func TestSaveGivesExistingVaultOwnerOnlyDACL(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	if err := cheapStore(path).Save(t.Context(), testMaster(), domain.NewVault()); err != nil {
+	if err := cheapStore(path).Save(t.Context(), app.MasterCredential(testMaster()), domain.NewVault()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
@@ -172,7 +172,7 @@ func TestTempFileHasOwnerOnlyDACLBeforeRename(t *testing.T) {
 		return os.Rename(oldpath, newpath)
 	}
 
-	if err := store.Save(t.Context(), testMaster(), domain.NewVault()); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(testMaster()), domain.NewVault()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 

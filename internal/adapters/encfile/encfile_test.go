@@ -36,7 +36,7 @@ func TestCreateThenLoadReturnsEmptyVault(t *testing.T) {
 	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	v, err := store.Load(t.Context(), master("first password"))
+	v, _, err := store.Load(t.Context(), app.MasterCredential(master("first password")))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestLoadWithWrongPasswordIsUnlockError(t *testing.T) {
 		t.Fatalf("Create: %v", err)
 	}
 
-	_, err := store.Load(t.Context(), master("other password"))
+	_, _, err := store.Load(t.Context(), app.MasterCredential(master("other password")))
 
 	if !errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("Load error = %v, want app.ErrUnlock", err)
@@ -81,7 +81,7 @@ func TestLoadRejectsMalformedFiles(t *testing.T) {
 				t.Fatalf("seed: %v", err)
 			}
 
-			_, err := newStore(path).Load(t.Context(), master("first password"))
+			_, _, err := newStore(path).Load(t.Context(), app.MasterCredential(master("first password")))
 
 			if !errors.Is(err, app.ErrUnlock) {
 				t.Fatalf("Load error = %v, want app.ErrUnlock", err)
@@ -91,7 +91,7 @@ func TestLoadRejectsMalformedFiles(t *testing.T) {
 }
 
 func TestLoadMissingFileIsVaultNotFound(t *testing.T) {
-	_, err := newStore(filepath.Join(t.TempDir(), "missing.db")).Load(t.Context(), master("first password"))
+	_, _, err := newStore(filepath.Join(t.TempDir(), "missing.db")).Load(t.Context(), app.MasterCredential(master("first password")))
 
 	if !errors.Is(err, app.ErrVaultNotFound) {
 		t.Fatalf("Load error = %v, want app.ErrVaultNotFound", err)
@@ -217,10 +217,10 @@ func TestSaveThenLoadRoundTripsEveryField(t *testing.T) {
 		}
 	}
 
-	if err := store.Save(t.Context(), master("first password"), v); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master("first password")), v); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	loaded, err := store.Load(t.Context(), master("first password"))
+	loaded, _, err := store.Load(t.Context(), app.MasterCredential(master("first password")))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -253,7 +253,7 @@ func TestConsecutiveSavesUseFreshSaltAndNonce(t *testing.T) {
 
 	var raws [2][]byte
 	for i := range raws {
-		if err := store.Save(t.Context(), master("first password"), v); err != nil {
+		if err := store.Save(t.Context(), app.MasterCredential(master("first password")), v); err != nil {
 			t.Fatalf("Save %d: %v", i, err)
 		}
 		raw, err := os.ReadFile(path)

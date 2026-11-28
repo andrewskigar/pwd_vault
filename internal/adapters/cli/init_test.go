@@ -190,7 +190,7 @@ func TestInitWithPasswordStdinDoesNotPrompt(t *testing.T) {
 	}
 	// The stripped line is the master password: it must unlock the vault.
 	mp := app.NewMasterPassword([]byte(masterPassword))
-	if _, err := encfile.New(path, cheapParams).Load(t.Context(), mp); err != nil {
+	if _, _, err := encfile.New(path, cheapParams).Load(t.Context(), app.MasterCredential(mp)); err != nil {
 		t.Fatalf("Load with the stdin password: %v", err)
 	}
 }

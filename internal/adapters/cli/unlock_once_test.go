@@ -23,14 +23,20 @@ func (s *countingStore) Create(ctx context.Context, mp app.MasterPassword, v dom
 	return s.store.Create(ctx, mp, v)
 }
 
-func (s *countingStore) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, error) {
+func (s *countingStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
 	s.loads++
-	return s.store.Load(ctx, mp)
+	return s.store.Load(ctx, c)
 }
 
-func (s *countingStore) Save(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
+func (s *countingStore) Save(ctx context.Context, c app.Credential, v domain.Vault) error {
 	s.saves++
-	return s.store.Save(ctx, mp, v)
+	return s.store.Save(ctx, c, v)
+}
+
+// Rekey counts as a Save: it is the one write passwd makes.
+func (s *countingStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+	s.saves++
+	return s.store.Rekey(ctx, next, v)
 }
 
 // countStoreCalls makes h's vault store a countingStore and returns it.

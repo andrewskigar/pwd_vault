@@ -60,7 +60,7 @@ func TestInitWarnsAboutAShortButAcceptedMasterPassword(t *testing.T) {
 					t.Fatalf("stderr = %q, want %q", got, want)
 				}
 				mp := app.NewMasterPassword([]byte(tt.master))
-				if _, err := encfile.New(path, cheapParams).Load(t.Context(), mp); err != nil {
+				if _, _, err := encfile.New(path, cheapParams).Load(t.Context(), app.MasterCredential(mp)); err != nil {
 					t.Fatalf("Load with the master password: %v", err)
 				}
 			})

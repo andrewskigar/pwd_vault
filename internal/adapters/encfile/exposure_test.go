@@ -24,7 +24,7 @@ func vaultCreatedAt(t *testing.T, path string) {
 func exposedAfterLoad(t *testing.T, path string) bool {
 	t.Helper()
 	store := encfile.New(path, cheapParams())
-	if _, err := store.Load(t.Context(), master(exposurePassword)); err != nil {
+	if _, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword))); err != nil {
 		t.Fatalf("Load %s: %v", path, err)
 	}
 	return store.Exposed()
@@ -42,7 +42,7 @@ func TestExposedIsFalseBeforeAnyLoad(t *testing.T) {
 func TestExposedIsFalseWhenTheVaultIsMissing(t *testing.T) {
 	store := encfile.New(filepath.Join(t.TempDir(), "missing.db"), cheapParams())
 
-	_, err := store.Load(t.Context(), master(exposurePassword))
+	_, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword)))
 
 	if !errors.Is(err, app.ErrVaultNotFound) {
 		t.Fatalf("Load error = %v, want app.ErrVaultNotFound", err)

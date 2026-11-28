@@ -35,7 +35,7 @@ func savedVault(t *testing.T) (string, []byte) {
 	if err := v.Add(mustEntry(t, "github", domain.KindSite, "2027-01-31")); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if err := store.Save(t.Context(), master("first password"), v); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master("first password")), v); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	raw, err := os.ReadFile(path)
@@ -54,7 +54,7 @@ func writeFile(t *testing.T, path string, content []byte) {
 
 func wrongPasswordMessage(t *testing.T, path string) string {
 	t.Helper()
-	_, err := newStore(path).Load(t.Context(), master("other password"))
+	_, _, err := newStore(path).Load(t.Context(), app.MasterCredential(master("other password")))
 	if !errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("wrong password Load error = %v, want app.ErrUnlock", err)
 	}
@@ -74,7 +74,7 @@ func TestTamperingAnyByteIsIndistinguishableFromWrongPassword(t *testing.T) {
 		tampered[offset] ^= 0xFF
 		writeFile(t, path, tampered)
 
-		_, err := store.Load(t.Context(), master("first password"))
+		_, _, err := store.Load(t.Context(), app.MasterCredential(master("first password")))
 
 		if !errors.Is(err, app.ErrUnlock) {
 			t.Fatalf("offset %d: Load error = %v, want app.ErrUnlock", offset, err)
@@ -90,7 +90,7 @@ func TestTruncatedVaultIsUnlockError(t *testing.T) {
 	for _, size := range []int{0, 61, 62, len(original) - 1} {
 		writeFile(t, path, original[:size])
 
-		_, err := newStore(path).Load(t.Context(), master("first password"))
+		_, _, err := newStore(path).Load(t.Context(), app.MasterCredential(master("first password")))
 
 		if !errors.Is(err, app.ErrUnlock) {
 			t.Fatalf("size %d: Load error = %v, want app.ErrUnlock", size, err)
@@ -116,7 +116,7 @@ func TestOversizeVaultIsRejectedBeforeReading(t *testing.T) {
 
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	_, err = newStore(path).Load(t.Context(), master("first password"))
+	_, _, err = newStore(path).Load(t.Context(), app.MasterCredential(master("first password")))
 	runtime.ReadMemStats(&after)
 
 	if !errors.Is(err, app.ErrUnlock) {
@@ -132,11 +132,11 @@ func TestSaveReencryptsWithStoreParams(t *testing.T) {
 	stronger := encfile.Params{Time: 2, MemoryKiB: 128, Threads: 1}
 	store := encfile.New(path, stronger)
 
-	v, err := store.Load(t.Context(), master("first password"))
+	v, _, err := store.Load(t.Context(), app.MasterCredential(master("first password")))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if err := store.Save(t.Context(), master("first password"), v); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master("first password")), v); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
@@ -159,7 +159,7 @@ func TestSaveWithCancelledContextLeavesVaultUnchanged(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := newStore(path).Save(ctx, master("first password"), domain.NewVault())
+	err := newStore(path).Save(ctx, app.MasterCredential(master("first password")), domain.NewVault())
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Save error = %v, want context.Canceled", err)
@@ -177,7 +177,7 @@ func TestSuccessfulWritesLeaveOnlyTheVaultFile(t *testing.T) {
 	}
 	assertOnlyVaultInDir(t, path)
 
-	if err := store.Save(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(master("first password")), domain.NewVault()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	assertOnlyVaultInDir(t, path)

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
 )
 
@@ -49,7 +50,7 @@ func TestLoadKeepsReplacementCharactersAndNULBytes(t *testing.T) {
 		t.Fatalf("Create: %v", err)
 	}
 
-	loaded, err := newStore(path).Load(t.Context(), master("first password"))
+	loaded, _, err := newStore(path).Load(t.Context(), app.MasterCredential(master("first password")))
 
 	if err != nil {
 		t.Fatalf("Load: %v", err)

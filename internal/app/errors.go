@@ -14,5 +14,9 @@ var (
 	ErrSameMaster = errors.New("new master password is the same as the current one")
 	// ErrVaultChanged means another writer replaced the vault after this
 	// command loaded it; saving would silently drop that writer's change.
-	ErrVaultChanged = errors.New("vault changed since it was unlocked; nothing was saved; run the command again")
+	ErrVaultChanged    = errors.New("vault changed since it was unlocked; nothing was saved; run the command again")
+	ErrInvalidVaultKey = errors.New("vault key must be 32 bytes")
+	// ErrMasterRequired keeps a cached vault key from replacing the master
+	// password: whoever holds only the key must not lock the owner out.
+	ErrMasterRequired = errors.New("changing the master password requires the current master password")
 )

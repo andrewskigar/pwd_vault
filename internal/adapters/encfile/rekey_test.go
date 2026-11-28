@@ -75,12 +75,12 @@ func TestSaveUnderANewPasswordWritesAFreshSaltAndTheSavingStoresParams(t *testin
 		t.Fatalf("read: %v", err)
 	}
 	store := New(path, rekeySaveParams)
-	v, err := store.Load(t.Context(), rekeyMaster("old master pw"))
+	v, _, err := store.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))
 	if err != nil {
 		t.Fatalf("Load(old): %v", err)
 	}
 
-	if err := store.Save(t.Context(), rekeyMaster("new master pw"), v); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(rekeyMaster("new master pw")), v); err != nil {
 		t.Fatalf("Save(new): %v", err)
 	}
 
@@ -100,10 +100,10 @@ func TestSaveUnderANewPasswordWritesAFreshSaltAndTheSavingStoresParams(t *testin
 	}
 
 	fresh := New(path, rekeyCreateParams)
-	if _, err := fresh.Load(t.Context(), rekeyMaster("old master pw")); !errors.Is(err, app.ErrUnlock) {
+	if _, _, err := fresh.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw"))); !errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("Load(old) after the rekey error = %v, want app.ErrUnlock", err)
 	}
-	got, err := fresh.Load(t.Context(), rekeyMaster("new master pw"))
+	got, _, err := fresh.Load(t.Context(), app.MasterCredential(rekeyMaster("new master pw")))
 	if err != nil {
 		t.Fatalf("Load(new): %v", err)
 	}
@@ -121,14 +121,14 @@ func TestFailedRenameDuringARekeyKeepsTheOldPassword(t *testing.T) {
 		t.Fatalf("read: %v", err)
 	}
 	store := New(path, rekeySaveParams)
-	v, err := store.Load(t.Context(), rekeyMaster("old master pw"))
+	v, _, err := store.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))
 	if err != nil {
 		t.Fatalf("Load(old): %v", err)
 	}
 	injected := errors.New("injected rename failure")
 	store.rename = func(string, string) error { return injected }
 
-	err = store.Save(t.Context(), rekeyMaster("new master pw"), v)
+	err = store.Save(t.Context(), app.MasterCredential(rekeyMaster("new master pw")), v)
 
 	if !errors.Is(err, injected) {
 		t.Fatalf("Save error = %v, want the rename error wrapped", err)
@@ -141,10 +141,10 @@ func TestFailedRenameDuringARekeyKeepsTheOldPassword(t *testing.T) {
 		t.Fatal("the vault file changed after a failed rename")
 	}
 	fresh := New(path, rekeyCreateParams)
-	if _, err := fresh.Load(t.Context(), rekeyMaster("old master pw")); err != nil {
+	if _, _, err := fresh.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw"))); err != nil {
 		t.Fatalf("Load(old) after the failed rekey: %v", err)
 	}
-	if _, err := fresh.Load(t.Context(), rekeyMaster("new master pw")); !errors.Is(err, app.ErrUnlock) {
+	if _, _, err := fresh.Load(t.Context(), app.MasterCredential(rekeyMaster("new master pw"))); !errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("Load(new) after the failed rekey error = %v, want app.ErrUnlock", err)
 	}
 }

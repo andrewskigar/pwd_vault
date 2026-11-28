@@ -51,6 +51,10 @@ type Store struct {
 	// exposed records whether other accounts could read the vault file when
 	// this store last loaded it successfully.
 	exposed bool
+	// key is the vault key the last Load or Rekey handed out, which the store
+	// keeps; nil until then. Format v1 encrypts nothing with it: the entries
+	// stay under the key derived from the master password.
+	key []byte
 }
 
 // New returns a store for path that encrypts with p.
@@ -109,16 +113,58 @@ func (s *Store) makeDir() error {
 // Save re-encrypts v with a fresh salt and nonce and atomically replaces the
 // vault file. After a Load it fails with app.ErrVaultChanged, writing
 // nothing, when the file no longer holds the bytes this store last loaded or
-// wrote; a store that never loaded skips that check.
-func (s *Store) Save(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
+// wrote; a store that never loaded skips that check. Only a master password
+// can seal a v1 file, so any other credential is app.ErrUnlock, with no KDF
+// run and nothing written.
+func (s *Store) Save(ctx context.Context, c app.Credential, v domain.Vault) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	mp, ok := c.Master()
+	if !ok {
+		return app.ErrUnlock
 	}
 	data, err := s.seal(mp, toPayload(v))
 	if err != nil {
 		return err
 	}
 	return s.writeAtomic(ctx, data)
+}
+
+// Rekey re-encrypts v under next, as Save does, and draws a new vault key,
+// which it keeps and returns; the old key's buffer is wiped. A failed Rekey,
+// app.ErrVaultChanged included, keeps the old key.
+func (s *Store) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+	if err := ctx.Err(); err != nil {
+		return app.VaultKey{}, err
+	}
+	// Drawn before the write, so a failure here leaves the file untouched.
+	fresh, err := newVaultKey()
+	if err != nil {
+		return app.VaultKey{}, err
+	}
+	if err := s.Save(ctx, app.MasterCredential(next), v); err != nil {
+		clear(fresh)
+		return app.VaultKey{}, err
+	}
+	return s.retain(fresh)
+}
+
+// newVaultKey draws a random vault key.
+func newVaultKey() ([]byte, error) {
+	b := make([]byte, app.VaultKeySize)
+	if _, err := rand.Read(b); err != nil {
+		return nil, fmt.Errorf("generate vault key: %w", err)
+	}
+	return b, nil
+}
+
+// retain makes b the vault key this store keeps and hands out, wiping the one
+// before.
+func (s *Store) retain(b []byte) (app.VaultKey, error) {
+	clear(s.key)
+	s.key = b
+	return app.NewVaultKey(b)
 }
 
 // abandon removes the file Create reserved and returns cause.
@@ -130,31 +176,31 @@ func (s *Store) abandon(cause error) error {
 }
 
 // Load decrypts the vault. Every problem with the file's content yields the
-// same app.ErrUnlock, so a wrong password and tampering look alike.
-func (s *Store) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, error) {
+// same app.ErrUnlock, so a wrong password and tampering look alike. On success
+// it draws a new vault key, which it keeps and returns.
+func (s *Store) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
 	s.exposed = false
 	if err := ctx.Err(); err != nil {
-		return domain.Vault{}, err
+		return domain.Vault{}, app.VaultKey{}, err
 	}
 	raw, err := readLimited(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return domain.Vault{}, app.ErrVaultNotFound
+		return domain.Vault{}, app.VaultKey{}, app.ErrVaultNotFound
 	}
 	if err != nil {
-		return domain.Vault{}, err
+		return domain.Vault{}, app.VaultKey{}, err
 	}
-	plain, ok := s.open(mp, raw)
+	v, ok := s.decrypt(c, raw)
 	if !ok {
-		return domain.Vault{}, app.ErrUnlock
+		return domain.Vault{}, app.VaultKey{}, app.ErrUnlock
 	}
-	defer clear(plain)
-	var p payload
-	if err := json.Unmarshal(plain, &p); err != nil {
-		return domain.Vault{}, app.ErrUnlock
+	fresh, err := newVaultKey()
+	if err != nil {
+		return domain.Vault{}, app.VaultKey{}, err
 	}
-	v, ok := p.toVault()
-	if !ok {
-		return domain.Vault{}, app.ErrUnlock
+	key, err := s.retain(fresh)
+	if err != nil {
+		return domain.Vault{}, app.VaultKey{}, err
 	}
 	// Hashing the bytes just decrypted, not a second read, leaves no window
 	// in which the version and the loaded vault could disagree.
@@ -163,7 +209,27 @@ func (s *Store) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, 
 	// Judged only after the unlock succeeded, so a wrong password learns
 	// nothing about the file's permissions.
 	s.exposed = s.targetExposed()
-	return v, nil
+	return v, key, nil
+}
+
+// decrypt opens raw with c and rebuilds the vault, reporting false for any
+// problem. A v1 file has no vault key, so only a master password opens it:
+// any other credential fails before the KDF runs.
+func (s *Store) decrypt(c app.Credential, raw []byte) (domain.Vault, bool) {
+	mp, ok := c.Master()
+	if !ok {
+		return domain.Vault{}, false
+	}
+	plain, ok := s.open(mp, raw)
+	if !ok {
+		return domain.Vault{}, false
+	}
+	defer clear(plain)
+	var p payload
+	if err := json.Unmarshal(plain, &p); err != nil {
+		return domain.Vault{}, false
+	}
+	return p.toVault()
 }
 
 // Exposed reports whether the vault file this store last loaded successfully

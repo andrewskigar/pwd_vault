@@ -75,7 +75,7 @@ func (o listOptions) filter() (app.ListFilter, error) {
 }
 
 func loadEntries(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword, filter app.ListFilter) ([]domain.Entry, error) {
-	entries, err := vaultService(d, path).List(cmd.Context(), mp, filter)
+	entries, err := vaultService(d, path).List(cmd.Context(), app.MasterCredential(mp), filter)
 	if err != nil {
 		return nil, vaultFailure(err, path)
 	}

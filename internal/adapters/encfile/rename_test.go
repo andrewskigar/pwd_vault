@@ -26,7 +26,7 @@ func TestFailedRenameKeepsPreviousVaultAndRemovesTempFile(t *testing.T) {
 	injected := errors.New("injected rename failure")
 	store.rename = func(string, string) error { return injected }
 
-	err = store.Save(t.Context(), mp, domain.NewVault())
+	err = store.Save(t.Context(), app.MasterCredential(mp), domain.NewVault())
 
 	if !errors.Is(err, injected) {
 		t.Fatalf("Save error = %v, want the rename error wrapped", err)

@@ -26,7 +26,7 @@ func mustRead(t *testing.T, path string) []byte {
 
 func mustLoad(t *testing.T, store *Store) {
 	t.Helper()
-	if _, err := store.Load(t.Context(), app.NewMasterPassword([]byte("first password"))); err != nil {
+	if _, _, err := store.Load(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("first password")))); err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 }
@@ -52,13 +52,13 @@ func TestConflictIsCheckedOnTheResolvedTarget(t *testing.T) {
 	mustLoad(t, store)
 	mustLoad(t, other)
 	mp := app.NewMasterPassword([]byte("first password"))
-	if err := other.Save(t.Context(), mp, oneEntryVault(t)); err != nil {
+	if err := other.Save(t.Context(), app.MasterCredential(mp), oneEntryVault(t)); err != nil {
 		t.Fatalf("other Save: %v", err)
 	}
 	otherOutput := mustRead(t, target)
 	*renames = nil
 
-	err := store.Save(t.Context(), mp, domain.NewVault())
+	err := store.Save(t.Context(), app.MasterCredential(mp), domain.NewVault())
 
 	if !errors.Is(err, app.ErrVaultChanged) {
 		t.Fatalf("Save error = %v, want app.ErrVaultChanged", err)
@@ -93,13 +93,13 @@ func TestVersionCheckRunsNoKDFAndIsNeverTheUnlockError(t *testing.T) {
 	other := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
 	mustLoad(t, store)
 	mustLoad(t, other)
-	if err := other.Save(t.Context(), mp, oneEntryVault(t)); err != nil {
+	if err := other.Save(t.Context(), app.MasterCredential(mp), oneEntryVault(t)); err != nil {
 		t.Fatalf("other Save: %v", err)
 	}
 	kdf := &countingKDF{}
 	store.derive = kdf.derive
 
-	err := store.Save(t.Context(), mp, domain.NewVault())
+	err := store.Save(t.Context(), app.MasterCredential(mp), domain.NewVault())
 
 	if !errors.Is(err, app.ErrVaultChanged) || errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("Save error = %v, want app.ErrVaultChanged and not app.ErrUnlock", err)
@@ -123,7 +123,7 @@ func TestFailedRenameAfterLoadIsTheRenameErrorAndKeepsTheVersion(t *testing.T) {
 	injected := errors.New("injected rename failure")
 	store.rename = func(string, string) error { return injected }
 
-	err := store.Save(t.Context(), mp, oneEntryVault(t))
+	err := store.Save(t.Context(), app.MasterCredential(mp), oneEntryVault(t))
 
 	if !errors.Is(err, injected) || errors.Is(err, app.ErrVaultChanged) {
 		t.Fatalf("Save error = %v, want the rename error and not app.ErrVaultChanged", err)
@@ -134,7 +134,7 @@ func TestFailedRenameAfterLoadIsTheRenameErrorAndKeepsTheVersion(t *testing.T) {
 	assertNoTemp(t, dir)
 	// The file is still the one loaded, so a retry is no conflict.
 	store.rename = os.Rename
-	if err := store.Save(t.Context(), mp, oneEntryVault(t)); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(mp), oneEntryVault(t)); err != nil {
 		t.Fatalf("retry Save: %v", err)
 	}
 }

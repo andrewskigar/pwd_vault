@@ -76,7 +76,7 @@ func TestSaveWritesTheResolvedTargetInItsOwnDirectory(t *testing.T) {
 	store, linkPath, target, renames := resolvedStore(t)
 	mp := app.NewMasterPassword([]byte("first password"))
 
-	if err := store.Save(t.Context(), mp, oneEntryVault(t)); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(mp), oneEntryVault(t)); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
@@ -91,7 +91,7 @@ func TestSaveWritesTheResolvedTargetInItsOwnDirectory(t *testing.T) {
 	if err != nil || string(link) != "stand-in for a symlink" {
 		t.Fatalf("link path now holds %q (err %v), want it untouched", link, err)
 	}
-	v, err := New(target, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Load(t.Context(), mp)
+	v, _, err := New(target, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Load(t.Context(), app.MasterCredential(mp))
 	if err != nil {
 		t.Fatalf("Load target: %v", err)
 	}
@@ -113,11 +113,11 @@ func TestSaveFallsBackToThePathWhenNothingResolves(t *testing.T) {
 	}
 	mp := app.NewMasterPassword([]byte("first password"))
 
-	if err := store.Save(t.Context(), mp, oneEntryVault(t)); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(mp), oneEntryVault(t)); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
-	v, err := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Load(t.Context(), mp)
+	v, _, err := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Load(t.Context(), app.MasterCredential(mp))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestSaveFailsWhenThePathCannotBeResolved(t *testing.T) {
 	injected := errors.New("injected resolve failure")
 	store.resolve = func(string) (string, error) { return "", injected }
 
-	err = store.Save(t.Context(), app.NewMasterPassword([]byte("first password")), oneEntryVault(t))
+	err = store.Save(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("first password"))), oneEntryVault(t))
 
 	if !errors.Is(err, injected) || !strings.Contains(err.Error(), "resolve vault path") {
 		t.Fatalf("Save error = %v, want %q wrapping the resolve error", err, "resolve vault path")

@@ -51,10 +51,11 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			defer mp.Wipe()
 			// Unlock before asking for the entry password, so a wrong master
 			// password or a missing vault fails before the user types more.
-			sess, err := vaultService(d, path).Open(cmd.Context(), mp)
+			sess, err := vaultService(d, path).Open(cmd.Context(), app.MasterCredential(mp))
 			if err != nil {
 				return entryFailure(err, path, draft.Name)
 			}
+			defer sess.Wipe()
 			if generating {
 				draft.Password, err = passgen.New(d.Random).Generate(policy)
 			} else {

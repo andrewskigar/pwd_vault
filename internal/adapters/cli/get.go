@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
 )
 
@@ -164,7 +165,7 @@ func fetchEntry(cmd *cobra.Command, d Deps, path string, secrets *secretSource, 
 		return domain.Entry{}, err
 	}
 	defer mp.Wipe()
-	e, err := vaultService(d, path).Get(cmd.Context(), mp, name)
+	e, err := vaultService(d, path).Get(cmd.Context(), app.MasterCredential(mp), name)
 	if err != nil {
 		return domain.Entry{}, entryFailure(err, path, name)
 	}

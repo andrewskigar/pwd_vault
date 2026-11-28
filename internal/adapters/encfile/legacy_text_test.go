@@ -30,7 +30,7 @@ func TestLoadOpensAPayloadSealedFromInvalidUTF8(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	v, err := store.Load(t.Context(), mp)
+	v, _, err := store.Load(t.Context(), app.MasterCredential(mp))
 
 	if err != nil {
 		t.Fatalf("Load: %v", err)

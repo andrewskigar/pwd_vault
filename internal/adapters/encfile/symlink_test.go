@@ -61,13 +61,13 @@ func TestSaveThroughSymlinkUpdatesTargetAndKeepsLink(t *testing.T) {
 		t.Fatalf("Add: %v", err)
 	}
 
-	if err := newStore(link).Save(t.Context(), master("first password"), v); err != nil {
+	if err := newStore(link).Save(t.Context(), app.MasterCredential(master("first password")), v); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
 	assertIsSymlinkTo(t, link, target)
 	for _, path := range []string{link, target} {
-		got, err := newStore(path).Load(t.Context(), master("first password"))
+		got, _, err := newStore(path).Load(t.Context(), app.MasterCredential(master("first password")))
 		if err != nil {
 			t.Fatalf("Load %s: %v", path, err)
 		}
@@ -84,7 +84,7 @@ func TestLoadThroughDanglingSymlinkIsVaultNotFound(t *testing.T) {
 	link := filepath.Join(dir, "link.db")
 	symlink(t, filepath.Join(dir, "missing.db"), link)
 
-	_, err := newStore(link).Load(t.Context(), master("first password"))
+	_, _, err := newStore(link).Load(t.Context(), app.MasterCredential(master("first password")))
 
 	if !errors.Is(err, app.ErrVaultNotFound) {
 		t.Fatalf("Load error = %v, want app.ErrVaultNotFound", err)

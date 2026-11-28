@@ -47,7 +47,7 @@ func TestSaveKeepsVaultOwnerOnly(t *testing.T) {
 	}
 	store := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
 
-	if err := store.Save(t.Context(), app.NewMasterPassword([]byte("perm password")), domain.NewVault()); err != nil {
+	if err := store.Save(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("perm password"))), domain.NewVault()); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 

@@ -177,16 +177,20 @@ func (s *loadHookStore) Create(ctx context.Context, mp app.MasterPassword, v dom
 	return s.store.Create(ctx, mp, v)
 }
 
-func (s *loadHookStore) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, error) {
-	v, err := s.store.Load(ctx, mp)
+func (s *loadHookStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
+	v, key, err := s.store.Load(ctx, c)
 	if err == nil {
 		s.hook(&v)
 	}
-	return v, err
+	return v, key, err
 }
 
-func (s *loadHookStore) Save(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
-	return s.store.Save(ctx, mp, v)
+func (s *loadHookStore) Save(ctx context.Context, c app.Credential, v domain.Vault) error {
+	return s.store.Save(ctx, c, v)
+}
+
+func (s *loadHookStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+	return s.store.Rekey(ctx, next, v)
 }
 
 func (h *copyHarness) hookLoad(hook func(v *domain.Vault)) {

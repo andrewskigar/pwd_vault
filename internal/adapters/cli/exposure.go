@@ -23,12 +23,12 @@ type warningStore struct {
 	path string
 }
 
-func (s warningStore) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, error) {
-	v, err := s.VaultStore.Load(ctx, mp)
+func (s warningStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
+	v, key, err := s.VaultStore.Load(ctx, c)
 	if err == nil {
 		warnIfExposed(s.warn, s.VaultStore, s.path)
 	}
-	return v, err
+	return v, key, err
 }
 
 // vaultService is the service every command that unlocks the vault uses.

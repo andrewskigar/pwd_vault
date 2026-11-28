@@ -57,7 +57,7 @@ func BenchmarkLoad(b *testing.B) {
 	mp := benchMaster()
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := store.Load(b.Context(), mp); err != nil {
+		if _, _, err := store.Load(b.Context(), app.MasterCredential(mp)); err != nil {
 			b.Fatalf("Load: %v", err)
 		}
 	}
@@ -68,13 +68,13 @@ func BenchmarkLoad(b *testing.B) {
 func BenchmarkSave(b *testing.B) {
 	store := encfile.New(benchVault(b), encfile.DefaultParams())
 	mp := benchMaster()
-	v, err := store.Load(b.Context(), mp)
+	v, _, err := store.Load(b.Context(), app.MasterCredential(mp))
 	if err != nil {
 		b.Fatalf("Load: %v", err)
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := store.Save(b.Context(), mp, v); err != nil {
+		if err := store.Save(b.Context(), app.MasterCredential(mp), v); err != nil {
 			b.Fatalf("Save: %v", err)
 		}
 	}
@@ -100,7 +100,7 @@ func BenchmarkAddRoundTrip(b *testing.B) {
 		}
 		b.StartTimer()
 		store := encfile.New(path, encfile.DefaultParams())
-		session, err := app.NewService(store, benchClock).Open(b.Context(), mp)
+		session, err := app.NewService(store, benchClock).Open(b.Context(), app.MasterCredential(mp))
 		if err != nil {
 			b.Fatalf("Open: %v", err)
 		}

@@ -10,14 +10,22 @@ import (
 
 // VaultStore is the driven port for one vault location.
 type VaultStore interface {
-	// Create writes a new vault and never overwrites: ErrVaultExists.
+	// Create writes a new vault protected by mp and never overwrites:
+	// ErrVaultExists.
 	Create(ctx context.Context, mp MasterPassword, v domain.Vault) error
-	// Load decrypts the vault: ErrVaultNotFound or ErrUnlock.
-	Load(ctx context.Context, mp MasterPassword) (domain.Vault, error)
-	// Save atomically replaces the stored vault. It fails with
-	// ErrVaultChanged, writing nothing, when the stored vault differs from the
-	// one this store last loaded.
-	Save(ctx context.Context, mp MasterPassword, v domain.Vault) error
+	// Load decrypts the vault with c: ErrVaultNotFound or ErrUnlock. It returns
+	// the vault key that encrypts this store's later saves; the store keeps
+	// using that same buffer, so wiping it (Session.Wipe) ends its saves.
+	Load(ctx context.Context, c Credential) (domain.Vault, VaultKey, error)
+	// Save atomically replaces the stored vault under the key of the last Load
+	// or Rekey. A vault key must be the loaded one, else ErrUnlock. It fails
+	// with ErrVaultChanged, writing nothing, when the stored vault differs from
+	// the one this store last loaded.
+	Save(ctx context.Context, c Credential, v domain.Vault) error
+	// Rekey atomically replaces the stored vault under a new random vault key
+	// protected by next and returns that key; the old key's buffer is wiped.
+	// ErrVaultChanged as Save.
+	Rekey(ctx context.Context, next MasterPassword, v domain.Vault) (VaultKey, error)
 }
 
 // Clock returns the current time.
@@ -100,89 +108,81 @@ func (s *Service) Init(ctx context.Context, mp MasterPassword) error {
 	return nil
 }
 
+// The one-shot methods below (Add, Get, List, Update, Delete, ChangeMaster)
+// wipe the session's vault key before they return, so no key outlives the
+// call.
+
 // Add stores a new entry created now, or returns domain.ErrDuplicate when the
 // name is taken (ignoring case). It is Open followed by Session.Add, so the
 // vault is loaded before the draft is validated.
-func (s *Service) Add(ctx context.Context, mp MasterPassword, d EntryDraft) (domain.Entry, error) {
-	sess, err := s.Open(ctx, mp)
+func (s *Service) Add(ctx context.Context, c Credential, d EntryDraft) (domain.Entry, error) {
+	sess, err := s.Open(ctx, c)
 	if err != nil {
 		return domain.Entry{}, err
 	}
+	defer sess.Wipe()
 	return sess.Add(ctx, d)
 }
 
 // Get returns the entry named n, ignoring case, or domain.ErrNotFound.
-func (s *Service) Get(ctx context.Context, mp MasterPassword, n domain.Name) (domain.Entry, error) {
-	v, err := s.load(ctx, mp)
+func (s *Service) Get(ctx context.Context, c Credential, n domain.Name) (domain.Entry, error) {
+	sess, err := s.Open(ctx, c)
 	if err != nil {
 		return domain.Entry{}, err
 	}
-	e, err := v.Get(n)
-	if err != nil {
-		return domain.Entry{}, fmt.Errorf("get entry: %w", err)
-	}
-	return e, nil
+	defer sess.Wipe()
+	return sess.Find(n)
 }
 
 // List returns the entries matching f, sorted by name ignoring case. It only
 // reads the vault, so it never saves.
-func (s *Service) List(ctx context.Context, mp MasterPassword, f ListFilter) ([]domain.Entry, error) {
-	v, err := s.load(ctx, mp)
+func (s *Service) List(ctx context.Context, c Credential, f ListFilter) ([]domain.Entry, error) {
+	sess, err := s.Open(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	var matches []domain.Entry
-	for _, e := range v.Entries() {
-		if f.matches(e) {
-			matches = append(matches, e)
-		}
-	}
-	return matches, nil
+	defer sess.Wipe()
+	return sess.List(f), nil
 }
 
 // Update applies c to the entry named n, ignoring case, and saves only when the
 // changed entry is valid: ErrNoChanges, domain.ErrNotFound, domain.ErrInvalid.
 // It is Open followed by Session.Update, so the vault is loaded before the
 // changes are checked.
-func (s *Service) Update(ctx context.Context, mp MasterPassword, n domain.Name, c EntryChanges) (domain.Entry, error) {
-	sess, err := s.Open(ctx, mp)
+func (s *Service) Update(ctx context.Context, c Credential, n domain.Name, changes EntryChanges) (domain.Entry, error) {
+	sess, err := s.Open(ctx, c)
 	if err != nil {
 		return domain.Entry{}, err
 	}
-	return sess.Update(ctx, n, c)
+	defer sess.Wipe()
+	return sess.Update(ctx, n, changes)
 }
 
 // Delete removes the entry named n, ignoring case, and saves; a missing entry
 // is domain.ErrNotFound and nothing is saved.
-func (s *Service) Delete(ctx context.Context, mp MasterPassword, n domain.Name) error {
-	sess, err := s.Open(ctx, mp)
+func (s *Service) Delete(ctx context.Context, c Credential, n domain.Name) error {
+	sess, err := s.Open(ctx, c)
 	if err != nil {
 		return err
 	}
+	defer sess.Wipe()
 	return sess.Delete(ctx, n)
 }
 
-// ChangeMaster saves the whole vault under next instead of current: ErrUnlock,
-// ErrWeakMaster or ErrSameMaster save nothing. It is Open followed by
-// Session.ChangeMaster.
+// ChangeMaster rekeys the whole vault under next instead of current: ErrUnlock,
+// ErrWeakMaster or ErrSameMaster write nothing. It is Open with current
+// followed by Session.ChangeMaster.
 func (s *Service) ChangeMaster(ctx context.Context, current, next MasterPassword) error {
-	sess, err := s.Open(ctx, current)
+	sess, err := s.Open(ctx, MasterCredential(current))
 	if err != nil {
 		return err
 	}
+	defer sess.Wipe()
 	return sess.ChangeMaster(ctx, next)
 }
 
 func (f ListFilter) matches(e domain.Entry) bool {
 	return f.Kind == "" || e.Kind() == f.Kind
-}
-
-func (s *Service) load(ctx context.Context, mp MasterPassword) (domain.Vault, error) {
-	v, err := s.store.Load(ctx, mp)
-	if err != nil {
-		return domain.Vault{}, fmt.Errorf("load vault: %w", err)
-	}
-	return v, nil
 }
 
 // timestamp is the stored form of "now": UTC in whole seconds, so stored and

@@ -13,7 +13,7 @@ import (
 func TestOpenLoadsOnceAndFindNeverTouchesTheStore(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
 
-	sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte("master")))
+	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestOpenFailureIsTheWrappedLoadError(t *testing.T) {
 			store := &memStore{loadErr: loadErr}
 			svc := app.NewService(store, fixedClock)
 
-			sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte("master")))
+			sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
 
 			if !errors.Is(err, loadErr) {
 				t.Fatalf("Open error = %v, want %v", err, loadErr)
@@ -62,7 +62,7 @@ func TestOpenFailureIsTheWrappedLoadError(t *testing.T) {
 func TestSessionAddSavesOnceWithoutReloading(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
 	mp := app.NewMasterPassword([]byte("master"))
-	sess, err := svc.Open(t.Context(), mp)
+	sess, err := svc.Open(t.Context(), app.MasterCredential(mp))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestSessionAddSavesOnceWithoutReloading(t *testing.T) {
 	if store.loads != 1 || store.saves != 1 {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
-	if _, err := svc.Get(t.Context(), mp, mustName(t, "GitLab")); err != nil {
+	if _, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "GitLab")); err != nil {
 		t.Fatalf("Get gitlab after Session.Add: %v", err)
 	}
 }
@@ -97,7 +97,7 @@ func TestFailedSessionAddNeverSaves(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, _, store := seededForUpdate(t)
-			sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte("master")))
+			sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
@@ -120,7 +120,7 @@ func TestFailedSessionAddNeverSaves(t *testing.T) {
 func TestSessionDeleteSavesOnceWithoutReloading(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
 	mp := app.NewMasterPassword([]byte("master"))
-	sess, err := svc.Open(t.Context(), mp)
+	sess, err := svc.Open(t.Context(), app.MasterCredential(mp))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -132,14 +132,14 @@ func TestSessionDeleteSavesOnceWithoutReloading(t *testing.T) {
 	if store.loads != 1 || store.saves != 1 {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
-	if _, err := svc.Get(t.Context(), mp, mustName(t, "GitHub")); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "GitHub")); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("Get after Session.Delete error = %v, want domain.ErrNotFound", err)
 	}
 }
 
 func TestSessionDeleteMissingEntryNeverSaves(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
-	sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte("master")))
+	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestServiceAddAndDeleteEachLoadOnceAndSaveOnce(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
 	mp := app.NewMasterPassword([]byte("master"))
 
-	if _, err := svc.Add(t.Context(), mp, draft(t, "gitlab")); err != nil {
+	if _, err := svc.Add(t.Context(), app.MasterCredential(mp), draft(t, "gitlab")); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	if store.loads != 1 || store.saves != 1 {
@@ -169,7 +169,7 @@ func TestServiceAddAndDeleteEachLoadOnceAndSaveOnce(t *testing.T) {
 	}
 	store.loads, store.saves = 0, 0
 
-	if err := svc.Delete(t.Context(), mp, mustName(t, "gitlab")); err != nil {
+	if err := svc.Delete(t.Context(), app.MasterCredential(mp), mustName(t, "gitlab")); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	if store.loads != 1 || store.saves != 1 {
@@ -183,7 +183,7 @@ func TestSessionUpdateSavesOnceWithoutReloading(t *testing.T) {
 	svc, now, store := seededForUpdate(t)
 	*now = time.Date(2026, 11, 21, 9, 30, 15, 0, time.UTC)
 	mp := app.NewMasterPassword([]byte("master"))
-	sess, err := svc.Open(t.Context(), mp)
+	sess, err := svc.Open(t.Context(), app.MasterCredential(mp))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestSessionUpdateSavesOnceWithoutReloading(t *testing.T) {
 	if store.loads != 1 || store.saves != 1 {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
-	stored, err := svc.Get(t.Context(), mp, mustName(t, "github"))
+	stored, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "github"))
 	if err != nil || stored.Password().Reveal() != "brand new pw" {
 		t.Fatalf("Get after Session.Update = %v, want the new password stored", err)
 	}
@@ -228,7 +228,7 @@ func TestFailedSessionUpdateNeverSaves(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, _, store := seededForUpdate(t)
-			sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte("master")))
+			sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
@@ -249,7 +249,7 @@ func TestServiceUpdateLoadsOnceAndSavesOnce(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
 	bob := "bob"
 
-	if _, err := svc.Update(t.Context(), app.NewMasterPassword([]byte("master")), mustName(t, "github"),
+	if _, err := svc.Update(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))), mustName(t, "github"),
 		app.EntryChanges{Username: &bob}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
@@ -281,7 +281,7 @@ func TestSessionMutationsReturnTheVaultChangedError(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, _, store := seededForUpdate(t)
 			store.saveErr = app.ErrVaultChanged
-			sess, err := svc.Open(t.Context(), app.NewMasterPassword([]byte("master")))
+			sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}

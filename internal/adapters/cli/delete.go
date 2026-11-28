@@ -50,10 +50,11 @@ func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, m
 	// Unlocking and finding the entry first means a wrong password or a typo
 	// in the name fails before the user is asked to confirm anything. One
 	// session serves the whole command: one Load, and one Save if confirmed.
-	sess, err := vaultService(d, path).Open(cmd.Context(), mp)
+	sess, err := vaultService(d, path).Open(cmd.Context(), app.MasterCredential(mp))
 	if err != nil {
 		return entryFailure(err, path, name)
 	}
+	defer sess.Wipe()
 	e, err := sess.Find(name)
 	if err != nil {
 		return entryFailure(err, path, name)

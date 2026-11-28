@@ -30,16 +30,22 @@ func (s *exposedStore) Create(ctx context.Context, mp app.MasterPassword, v doma
 	return s.store.Create(ctx, mp, v)
 }
 
-func (s *exposedStore) Load(ctx context.Context, mp app.MasterPassword) (domain.Vault, error) {
-	v, err := s.store.Load(ctx, mp)
+func (s *exposedStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
+	v, key, err := s.store.Load(ctx, c)
 	s.loaded = err == nil
-	return v, err
+	return v, key, err
 }
 
-func (s *exposedStore) Save(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
+func (s *exposedStore) Save(ctx context.Context, c app.Credential, v domain.Vault) error {
 	s.saves++
 	s.warnedBeforeSave = strings.Contains(s.stderr.String(), warningPrefix)
-	return s.store.Save(ctx, mp, v)
+	return s.store.Save(ctx, c, v)
+}
+
+func (s *exposedStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+	s.saves++
+	s.warnedBeforeSave = strings.Contains(s.stderr.String(), warningPrefix)
+	return s.store.Rekey(ctx, next, v)
 }
 
 func (s *exposedStore) Exposed() bool { return s.loaded }

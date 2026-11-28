@@ -50,7 +50,7 @@ func loadForged(t *testing.T, store *Store, forged []byte) error {
 	if err := os.WriteFile(store.path, forged, 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	_, err := store.Load(t.Context(), app.NewMasterPassword([]byte("first password")))
+	_, _, err := store.Load(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("first password"))))
 	return err
 }
 
