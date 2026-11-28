@@ -45,6 +45,7 @@ const (
 type rootOptions struct {
 	vaultPath     string
 	passwordStdin bool
+	noAgent       bool
 }
 
 // lineReader hands out stdin lines in order. One instance is shared by a whole
@@ -87,6 +88,14 @@ type secretSource struct {
 	opts     *rootOptions
 	prompter Prompter
 	lines    *lineReader
+}
+
+// agentAllowed reports whether a command may talk to the unlock agent:
+// never with --no-agent, and never with --password-stdin, so scripts behave
+// exactly as they did before the agent existed. unlock is the one exception
+// and does not ask.
+func (s *secretSource) agentAllowed() bool {
+	return !s.opts.passwordStdin && !s.opts.noAgent
 }
 
 // newMaster reads a master password for a new vault. Prompted passwords are

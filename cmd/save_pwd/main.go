@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"save_pwd/internal/adapters/agent"
 	"save_pwd/internal/adapters/cli"
 	"save_pwd/internal/adapters/clipboard"
 	"save_pwd/internal/adapters/encfile"
@@ -31,16 +32,19 @@ func run() int {
 	ctx, stop := cli.NotifyTermination(context.Background())
 	defer stop()
 
+	env := agent.Env{Executable: os.Executable, LookupEnv: os.LookupEnv, ConfigDir: os.UserConfigDir}
 	return cli.Execute(ctx, os.Args[1:], cli.Deps{
-		Streams:   cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
-		Prompter:  cli.NewTerminalPrompter(os.Stdin, os.Stderr, os.Exit),
-		LookupEnv: os.LookupEnv,
-		ConfigDir: os.UserConfigDir,
-		NewStore:  func(path string) app.VaultStore { return encfile.New(path, encfile.DefaultParams()) },
-		Clock:     time.Now,
-		Random:    rand.Reader,
-		Version:   version,
-		Clipboard: clipboard.New(os.LookupEnv),
-		After:     time.After,
+		Streams:    cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
+		Prompter:   cli.NewTerminalPrompter(os.Stdin, os.Stderr, os.Exit),
+		LookupEnv:  os.LookupEnv,
+		ConfigDir:  os.UserConfigDir,
+		NewStore:   func(path string) app.VaultStore { return encfile.New(path, encfile.DefaultParams()) },
+		Clock:      time.Now,
+		Random:     rand.Reader,
+		Version:    version,
+		Clipboard:  clipboard.New(os.LookupEnv),
+		After:      time.After,
+		Agent:      agent.SystemClient(env),
+		ServeAgent: func(ctx context.Context) error { return agent.Serve(ctx, env) },
 	})
 }

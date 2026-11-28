@@ -89,19 +89,14 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if err != nil {
 				return err
 			}
-			mp, err := secrets.master()
-			if err != nil {
-				return err
-			}
-			defer mp.Wipe()
 			// Unlock and find the entry before asking for or generating the new
 			// password, so a wrong master password, a missing vault or a missing
 			// entry fails before the user types more.
-			sess, err := vaultService(d, path).Open(cmd.Context(), app.MasterCredential(mp))
+			sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
 			if err != nil {
-				return entryFailure(err, path, name)
+				return err
 			}
-			defer sess.Wipe()
+			defer wipe()
 			if _, err := sess.Find(name); err != nil {
 				return entryFailure(err, path, name)
 			}

@@ -18,5 +18,6 @@ Flags:
       --username string   new user name; empty clears it (visible in the process list)
 
 Global Flags:
+      --no-agent         never use the unlock agent; always ask for the master password
       --password-stdin   read the master password from the first line of stdin instead of prompting
       --vault string     path of the vault file

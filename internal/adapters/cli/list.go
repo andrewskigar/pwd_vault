@@ -40,12 +40,7 @@ func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 			if err != nil {
 				return err
 			}
-			mp, err := secrets.master()
-			if err != nil {
-				return err
-			}
-			defer mp.Wipe()
-			entries, err := loadEntries(cmd, d, path, mp, filter)
+			entries, err := loadEntries(cmd, d, path, secrets, filter)
 			if err != nil {
 				return err
 			}
@@ -74,12 +69,15 @@ func (o listOptions) filter() (app.ListFilter, error) {
 	return app.ListFilter{Kind: kind}, nil
 }
 
-func loadEntries(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword, filter app.ListFilter) ([]domain.Entry, error) {
-	entries, err := vaultService(d, path).List(cmd.Context(), app.MasterCredential(mp), filter)
+// loadEntries unlocks the vault and returns the entries filter matches; every
+// secret is wiped before it returns.
+func loadEntries(cmd *cobra.Command, d Deps, path string, secrets *secretSource, filter app.ListFilter) ([]domain.Entry, error) {
+	sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
 	if err != nil {
-		return nil, vaultFailure(err, path)
+		return nil, err
 	}
-	return entries, nil
+	defer wipe()
+	return sess.List(filter), nil
 }
 
 // printListing writes the table, or the No entries. notice when there is

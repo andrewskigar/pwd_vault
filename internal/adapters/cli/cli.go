@@ -41,6 +41,22 @@ type Clipboard interface {
 	Get(ctx context.Context) (string, error)
 }
 
+// Agent holds the vault keys of unlocked vaults between commands. vault is
+// the absolute, symlink-resolved vault path. Implementations never print, log
+// or persist a key.
+type Agent interface {
+	// Put hands the agent vault's key with its idle timeout and maximum
+	// lifetime, starting an agent when none runs. It copies the key's bytes.
+	Put(ctx context.Context, vault string, key app.VaultKey, idle, max time.Duration) error
+	// Get returns a new buffer holding vault's key, which the caller wipes,
+	// and restarts its idle timer. Any error means "no usable key".
+	Get(ctx context.Context, vault string) (app.VaultKey, error)
+	// Forget wipes vault's key; no agent or no key is not an error.
+	Forget(ctx context.Context, vault string) error
+	// Lock wipes every key and stops the agent; no agent is not an error.
+	Lock(ctx context.Context) error
+}
+
 // Deps is the composition boundary: every field is a distinct, required port.
 type Deps struct {
 	Streams   Streams
@@ -56,6 +72,12 @@ type Deps struct {
 	// After is time.After in production: it times the get --copy countdown,
 	// so tests can end the countdown without sleeping.
 	After func(d time.Duration) <-chan time.Time
+	// Agent caches vault keys after unlock, so later commands need no
+	// master password.
+	Agent Agent
+	// ServeAgent runs the agent itself, for the hidden agent subcommand that
+	// unlock starts. main wires it, because only main knows the agent adapter.
+	ServeAgent func(ctx context.Context) error
 }
 
 // usageError marks a problem with how the command was invoked (exit 2).
@@ -137,6 +159,8 @@ func newRootCommand(d Deps) *cobra.Command {
 	root.PersistentFlags().StringVar(&opts.vaultPath, "vault", "", "path of the vault file")
 	root.PersistentFlags().BoolVar(&opts.passwordStdin, "password-stdin", false,
 		"read the master password from the first line of stdin instead of prompting")
+	root.PersistentFlags().BoolVar(&opts.noAgent, flagNoAgent, false,
+		"never use the unlock agent; always ask for the master password")
 	secrets := &secretSource{opts: &opts, prompter: d.Prompter, lines: newLineReader(d.Streams.In)}
 
 	root.AddCommand(newGenerateCommand(d))
@@ -149,6 +173,9 @@ func newRootCommand(d Deps) *cobra.Command {
 	root.AddCommand(newUpdateCommand(d, locator, secrets))
 	root.AddCommand(newDeleteCommand(d, locator, secrets))
 	root.AddCommand(newPasswdCommand(d, locator, secrets))
+	root.AddCommand(newUnlockCommand(d, locator, secrets))
+	root.AddCommand(newLockCommand(d, &opts))
+	root.AddCommand(newAgentCommand(d))
 	return root
 }
 

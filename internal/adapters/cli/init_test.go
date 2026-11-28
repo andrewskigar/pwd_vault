@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
@@ -45,10 +46,13 @@ func (p *scriptedPrompter) ReadSecret(prompt string) ([]byte, error) {
 	return p.replies[i], nil
 }
 
-// vaultHarness is a harness wired to a real encfile store in a temp dir.
+// vaultHarness is a harness wired to a real encfile store in a temp dir. Its
+// agent is an empty fakeAgent, so every command that asks it for a key falls
+// back to the master password, as with no agent running.
 type vaultHarness struct {
 	harness
 	prompter *scriptedPrompter
+	agent    *fakeAgent
 	dir      string
 }
 
@@ -67,7 +71,13 @@ func newVaultHarness(t *testing.T, secrets ...string) vaultHarness {
 	h.deps.LookupEnv = mapEnv(map[string]string{})
 	configDir := t.TempDir()
 	h.deps.ConfigDir = func() (string, error) { return configDir, nil }
-	return vaultHarness{harness: h, prompter: p, dir: t.TempDir()}
+	agent := newFakeAgent()
+	h.deps.Agent = agent
+	h.deps.ServeAgent = func(context.Context) error {
+		t.Error("ServeAgent called; only the hidden agent subcommand runs it")
+		return errors.New("unexpected ServeAgent")
+	}
+	return vaultHarness{harness: h, prompter: p, agent: agent, dir: t.TempDir()}
 }
 
 func (h vaultHarness) withStdin(s string) vaultHarness {

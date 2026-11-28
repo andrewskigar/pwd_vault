@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
 )
 
@@ -157,15 +156,16 @@ func mutuallyExclusive(a, b string) error {
 	return fmt.Errorf("--%s and --%s are mutually exclusive", a, b)
 }
 
-// fetchEntry unlocks the vault and finds name. The master password is wiped
-// when it returns, so nothing the caller prints can precede the wipe.
+// fetchEntry unlocks the vault and finds name. The master password, the
+// agent's key and the session key are wiped when it returns, so nothing the
+// caller prints or copies can precede the wipe.
 func fetchEntry(cmd *cobra.Command, d Deps, path string, secrets *secretSource, name domain.Name) (domain.Entry, error) {
-	mp, err := secrets.master()
+	sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
 	if err != nil {
 		return domain.Entry{}, err
 	}
-	defer mp.Wipe()
-	e, err := vaultService(d, path).Get(cmd.Context(), app.MasterCredential(mp), name)
+	defer wipe()
+	e, err := sess.Find(name)
 	if err != nil {
 		return domain.Entry{}, entryFailure(err, path, name)
 	}

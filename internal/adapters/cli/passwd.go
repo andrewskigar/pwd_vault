@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -39,6 +40,7 @@ func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if err := sess.ChangeMaster(cmd.Context(), next); err != nil {
 				return vaultFailure(err, path)
 			}
+			forgetAfterPasswd(cmd.Context(), d.Agent, secrets, path)
 			if _, err := fmt.Fprintf(d.Streams.Out, "Master password changed for vault at %s\n", path); err != nil {
 				return fmt.Errorf("write result: %w", err)
 			}
@@ -46,4 +48,21 @@ func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			return nil
 		}),
 	}
+}
+
+// forgetAfterPasswd drops the agent's key for the vault at path, which the
+// change just made useless. passwd never reads that key: proving the current
+// master password is the point, so a stolen key cannot lock the owner out.
+// With --password-stdin or --no-agent the agent is left alone; a stale key it
+// still holds is forgotten on its next failed use. Failure is ignored, since
+// the key can no longer open the file anyway.
+func forgetAfterPasswd(ctx context.Context, agent Agent, secrets *secretSource, path string) {
+	if !secrets.agentAllowed() {
+		return
+	}
+	index, err := agentPath(path)
+	if err != nil {
+		return
+	}
+	_ = agent.Forget(ctx, index)
 }

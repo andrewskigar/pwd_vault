@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
 )
 
@@ -34,27 +33,22 @@ func newDeleteCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if err != nil {
 				return err
 			}
-			mp, err := secrets.master()
-			if err != nil {
-				return err
-			}
-			defer mp.Wipe()
-			return runDelete(cmd, d, secrets, path, mp, name, opts)
+			return runDelete(cmd, d, secrets, path, name, opts)
 		}),
 	}
 	cmd.Flags().BoolVar(&opts.yes, "yes", false, "delete without asking for confirmation")
 	return cmd
 }
 
-func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, mp app.MasterPassword, name domain.Name, opts deleteOptions) error {
+func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, name domain.Name, opts deleteOptions) error {
 	// Unlocking and finding the entry first means a wrong password or a typo
 	// in the name fails before the user is asked to confirm anything. One
 	// session serves the whole command: one Load, and one Save if confirmed.
-	sess, err := vaultService(d, path).Open(cmd.Context(), app.MasterCredential(mp))
+	sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
 	if err != nil {
-		return entryFailure(err, path, name)
+		return err
 	}
-	defer sess.Wipe()
+	defer wipe()
 	e, err := sess.Find(name)
 	if err != nil {
 		return entryFailure(err, path, name)
