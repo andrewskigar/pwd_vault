@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"time"
 
@@ -17,6 +18,10 @@ var (
 	ErrNoKey = errors.New("the unlock agent holds no key for this vault")
 	// ErrPeer means the endpoint failed the peer check; nothing was sent.
 	ErrPeer = errors.New("the unlock agent endpoint belongs to another user")
+	// ErrUnsupported means this platform has no unlock agent.
+	ErrUnsupported = errors.New("the unlock agent is not supported on this platform")
+
+	errUnanswered = errors.New("the unlock agent closed the connection without answering")
 )
 
 const (
@@ -63,11 +68,7 @@ func (c *Client) Put(ctx context.Context, vault string, key app.VaultKey, idle, 
 		return err
 	}
 	defer clear(req)
-	conn, err := c.connectStarting(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := exchange(ctx, conn, req)
+	resp, err := c.sendStarting(ctx, req)
 	if err != nil {
 		return err
 	}
@@ -82,11 +83,7 @@ func (c *Client) Get(ctx context.Context, vault string) (app.VaultKey, error) {
 	if err != nil {
 		return app.VaultKey{}, err
 	}
-	conn, err := c.connect(ctx)
-	if err != nil {
-		return app.VaultKey{}, err
-	}
-	resp, err := exchange(ctx, conn, req)
+	resp, err := c.send(ctx, req)
 	if err != nil {
 		return app.VaultKey{}, err
 	}
@@ -109,14 +106,10 @@ func (c *Client) Lock(ctx context.Context) error {
 }
 
 func (c *Client) sendUnlessNotRunning(ctx context.Context, req []byte) error {
-	conn, err := c.connect(ctx)
+	resp, err := c.send(ctx, req)
 	if errors.Is(err, ErrNotRunning) {
 		return nil
 	}
-	if err != nil {
-		return err
-	}
-	resp, err := exchange(ctx, conn, req)
 	if err != nil {
 		return err
 	}
@@ -137,39 +130,60 @@ func (c *Client) connect(ctx context.Context) (net.Conn, error) {
 	return conn, nil
 }
 
-// connectStarting is connect, but when no agent runs it starts one and
-// waits for it to listen.
-func (c *Client) connectStarting(ctx context.Context) (net.Conn, error) {
+// send connects, sends req and returns the answer, which the caller wipes.
+func (c *Client) send(ctx context.Context, req []byte) ([]byte, error) {
 	conn, err := c.connect(ctx)
-	if !errors.Is(err, ErrNotRunning) {
-		return conn, err
+	if err != nil {
+		return nil, err
 	}
-	if err := c.start(ctx); err != nil {
-		return nil, fmt.Errorf("start the unlock agent: %w", err)
-	}
-	return c.awaitStarted(ctx)
+	return exchange(ctx, conn, req)
 }
 
-func (c *Client) awaitStarted(ctx context.Context) (net.Conn, error) {
+// sendStarting is send, but when no agent runs it starts one and resends
+// until the new agent answers. An agent that has decided to stop closes
+// connections unanswered until it is gone, and a new agent cannot listen
+// before then; so the start waits until the old agent no longer answers
+// dials, and runs again if a stopping agent shows up after it.
+func (c *Client) sendStarting(ctx context.Context, req []byte) ([]byte, error) {
+	resp, err := c.send(ctx, req)
+	if !agentAbsent(err) {
+		return resp, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, startWait)
 	defer cancel()
 	ticker := time.NewTicker(redialEvery)
 	defer ticker.Stop()
+	started := false
 	for {
+		if errors.Is(err, errUnanswered) {
+			started = false
+		} else if !started {
+			if err := c.start(ctx); err != nil {
+				return nil, fmt.Errorf("start the unlock agent: %w", err)
+			}
+			started = true
+		}
 		select {
 		case <-ctx.Done():
-			return nil, fmt.Errorf("the started unlock agent did not answer in time: %w", ErrNotRunning)
+			return nil, fmt.Errorf("no unlock agent answered in time: %w", ErrNotRunning)
 		case <-ticker.C:
 		}
-		conn, err := c.connect(ctx)
-		if !errors.Is(err, ErrNotRunning) {
-			return conn, err
+		resp, err = c.send(ctx, req)
+		if !agentAbsent(err) {
+			return resp, err
 		}
 	}
 }
 
+// agentAbsent reports whether err means no agent can take a request now:
+// none runs, or the one running is stopping.
+func agentAbsent(err error) bool {
+	return errors.Is(err, ErrNotRunning) || errors.Is(err, errUnanswered)
+}
+
 // exchange sends one request on conn, reads the answer and closes conn. The
-// caller wipes the answer.
+// caller wipes the answer. A connection closed before any answer byte gives
+// errUnanswered: the agent is stopping, or it refused this client.
 func exchange(ctx context.Context, conn net.Conn, req []byte) ([]byte, error) {
 	defer conn.Close()
 	stopClosing := context.AfterFunc(ctx, func() { _ = conn.Close() })
@@ -186,6 +200,9 @@ func exchange(ctx context.Context, conn net.Conn, req []byte) ([]byte, error) {
 		return nil, fmt.Errorf("send to the unlock agent: %w", err)
 	}
 	resp, err := readFrame(conn)
+	if errors.Is(err, io.EOF) {
+		return nil, errUnanswered
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read the unlock agent's answer: %w", err)
 	}

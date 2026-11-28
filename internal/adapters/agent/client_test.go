@@ -140,6 +140,59 @@ func TestPutGivesUpAtTheClientDeadline(t *testing.T) {
 	}
 }
 
+// stoppingAgentDialer is an agent that has decided to stop: its first
+// stoppingDials connections are closed unanswered, then it is gone
+// (ErrNotRunning) until Start runs, and then the harness's agent answers.
+type stoppingAgentDialer struct {
+	lis           *pipeListener
+	stoppingDials int32
+	dials         atomic.Int32
+	started       atomic.Int32
+	// startedEarly records a Start while the stopping agent still answered
+	// dials: that new agent would find the endpoint taken and exit.
+	startedEarly atomic.Bool
+}
+
+func (d *stoppingAgentDialer) Dial(ctx context.Context) (net.Conn, error) {
+	if d.dials.Add(1) <= d.stoppingDials {
+		return fakeAgentAnswering(nil)(ctx)
+	}
+	if d.started.Load() == 0 {
+		return nil, agent.ErrNotRunning
+	}
+	return d.lis.Dial(ctx)
+}
+
+func (d *stoppingAgentDialer) Start(context.Context) error {
+	if d.dials.Load() <= d.stoppingDials {
+		d.startedEarly.Store(true)
+	}
+	d.started.Add(1)
+	return nil
+}
+
+func TestPutWaitsOutAStoppingAgentAndStartsANewOne(t *testing.T) {
+	h := newHarness(t)
+	d := &stoppingAgentDialer{lis: h.lis, stoppingDials: 2}
+	c := agent.NewClient(agent.ClientConfig{
+		Dial:      d.Dial,
+		CheckPeer: func(net.Conn) error { return nil },
+		Start:     d.Start,
+	})
+	key := newKey(t, 0x11)
+
+	if err := c.Put(context.Background(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	if n := d.started.Load(); n != 1 {
+		t.Fatalf("Start called %d times, want 1", n)
+	}
+	if d.startedEarly.Load() {
+		t.Fatal("Start ran while the stopping agent still held the endpoint")
+	}
+	h.assertKey(vaultA, key)
+}
+
 func TestPutReportsStartFailure(t *testing.T) {
 	errStart := errors.New("cannot run the executable")
 	c := agent.NewClient(agent.ClientConfig{

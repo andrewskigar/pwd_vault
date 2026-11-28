@@ -76,6 +76,10 @@ func readFrame(r io.Reader) ([]byte, error) {
 	body := make([]byte, n)
 	if _, err := io.ReadFull(r, body); err != nil {
 		clear(body)
+		// io.EOF is kept for a peer that closed before sending any byte.
+		if errors.Is(err, io.EOF) {
+			err = io.ErrUnexpectedEOF
+		}
 		return nil, err
 	}
 	return body, nil
