@@ -15,7 +15,7 @@ import (
 	"save_pwd/internal/domain"
 )
 
-// Header offsets from the spec's file format v1 layout.
+// Header offsets from the spec's file format layout, the same in formats 1 and 2.
 const (
 	offTime    = 12
 	offMemory  = 16
@@ -87,7 +87,7 @@ func TestTamperingAnyByteIsIndistinguishableFromWrongPassword(t *testing.T) {
 
 func TestTruncatedVaultIsUnlockError(t *testing.T) {
 	path, original := savedVault(t)
-	for _, size := range []int{0, 61, 62, len(original) - 1} {
+	for _, size := range []int{0, 61, 62, 133, 134, 149, len(original) - 1} {
 		writeFile(t, path, original[:size])
 
 		_, _, err := newStore(path).Load(t.Context(), app.MasterCredential(master("first password")))

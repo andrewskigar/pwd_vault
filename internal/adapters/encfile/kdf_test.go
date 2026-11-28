@@ -93,6 +93,9 @@ func TestOutOfBoundsHeaderIsRejectedWithoutRunningKDF(t *testing.T) {
 	setByte := func(off int, v byte) func([]byte) {
 		return func(b []byte) { b[off] = v }
 	}
+	setU16 := func(off int, v uint16) func([]byte) {
+		return func(b []byte) { binary.BigEndian.PutUint16(b[off:], v) }
+	}
 	tests := []struct {
 		name   string
 		mutate func([]byte)
@@ -103,7 +106,9 @@ func TestOutOfBoundsHeaderIsRejectedWithoutRunningKDF(t *testing.T) {
 		{name: "memory 262145 KiB", mutate: setU32(offMemory, maxMemoryKiB+1)},
 		{name: "threads 0", mutate: setByte(offThreads, 0)},
 		{name: "threads 17", mutate: setByte(offThreads, 17)},
-		{name: "unknown version", mutate: func(b []byte) { binary.BigEndian.PutUint16(b[offVersion:], 2) }},
+		{name: "version 0", mutate: setU16(offVersion, 0)},
+		{name: "version 3", mutate: setU16(offVersion, 3)},
+		{name: "version 0xFFFF", mutate: setU16(offVersion, 0xFFFF)},
 		{name: "unknown unlock id", mutate: setByte(offUnlock, 2)},
 		{name: "unknown kdf id", mutate: setByte(offKDF, 2)},
 		{name: "unknown aead id", mutate: setByte(offAEAD, 2)},

@@ -136,12 +136,16 @@ func TestCreateUsesFreshSaltAndNonce(t *testing.T) {
 	if errA != nil || errB != nil {
 		t.Fatalf("read: %v, %v", errA, errB)
 	}
-	// Salt is bytes 21..37 and nonce 38..62 in the spec's header layout.
+	// Salt is bytes 21..37, the wrap nonce 38..62 and the payload nonce
+	// 110..134 in the spec's format 2 header layout.
 	if bytes.Equal(rawA[21:37], rawB[21:37]) {
 		t.Error("two vaults share a salt")
 	}
 	if bytes.Equal(rawA[38:62], rawB[38:62]) {
 		t.Error("two vaults share a nonce")
+	}
+	if bytes.Equal(rawA[110:134], rawB[110:134]) {
+		t.Error("two vaults share a payload nonce")
 	}
 }
 
@@ -263,11 +267,15 @@ func TestConsecutiveSavesUseFreshSaltAndNonce(t *testing.T) {
 		raws[i] = raw
 	}
 
-	// Salt is bytes 21..37 and nonce 38..62 in the spec's header layout.
+	// A master-password save re-wraps the key: salt 21..37 and wrap nonce
+	// 38..62 in the spec's format 2 header layout, and payload nonce 110..134.
 	if bytes.Equal(raws[0][21:37], raws[1][21:37]) {
 		t.Error("two saves share a salt")
 	}
 	if bytes.Equal(raws[0][38:62], raws[1][38:62]) {
 		t.Error("two saves share a nonce")
+	}
+	if bytes.Equal(raws[0][110:134], raws[1][110:134]) {
+		t.Error("two saves share a payload nonce")
 	}
 }

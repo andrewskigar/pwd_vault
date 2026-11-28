@@ -12,8 +12,9 @@ import (
 	"save_pwd/internal/domain"
 )
 
-// Rekeying is a plain Save under another password; these tests pin that a
-// Save after Load(old) writes a header a master-password change can rely on.
+// A master-password Save re-wraps the vault key under whatever password it is
+// given, and Rekey also replaces the key; these tests pin the header both
+// write after Load(old).
 
 var (
 	rekeyCreateParams = Params{Time: 1, MemoryKiB: 64, Threads: 1}

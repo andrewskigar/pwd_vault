@@ -11,9 +11,8 @@ import (
 	"save_pwd/internal/domain"
 )
 
-// A v1 file has no vault key: its entries are encrypted under the key derived
-// from the master password. These tests pin how the store answers the new
-// port on that format.
+// These tests pin how the store answers credentials that are neither the
+// master password nor the vault key it loaded.
 
 func someVaultKey(t *testing.T) app.VaultKey {
 	t.Helper()
@@ -22,19 +21,6 @@ func someVaultKey(t *testing.T) app.VaultKey {
 		t.Fatalf("NewVaultKey: %v", err)
 	}
 	return k
-}
-
-func TestLoadWithAVaultKeyRefusesAV1FileWithoutRunningTheKDF(t *testing.T) {
-	store, spy, _ := spiedVault(t)
-
-	_, _, err := store.Load(t.Context(), app.KeyCredential(someVaultKey(t)))
-
-	if !errors.Is(err, app.ErrUnlock) {
-		t.Fatalf("Load error = %v, want app.ErrUnlock", err)
-	}
-	if len(spy.calls) != 0 {
-		t.Fatalf("KDF ran %d times, want none", len(spy.calls))
-	}
 }
 
 func TestLoadWithTheZeroCredentialIsTheUnlockError(t *testing.T) {
@@ -47,7 +33,7 @@ func TestLoadWithTheZeroCredentialIsTheUnlockError(t *testing.T) {
 	}
 }
 
-func TestSaveWithoutAMasterPasswordWritesNothing(t *testing.T) {
+func TestSaveWithAnotherKeyOrNoCredentialWritesNothing(t *testing.T) {
 	tests := []struct {
 		name       string
 		credential func(t *testing.T) app.Credential
