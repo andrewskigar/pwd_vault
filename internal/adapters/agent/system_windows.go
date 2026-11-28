@@ -72,6 +72,9 @@ func Serve(ctx context.Context, env Env) error {
 }
 
 func servePipe(ctx context.Context, ep pipeEndpoint) error {
+	if err := harden(); err != nil {
+		return err
+	}
 	lis, err := listenPipe(ep.name, ep.user)
 	if err != nil {
 		return err

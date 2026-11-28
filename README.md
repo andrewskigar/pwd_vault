@@ -138,6 +138,13 @@ In short:
     `LOCAL_PEERCRED` on macOS and FreeBSD), and the agent checks each client
     the same way before it reads a byte. Another account could otherwise
     create the endpoint first and collect the keys `unlock` sends.
+  - No crash dumps: before it listens, the agent stops its memory from going
+    into a crash dump. On Linux it turns off its dumpable flag
+    (`PR_SET_DUMPABLE`) and sets its core file limit to 0. On macOS and
+    FreeBSD it sets its core file limit to 0. On Windows it keeps Windows
+    Error Reporting out (`SEM_NOGPFAULTERRORBOX`), even when the agent was
+    started with `GOTRACEBACK=wer`. If this fails on Linux, macOS or FreeBSD,
+    the agent does not start and `unlock` exits 1.
   - Protocol: one length-prefixed request and one answer per connection, each
     at most 4 KiB. A malformed or oversize request, or one that is not
     complete within 5 s, only closes that connection.
@@ -841,6 +848,12 @@ These are accepted trade-offs, documented in
   `--idle` and `--max` bound that window.
 - The vault key in the agent's memory can reach the page file, swap or the
   hibernation file. There is no `mlock` or `VirtualLock`.
+- The agent keeps itself out of crash dumps, but a process running as you can
+  still dump its memory on purpose: Task Manager's "Create dump file" or
+  `procdump` on Windows, or a debugger as root or with `CAP_SYS_PTRACE` on
+  Linux. Such a process could also simply ask the agent for the key. On
+  macOS and FreeBSD, a debugger that runs as you can still attach to the
+  agent.
 - The agent wipes its keys when the session is locked or logged off or the
   machine suspends on Windows only. On Linux, macOS and FreeBSD only the
   timeouts and `lock` apply.

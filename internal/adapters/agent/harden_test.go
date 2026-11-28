@@ -1,0 +1,59 @@
+//go:build windows || linux || darwin || freebsd
+
+package agent_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"save_pwd/internal/adapters/agent"
+)
+
+func TestServeHardensBeforeItListens(t *testing.T) {
+	ta := newTestAgent(t)
+	var calls atomic.Int32
+	// seenByHardening is what a client met while the hardening ran.
+	seenByHardening := make(chan error, 1)
+	agent.SetHardening(t, func() error {
+		if calls.Add(1) == 1 {
+			_, err := ta.client.Get(context.Background(), vaultA)
+			seenByHardening <- err
+		}
+		return nil
+	})
+
+	ta.start()
+	if err := ta.client.Put(context.Background(), vaultA, newKey(t, 0x77), time.Minute, time.Hour); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	assertGetsKey(t, ta.client, vaultA, bytes.Repeat([]byte{0x77}, 32))
+
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("Serve ran the hardening %d times, want once", n)
+	}
+	if err := <-seenByHardening; !errors.Is(err, agent.ErrNotRunning) {
+		t.Fatalf("a client during the hardening got %v, want ErrNotRunning: the agent listened before it was hardened", err)
+	}
+}
+
+func TestServeFailsClosedWhenHardeningFails(t *testing.T) {
+	ta := newTestAgent(t)
+	errHarden := errors.New("this test refuses to harden")
+	agent.SetHardening(t, func() error { return errHarden })
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	if err := ta.serve(ctx); !errors.Is(err, errHarden) {
+		t.Fatalf("Serve = %v, want the hardening's error", err)
+	}
+	if ctx.Err() != nil {
+		t.Fatal("Serve ran until its deadline instead of failing")
+	}
+	if _, err := ta.client.Get(context.Background(), vaultA); !errors.Is(err, agent.ErrNotRunning) {
+		t.Fatalf("Get after the failed Serve = %v, want ErrNotRunning", err)
+	}
+}

@@ -100,6 +100,9 @@ func Serve(ctx context.Context, env Env) error {
 }
 
 func serveSocket(ctx context.Context, ep socketEndpoint) error {
+	if err := harden(); err != nil {
+		return err
+	}
 	lis, err := listenSocket(ep)
 	if err != nil {
 		return err
