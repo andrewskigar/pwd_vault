@@ -25,18 +25,32 @@ Domain vocabulary is defined in [CONTEXT.md](CONTEXT.md).
 ## Security model
 
 The full design is in
-[ADR-0002: vault file format and cryptography](docs/adr/0002-vault-file-format-and-crypto.md).
+[ADR-0002: vault file format and cryptography](docs/adr/0002-vault-file-format-and-crypto.md)
+and, for format 2 and the unlock agent,
+[ADR-0005: vault key envelope and unlock agent](docs/adr/0005-vault-key-and-unlock-agent.md).
 In short:
 
-- **Encryption**: the key is derived from the master password with Argon2id
-  (64 MiB by default) and the entries are encrypted with XChaCha20-Poly1305.
-- **Authenticated header**: the file starts with a 62-byte versioned header
-  (KDF and AEAD ids, Argon2id parameters, salt, nonce). The whole header is the
-  AEAD associated data, so tampering with it fails decryption.
+- **Encryption**: the entries are encrypted with XChaCha20-Poly1305 under a
+  random 32-byte vault key, made by `init`. The master password does not
+  encrypt the entries: a key derived from it with Argon2id (64 MiB by default)
+  only wraps (encrypts) the vault key.
+- **Authenticated header**: the file starts with a 134-byte header, format 2:
+  KDF and AEAD ids, Argon2id parameters, salt, the wrap nonce, the wrapped
+  vault key (32 bytes plus a 16-byte tag) and the payload nonce. The bytes
+  before the wrapped key are the wrap's associated data and the whole header is
+  the payload's, so tampering with any of it fails decryption.
+- **Format 1 vaults** (a 62-byte header, entries encrypted with the Argon2id
+  key directly) still open with the master password. The first command that
+  saves one, or `unlock`, rewrites it as format 2; there is no way back.
 - **Bounded header**: Argon2id parameters are checked before the KDF runs
   (time 1-16, memory at most 256 MiB, threads 1-16), and files over 64 MiB are
   rejected, so a forged file cannot make save_pwd allocate unbounded memory.
-- **Fresh salt and nonce on every save.**
+- **Fresh payload nonce on every save; fresh salt when saved with the master
+  password.** A save made with the vault key (an unlocked vault) keeps the
+  salt, parameters and wrapped key and runs no Argon2id. A save made with the
+  master password also draws a fresh salt and wrap nonce and uses the current
+  Argon2id parameters. `passwd` also makes a new vault key, so an older key, in
+  the agent or leaked, no longer opens the vault.
 - **Atomic saves**: each save writes a temp file in the same directory, fsyncs
   it and renames it over the vault. A new vault is created exclusively
   (`O_EXCL`), so `init` never overwrites an existing file.
@@ -46,8 +60,9 @@ In short:
   - Elsewhere: mode `0600` for the file and `0700` for the vault directory.
   - Only the vault's own directory, and only if save_pwd created it, gets
     owner-only rights; existing directories are left untouched.
-- **Exposure warning**: after the master password unlocks the vault, `get`,
-  `list`, `add`, `update`, `delete` and `passwd` print one `save_pwd: warning: ...` line
+- **Exposure warning**: after the master password or the agent's vault key
+  unlocks the vault, `get`, `list`, `add`, `update`, `delete`, `passwd` and
+  `unlock` print one `save_pwd: warning: ...` line
   on stderr if other accounts can read the vault file (for example after a
   copy, a restore from backup or a sync tool):
   - Windows: the file's DACL has an allow entry for anyone other than you,
@@ -87,10 +102,60 @@ In short:
   (Win+V), cloud clipboard sync and clipboard monitors. Design:
   [ADR-0004](docs/adr/0004-clipboard-copy.md).
 - **Wiping**: secret byte buffers (master password, typed and generated entry
-  passwords, derived key, decrypted plaintext) are zeroed as soon as they are no
-  longer needed. See [Limitations](#limitations) for what Go cannot wipe.
-- **Uniform unlock error**: a wrong master password and a corrupted or tampered
-  file give the same message.
+  passwords, derived key, vault key, decrypted plaintext) are zeroed as soon as
+  they are no longer needed. See [Limitations](#limitations) for what Go cannot
+  wipe.
+- **Uniform unlock error**: a wrong master password, a wrong or stale vault key
+  and a corrupted or tampered file give the same message.
+- **Unlock agent** (`unlock` and `lock`):
+  - What it holds: `unlock` hands the vault key, never the master password, to
+    a background save_pwd process. The agent keeps it in memory only, indexed
+    by the vault's absolute path with symlinks resolved. It never writes a key
+    to disk, never prints or logs one, and zeroes each key buffer before
+    dropping it.
+  - When it forgets: after the idle timeout since the last `unlock` or command
+    (`--idle`, default 15m, at most 8h), after the maximum lifetime since the
+    `unlock` (`--max`, default 8h, at most 24h), on `lock`, and on Windows when
+    the session is locked or logged off or the machine is about to suspend. An
+    expired key is never handed out, even between the agent's once-a-second
+    sweeps. The agent exits when it holds no key, and within 10 s if it never
+    gets one.
+  - Who can reach it on Windows: a named pipe
+    `\\.\pipe\save_pwd-agent-<your user SID>` with a protected DACL that
+    grants only you. Remote clients are rejected, and the agent refuses to
+    start if someone else created the pipe first. The client opens the pipe at
+    identification level only, so whoever serves it cannot impersonate you.
+  - Who can reach it on Linux, macOS and FreeBSD: a socket `agent.sock`, mode
+    `0600`, in a `0700` directory: `$XDG_RUNTIME_DIR/save_pwd/` when
+    `XDG_RUNTIME_DIR` is set and absolute, otherwise `save_pwd` in the user
+    config directory (the default vault's folder). If that directory is a
+    symlink, not a directory, owned by another user or open to group or
+    others, the agent does not listen and the client does not connect;
+    save_pwd never repairs it.
+  - Peer checks both ways: before it sends anything, the client checks that
+    the process at the other end runs as you (on Windows through the pipe
+    server's process token; on Unix through `SO_PEERCRED` on Linux and
+    `LOCAL_PEERCRED` on macOS and FreeBSD), and the agent checks each client
+    the same way before it reads a byte. Another account could otherwise
+    create the endpoint first and collect the keys `unlock` sends.
+  - Protocol: one length-prefixed request and one answer per connection, each
+    at most 4 KiB. A malformed or oversize request, or one that is not
+    complete within 5 s, only closes that connection.
+  - Threat model, unchanged: someone with a copy of the vault file still has
+    to guess the master password against Argon2id. Other local accounts and
+    remote hosts cannot reach the agent. Nothing secret is on disk beyond the
+    vault file.
+  - Threat model, changed and accepted: while a vault is unlocked, any process
+    running as you can ask the agent for the key and decrypt the whole vault,
+    as with ssh-agent. Such a process could already record the master password
+    as you type it; what the agent adds is the time window, which the idle
+    timeout, the maximum lifetime and the Windows lock and suspend wipe bound.
+  - Threat model, residual and accepted: a long-lived key in the agent's
+    memory can reach the page file, swap or the hibernation file. The wipe on
+    suspend narrows this on Windows; `mlock` and `VirtualLock` are out of
+    scope.
+  - Opting out: `--password-stdin` (except with `unlock`) and `--no-agent`
+    never contact the agent, and `init` and `passwd` never use its key.
 
 ## Install
 
@@ -155,6 +220,19 @@ Name:     github
 
 The master password must be at least 8 characters; 12 or more is recommended.
 
+To type it once for a series of commands, unlock the vault first:
+
+```console
+$ save_pwd unlock
+Master password:
+Unlocked vault at /home/alice/.config/save_pwd/vault.db; it locks after 15m idle or 8h at most.
+$ save_pwd get github
+Name:     github
+...
+$ save_pwd lock
+All vaults locked.
+```
+
 ## Command reference
 
 Every vault command accepts the global flags:
@@ -163,12 +241,15 @@ Every vault command accepts the global flags:
 |--------------------|----------------------------------------------------------------------|
 | `--vault string`   | path of the vault file                                               |
 | `--password-stdin` | read the master password from the first line of stdin instead of prompting |
+| `--no-agent`       | never use the unlock agent; always ask for the master password (a usage error with `unlock` and `lock`) |
 | `-h`, `--help`     | help for the command                                                 |
 | `-v`, `--version`  | print the version (root command only): `save_pwd version dev`        |
 
 The examples below use `--password-stdin` with the obviously fake master
 password `correct-horse-demo` so that the output shown is exactly what the
-binary prints. Interactively, drop `--password-stdin` and the `printf`.
+binary prints. Interactively, drop `--password-stdin` and the `printf`; with
+the vault [unlocked](#unlock), `get`, `list`, `add`, `update` and `delete`
+then ask for no master password at all.
 
 ### init
 
@@ -428,11 +509,21 @@ new one, which is not confirmed (as with `init`). Interactively, `passwd` asks
 for `Master password: `, then `New master password: ` and
 `Repeat new master password: `.
 
+`passwd` always asks for the current master password, even when the vault is
+unlocked: it never uses the unlock agent's key, so a stolen vault key cannot
+lock you out.
+
 The vault is unlocked first, so a wrong current password or a missing vault
 fails before the new password is asked for (or line 2 is read). The whole vault
-is then saved under the new password in one atomic save, with a fresh salt and
-nonce and the current Argon2id parameters. If the command fails or is
-interrupted, nothing is saved and the old password still works.
+is then saved under the new password in one atomic save, with a new vault key,
+a fresh salt and nonces and the current Argon2id parameters. If the command
+fails or is interrupted, nothing is saved and the old password still works.
+
+The old vault key no longer opens the vault, so after a successful change
+`passwd` tells the unlock agent to forget the vault; run `unlock` again to go
+on without prompts. With `--password-stdin` or `--no-agent`, `passwd` leaves
+the agent alone: the stale key it may still hold is forgotten the next time a
+command tries it.
 
 The new password follows the `init` rules. Under 8 characters it fails with
 `save_pwd: master password must be at least 8 characters` (exit 1). With 8-11
@@ -452,6 +543,93 @@ with `save_pwd: master passwords do not match`.
 `passwd` changes only the vault file at the vault path. Older copies of it
 (backups, sync-folder versions, snapshots) still open with the old password;
 see [Limitations](#limitations).
+
+### unlock
+
+`save_pwd unlock [flags]`: unlock the vault for a while. `unlock` asks for the
+master password once and hands the vault key to the unlock agent, a background
+save_pwd process that it starts when none is running. Until the vault locks
+again, `get`, `list`, `add`, `update` and `delete` run with no master-password
+prompt. No arguments.
+
+| Flag              | Default | Meaning                                         |
+|-------------------|---------|-------------------------------------------------|
+| `--idle duration` | `15m`   | lock again after this long without a command, as a Go duration such as `30m`: above 0 and at most `8h` |
+| `--max duration`  | `8h`    | lock again this long after `unlock` at the latest, however often the vault is used: above 0 and at most `24h`, and not below `--idle` |
+
+```console
+$ printf '%s\n' correct-horse-demo | save_pwd unlock --password-stdin
+Unlocked vault at /tmp/demo/vault.db; it locks after 15m idle or 8h at most.
+$ save_pwd list
+NAME    KIND  USERNAME  UPDATED     EXPIRES
+bank    card            2026-11-20
+github  site  alice     2026-11-20  2027-01-31
+$ printf '%s\n' correct-horse-demo | save_pwd unlock --idle 30m --max 1h30m --password-stdin
+Unlocked vault at /tmp/demo/vault.db; it locks after 30m idle or 1h30m at most.
+```
+
+- Interactively, `unlock` asks for `Master password: `. With
+  `--password-stdin` it reads the first stdin line; `unlock` is the one
+  command where `--password-stdin` still talks to the agent.
+- The flags are checked before any prompt or file access. These are usage
+  errors (exit 2) and nothing reaches the agent:
+  - `save_pwd: --idle must be greater than 0 and at most 8h`
+  - `save_pwd: --max must be greater than 0 and at most 24h`
+  - `save_pwd: --idle must not be greater than --max`
+  - an unparsable value, for example
+    `save_pwd: invalid argument "abc" for "--idle" flag: time: invalid duration "abc"`
+  - `save_pwd: --no-agent cannot be used with unlock`
+- The vault is then opened as `get` opens it: a wrong master password or a
+  missing vault fails with the same message (exit 1), and no agent is started
+  or told anything. The exposure warning is printed as with other commands.
+- A format 1 vault is saved once as format 2, because a vault key cannot open
+  format 1. `unlock` says so on stderr before the success line, and the
+  upgrade stays in place even if the agent then fails:
+  `save_pwd: note: upgraded vault at /tmp/demo/vault.db to format 2; older save_pwd versions cannot open it`
+- If the agent cannot be started or reached, or its pipe or socket belongs to
+  another user, `unlock` exits 1 with
+  `save_pwd: could not start or reach the unlock agent: <reason>`. On Unix
+  systems other than Linux, macOS and FreeBSD there is no agent, so `unlock`
+  always fails this way.
+- Running `unlock` again replaces the key and restarts both timers. Each
+  command run with the key restarts the idle timer only.
+- Each vault is unlocked on its own, by its absolute path with symlinks
+  resolved: `--vault ./vault.db` and `--vault /tmp/demo/vault.db` name the
+  same vault, and unlocking one vault never unlocks another.
+
+With the vault unlocked:
+
+- `get`, `list`, `add`, `update` and `delete` ask the agent for the key first.
+  When it opens the vault they skip the master-password prompt; output, exit
+  codes and warnings are the same as with the prompt. `add` and `update` still
+  ask for an entry password when they need one, and `delete` still asks `y/N`
+  (from the first stdin line when stdin is not a terminal). Saves made with
+  the key skip Argon2id.
+- If the key no longer opens the vault (after a `passwd` in another terminal,
+  or an older file restored), the command tells the agent to forget it and
+  asks for the master password as usual.
+- If the vault file is gone, the command fails with
+  `save_pwd: no vault at <path>; run "save_pwd init" first` without prompting.
+- With no agent running, no key for this vault, or an agent that cannot be
+  reached, the command asks for the master password and prints nothing extra.
+- `init` and `passwd` never use the key, and no command run with
+  `--password-stdin` or `--no-agent` contacts the agent.
+
+### lock
+
+`save_pwd lock`: lock every unlocked vault. The agent wipes every key and
+exits. No command-specific flags and no arguments.
+
+```console
+$ save_pwd lock
+All vaults locked.
+```
+
+With no agent running, nothing is unlocked: `lock` prints the same line and
+exits 0. If the agent cannot be reached, for example because its pipe or
+socket belongs to another user, `lock` exits 1 with
+`save_pwd: could not reach the unlock agent: <reason>`.
+`save_pwd: --no-agent cannot be used with lock` is a usage error (exit 2).
 
 ### generate
 
@@ -495,7 +673,12 @@ this order:
 | `delete` (without `--yes`)                 | master password | confirmation answer, e.g. `y` |        |
 | `passwd`                                   | master password | new master password (not confirmed) |  |
 | `get`, `list`, `delete --yes`              | master password | (none)                        |        |
+| `unlock`                                   | master password | (none)                        |        |
 
+- `--password-stdin` and `--no-agent` never touch the unlock agent: no key is
+  asked for or forgotten, so an unlocked vault changes nothing and line 1 is
+  still the master password. The one exception is `unlock --password-stdin`,
+  which hands the key to the agent.
 - A trailing `\r` is stripped, so CRLF input works.
 - An empty or missing secret line is an error:
   `save_pwd: no password provided on stdin`.
@@ -513,7 +696,9 @@ this order:
   `save_pwd: no terminal available; use --password-stdin`. (For `delete`
   without `--password-stdin`, the confirmation answer is read from stdin.)
   The same holds for `--notes-stdin`, which then asks once at a hidden
-  `Notes: ` prompt after the passwords, with no confirmation.
+  `Notes: ` prompt after the passwords, with no confirmation. With the vault
+  unlocked, no master password is read at all, and the command fails this way
+  only if it still needs another secret.
 
 Example:
 
@@ -580,8 +765,8 @@ printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].nam
 | Code | Meaning |
 |------|---------|
 | `0`  | success |
-| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), I/O error |
-| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length or `--clear-after`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin or a prompt), conflicting or missing flags |
+| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`), I/O error |
+| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle` or `--max`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin or a prompt), `--no-agent` with `unlock` or `lock`, conflicting or missing flags |
 | `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
@@ -596,6 +781,8 @@ save_pwd: entry "nope" not found
 save_pwd: vault changed since it was unlocked; nothing was saved; run the command again
 save_pwd: copy to clipboard: no clipboard tool found; install wl-clipboard, xclip or xsel
 save_pwd: could not clear clipboard: <reason>
+save_pwd: could not start or reach the unlock agent: <reason>
+save_pwd: could not reach the unlock agent: <reason>
 save_pwd: interrupted
 ```
 
@@ -616,7 +803,8 @@ is still on the clipboard.
 ## Limitations
 
 These are accepted trade-offs, documented in
-[ADR-0002](docs/adr/0002-vault-file-format-and-crypto.md):
+[ADR-0002](docs/adr/0002-vault-file-format-and-crypto.md) and
+[ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md):
 
 - Decrypted entry fields and entry passwords (`domain.Password`) are immutable
   Go strings. They cannot be wiped and may linger in the heap, and from there
@@ -643,7 +831,36 @@ These are accepted trade-offs, documented in
   it (backups, sync-folder versions, snapshots, a copy on another machine)
   still open with the old master password, and `passwd` does not touch them.
   If the old password leaked, delete or re-create those copies too.
-- No key-file unlock in v1 (the header reserves a field for it).
+- No key-file unlock (the header reserves a field for it).
+- Older save_pwd binaries cannot open a format 2 vault; they report the usual
+  unlock error. Every vault this version creates is format 2, a format 1
+  vault becomes format 2 on its first save or `unlock`, and there is no
+  downgrade.
+- While a vault is unlocked, any process running as you can ask the unlock
+  agent for its key and decrypt the whole vault, as with ssh-agent. `lock`,
+  `--idle` and `--max` bound that window.
+- The vault key in the agent's memory can reach the page file, swap or the
+  hibernation file. There is no `mlock` or `VirtualLock`.
+- The agent wipes its keys when the session is locked or logged off or the
+  machine suspends on Windows only. On Linux, macOS and FreeBSD only the
+  timeouts and `lock` apply.
+- Unix systems other than Linux, macOS and FreeBSD (for example OpenBSD and
+  NetBSD) have no unlock agent: `unlock` exits 1 and every other command asks
+  for the master password as usual.
+- Without `XDG_RUNTIME_DIR` (macOS, and Linux sessions that do not set it), the
+  agent's socket lives in the `save_pwd` folder of the user config directory,
+  which also holds the default vault. That folder must be yours alone (mode
+  `0700`); if it is not, `unlock` fails until you `chmod 700` it.
+- The agent indexes vaults by path without folding case, so on Windows two
+  spellings of one path (`C:\Vault\v.db` and `c:\vault\v.db`) are two vaults
+  to it: unlocking one spelling does not help the other, which asks for the
+  master password.
+- On Unix, two agents started at the same instant while a crashed agent's
+  socket is still there can both remove it; the agent whose new socket was
+  removed is unreachable and exits after 10 s (or when a key it was already
+  given expires). Run `unlock` again if a command still prompts.
+- `lock` locks every vault at once; there is no way to lock one vault alone
+  or to list what the agent holds.
 - On volumes without ACL support (FAT/exFAT) on Windows, the vault is written
   without an ACL.
 - The exposure warning only reports: read commands (`get`, `list`) never
@@ -717,11 +934,12 @@ The code follows a hexagonal layout
 | Package                     | Role |
 |-----------------------------|------|
 | `internal/domain`           | core: entries, names, kinds, dates, passwords |
-| `internal/app`              | core: use cases and the `VaultStore` and `Clock` ports |
+| `internal/app`              | core: use cases, the `Credential` and `VaultKey` types, and the `VaultStore` and `Clock` ports |
 | `internal/passgen`          | core: password generation from an injected randomness source |
 | `internal/adapters/cli`     | driving adapter: the cobra command tree and exit codes |
 | `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
 | `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |
+| `internal/adapters/agent`   | driven adapter: the unlock agent and its client (implements `cli.Agent`): a named pipe on Windows, a Unix socket on Linux, macOS and FreeBSD, a stub elsewhere |
 | `cmd/save_pwd`              | composition root wiring real resources into the CLI |
 
 `internal/architecture_test.go` enforces the import rules: it fails if a core

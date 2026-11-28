@@ -1,6 +1,6 @@
 # ADR 0005: Vault key envelope and unlock agent
 
-Status: accepted (not yet implemented)
+Status: accepted (implemented)
 
 ## Context
 - Every command that reads or changes the vault asks for the master password and runs Argon2id (64 MiB, about a second). Several commands in a row mean typing the master password several times, which pushes users towards shorter master passwords or `--password-stdin` from a file. Both weaken the vault more than a short-lived cache would.
@@ -48,6 +48,49 @@ Status: accepted (not yet implemented)
 - Unchanged: someone with a copy of the vault file still has to guess the master password against Argon2id. Other local accounts and remote hosts cannot reach the agent. Nothing secret is on disk beyond the vault file.
 - Changed, accepted: while a vault is unlocked, any process running as the same user can ask the agent for the key and decrypt the whole vault, as it can with ssh-agent. Such a process could already record the master password as it is typed; what the agent adds is the time window, which the idle timeout, the maximum lifetime and the lock-on-screen-lock rule bound.
 - Residual, accepted: a long-lived key in the agent's memory can reach the page file or the hibernation file. Locking on suspend narrows this. mlock and `VirtualLock` stay out of scope, as in ADR-0002.
+
+## Implementation notes
+Recorded once the decision was built. Where a note differs from the Decision above, the note describes the code.
+
+### Core and format
+- `VaultStore` has a fourth method, `Rekey(ctx, next MasterPassword, v) (VaultKey, error)`. `Session.ChangeMaster` (`passwd`) uses it to write the vault under a new random vault key wrapped by `next`; it returns the new key and wipes the old key's buffer. Why: `Save` keeps the store's key by design, so a new key gets its own method instead of a mode of `Save`. A failed `Rekey` leaves the session on the old password and key.
+- `Load` returns the vault key with the vault. The store, the `Session` and that `VaultKey` share one buffer. `Session.Wipe` zeroes it: every command defers it, and the one-shot `Service` methods run it before they return. Once the store's key is wiped, every save by that store, with a vault key or a master password, returns `ErrUnlock` and writes nothing. Why: sealing under a zeroed key would write a vault the real key no longer opens.
+- `Credential` defines `String` and `GoString` itself (`********`), because `fmt` does not call the methods of unexported fields. The zero `Credential` is `ErrUnlock`. `ChangeMaster` on a session opened with a vault key returns `ErrMasterRequired` before anything is written. `Session` also gained `List`, `Rewrite` (an unchanged save) and `Wipe`.
+- `encfile.Store.Legacy()` is true only after a successful `Load` of a v1 file that no save has rewritten. The CLI reads it through its own `legacyReporter` interface, by type assertion like `Exposed()` (ADR-0002), so the port does not carry it. `unlock` then calls `Session.Rewrite` and prints `save_pwd: note: upgraded vault at <path> to format 2; older save_pwd versions cannot open it`. A vault key never opens a v1 file (`ErrUnlock`, no KDF run).
+
+### CLI
+- The agent index is `filepath.Abs` of the vault path, then `filepath.EvalSymlinks` when the file exists. There is no case folding on Windows, so two spellings of one path just miss the cache and prompt.
+- With a key from the agent, `ErrUnlock` makes the command tell the agent to forget the vault and prompt; any other error (a vanished file) is reported without a prompt.
+- `passwd` tells the agent to forget the vault only when the agent is allowed, that is without `--password-stdin` and `--no-agent`, so those runs never contact it (the Decision said "after a successful `passwd`" without exception). A stale key left behind is forgotten on its next failed use.
+- `unlock --no-agent` and `lock --no-agent` are usage errors. `unlock` reports agent failures as `could not start or reach the unlock agent: <reason>` and `lock` as `could not reach the unlock agent: <reason>`, both exit 1. Durations print in short form (`15m`, `8h`, `1h30m`).
+
+### Protocol (`internal/adapters/agent/protocol.go`)
+- One request and one answer per connection, then the connection closes.
+- Each message is a frame: a 4-byte big-endian length `n`, `1 <= n <= 4096`, then `n` bytes.
+- Request: an op byte, then its fields. `put = 1`: a `uint16` path length, the UTF-8 path, the 32-byte key, then idle and max as `int64` nanoseconds. `get = 2` and `forget = 3`: path length and path. `lock = 4`: nothing.
+- Answer: a status byte, `0` ok or `1` no key. An ok answer to `get` is followed by the 32-byte key.
+- The agent closes the connection unanswered on a length of 0 or above 4096, a truncated frame, an unknown op, missing or trailing bytes, an empty or non-UTF-8 path, put durations outside idle (0, 8h], max (0, 24h] or idle above max, and a request not complete within 5 s. Frame and key buffers are wiped on both ends.
+
+### Agent lifetime
+- The agent stops, wiping every key, when its keyring empties after holding a key (expiry, `forget` of the last key), on `lock`, on a wipe event, when its context ends, and 10 s after start if it never received a key (the start grace). Why the grace: an agent started by an `unlock` that then failed must not linger.
+- Expired keys are swept every second, and `get` checks expiry itself, so an expired key is never handed out between sweeps.
+- An agent that has decided to stop closes new connections unanswered, so it never takes a key it is about to wipe. The client treats a connection closed before any answer like "not running": `Put` waits until the old agent no longer answers, starts a new one and re-dials every 50 ms for up to 5 s.
+
+### Windows
+- Every pipe instance uses `PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED`, `PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS`, unlimited instances and the protected SDDL `D:P(A;;GA;;;<user SID>)`; the first adds `FILE_FLAG_FIRST_PIPE_INSTANCE`. Overlapped I/O on the runtime poller gives the 5 s deadlines (cancelled with `CancelIoEx`).
+- The client opens the pipe with `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`, so a server squatting on the name can identify the client but never impersonate it.
+- Peer checks both ways: the client calls `GetNamedPipeServerProcessId` and the agent `GetNamedPipeClientProcessId`; each then opens the process (`PROCESS_QUERY_LIMITED_INFORMATION`) and its token (`TOKEN_QUERY`) and requires `EqualSid` with the current user.
+- Detached start: `CreateProcess` of `<exe> agent` with `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`, no inherited handles, `STARTF_USESTDHANDLES` with no standard handles, and the executable's directory as the working directory. The agent holds nothing of the terminal open, and Ctrl+C or closing the terminal does not reach it.
+- Session and power events come to a hidden top-level window that is never shown, on a locked OS thread with its own message loop, registered with `WTSRegisterSessionNotification(NOTIFY_FOR_THIS_SESSION)`. `WTS_SESSION_LOCK`, `WTS_SESSION_LOGOFF` and `PBT_APMSUSPEND` wipe every key and stop the agent; unlock, logon and resume are ignored. Why not a message-only window: Windows does not broadcast `WM_POWERBROADCAST` to message-only windows.
+
+### Unix (linux, darwin, freebsd)
+- The socket is `agent.sock` in `$XDG_RUNTIME_DIR/save_pwd/` when the variable is set and absolute, else in `os.UserConfigDir()/save_pwd/`, the default vault's directory whatever `--vault` says (the Decision said "the vault's config directory").
+- The directory is created 0700 with an explicit chmod. An existing one that is a symlink, not a directory, not owned by the current uid or with any group or other bit makes both `Serve` and the client's dial fail closed; it is never repaired. The socket is chmodded 0600 after listening.
+- A stale socket (connection refused) is removed before listening; a live one makes `Serve` fail. Known limitation: two agents starting at the same instant can both remove a stale socket, and the one whose new socket the other removed is unreachable; it exits after the 10 s start grace, or when a key it already received expires.
+- Peer credentials: `SO_PEERCRED` on linux, `LOCAL_PEERCRED` (xucred, the mechanism behind `getpeereid`) on darwin and freebsd. The peer uid must equal `os.Getuid()`.
+- Detached start: `exec.Command(exe, "agent")` with `Setsid`, standard streams on `/dev/null`, working directory `/`, then `Process.Release`.
+- There are no wipe events; only the timeouts and `lock` apply.
+- Every other OS gets a stub: `Put` and `Get` return `ErrUnsupported` (so `unlock` exits 1), `Forget` and `Lock` succeed, and `Serve` returns `ErrUnsupported`. Every other command falls back to the prompt.
 
 ## Considered options
 - **Shell mode** (`save_pwd shell`, unlock once inside one process): no new attack surface and no format change, but it does not help across terminals or for scripts. Deferred, not rejected; it can be added on top of `app.Session` at any time.
