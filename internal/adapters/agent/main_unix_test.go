@@ -32,9 +32,6 @@ func TestMain(m *testing.M) {
 	if pidFile, ok := os.LookupEnv(helperPIDEnv); ok {
 		os.Exit(runHelperAgent(pidFile))
 	}
-	if runtime, ok := os.LookupEnv(helperHardenEnv); ok {
-		os.Exit(runHardenProbe(runtime))
-	}
 	os.Exit(m.Run())
 }
 

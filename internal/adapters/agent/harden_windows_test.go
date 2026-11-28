@@ -9,13 +9,7 @@ import (
 	"save_pwd/internal/adapters/agent"
 )
 
-// testAgent is an agent on a pipe of the test's own.
-type testAgent struct {
-	serve  func(context.Context) error
-	start  func()
-	client *agent.Client
-}
-
+// newTestAgent is an agent on a pipe of the test's own.
 func newTestAgent(t *testing.T) testAgent {
 	name := testPipeName()
 	return testAgent{

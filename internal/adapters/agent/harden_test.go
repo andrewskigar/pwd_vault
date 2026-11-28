@@ -13,6 +13,14 @@ import (
 	"save_pwd/internal/adapters/agent"
 )
 
+// testAgent is an agent on an endpoint of the test's own (newTestAgent of
+// each OS).
+type testAgent struct {
+	serve  func(context.Context) error
+	start  func()
+	client *agent.Client
+}
+
 func TestServeHardensBeforeItListens(t *testing.T) {
 	ta := newTestAgent(t)
 	var calls atomic.Int32
@@ -44,7 +52,7 @@ func TestServeFailsClosedWhenHardeningFails(t *testing.T) {
 	ta := newTestAgent(t)
 	errHarden := errors.New("this test refuses to harden")
 	agent.SetHardening(t, func() error { return errHarden })
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
 	defer cancel()
 
 	if err := ta.serve(ctx); !errors.Is(err, errHarden) {
