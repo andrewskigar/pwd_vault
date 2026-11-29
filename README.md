@@ -188,6 +188,33 @@ save_pwd --version
 # save_pwd version 1.0.0
 ```
 
+### Windows
+
+The build needs no C compiler. Name the output `save_pwd.exe`: Windows does
+not run a file without the extension.
+
+```powershell
+go build -o save_pwd.exe ./cmd/save_pwd
+.\save_pwd.exe --version
+```
+
+`go install ./cmd/save_pwd` puts `save_pwd.exe` in `%USERPROFILE%\go\bin`
+(or `$(go env GOPATH)\bin`); add that folder to `PATH` to run `save_pwd` from
+anywhere. A release build can also drop local paths and debug info:
+
+```powershell
+go build -trimpath -ldflags "-s -w -X main.version=1.0.0" -o save_pwd.exe ./cmd/save_pwd
+```
+
+To build for another OS from Windows, set `GOOS` for that one build:
+
+```powershell
+$env:GOOS = "linux"; go build -o save_pwd ./cmd/save_pwd; Remove-Item Env:GOOS
+```
+
+`.gitignore` excludes `save_pwd` and `save_pwd.exe` at the repository root, so
+a local build is never committed.
+
 ## Vault location
 
 The vault path is chosen in this order:

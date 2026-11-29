@@ -1,2 +1,7 @@
 # AI Software Factory run state (per-developer)
 .factory/runs/
+
+# Local builds (go build -o save_pwd[.exe] ./cmd/save_pwd); anchored so
+# cmd/save_pwd itself is not ignored
+/save_pwd
+/save_pwd.exe
