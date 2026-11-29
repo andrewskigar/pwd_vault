@@ -251,3 +251,44 @@ func TestServeReturnsListenerError(t *testing.T) {
 		t.Fatalf("Serve = %v, want the listener's error", err)
 	}
 }
+
+func TestGetFromAnotherExecutableIsAnsweredWithNoKey(t *testing.T) {
+	h := newHarness(t)
+	h.put(anchor, newKey(t, 0xA0), 8*time.Hour, 24*time.Hour)
+	key := newKey(t, 0x11)
+	h.put(vaultA, key, 15*time.Minute, 8*time.Hour)
+
+	h.readerFails.Store(true)
+	h.clock.Set(t0.Add(10 * time.Minute))
+	h.assertNoKey(vaultA)
+
+	// The refused get neither dropped the key nor restarted its idle timer.
+	h.readerFails.Store(false)
+	h.clock.Set(t0.Add(15*time.Minute - time.Nanosecond))
+	h.assertKey(vaultA, key)
+}
+
+func TestOnlyGetIsPinnedToTheExecutable(t *testing.T) {
+	h := newHarness(t)
+	h.readerFails.Store(true)
+	key := newKey(t, 0x11)
+
+	// put, forget and lock cannot leak a key, so any same-user process may
+	// send them: lock must work from another save_pwd build too.
+	h.put(vaultA, key, 15*time.Minute, 8*time.Hour)
+	h.put(vaultB, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
+	if err := h.client.Forget(context.Background(), vaultB); err != nil {
+		t.Fatalf("Forget: %v", err)
+	}
+	h.readerFails.Store(false)
+	h.assertKey(vaultA, key)
+	h.assertNoKey(vaultB)
+
+	h.readerFails.Store(true)
+	if err := h.client.Lock(context.Background()); err != nil {
+		t.Fatalf("Lock: %v", err)
+	}
+	if err := h.waitServe(); err != nil {
+		t.Fatalf("Serve after lock = %v", err)
+	}
+}

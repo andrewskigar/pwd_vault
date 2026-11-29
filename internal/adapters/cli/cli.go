@@ -42,17 +42,15 @@ type Clipboard interface {
 }
 
 // Agent holds the vault keys of unlocked vaults between commands. vault is
-// the absolute, symlink-resolved vault path. Implementations never print, log
-// or persist a key.
+// the absolute, symlink-resolved vault path. Its Get (which also restarts the
+// key's idle timer) and Forget are the core's app.KeyCache, which
+// app.Service.Unlock drives; Put and Lock serve only unlock, passwd and lock.
+// Implementations never print, log or persist a key.
 type Agent interface {
+	app.KeyCache
 	// Put hands the agent vault's key with its idle timeout and maximum
 	// lifetime, starting an agent when none runs. It copies the key's bytes.
 	Put(ctx context.Context, vault string, key app.VaultKey, idle, max time.Duration) error
-	// Get returns a new buffer holding vault's key, which the caller wipes,
-	// and restarts its idle timer. Any error means "no usable key".
-	Get(ctx context.Context, vault string) (app.VaultKey, error)
-	// Forget wipes vault's key; no agent or no key is not an error.
-	Forget(ctx context.Context, vault string) error
 	// Lock wipes every key and stops the agent; no agent is not an error.
 	Lock(ctx context.Context) error
 }

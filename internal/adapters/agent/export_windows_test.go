@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"net"
+	"os"
 	"testing"
 
 	"golang.org/x/sys/windows"
@@ -25,7 +26,7 @@ func ServePipe(ctx context.Context, name, peerSID string) error {
 	if err != nil {
 		return err
 	}
-	return servePipe(ctx, ep)
+	return servePipe(ctx, ep, runsExecutable(selfExecutable(os.Executable), peerExecutable))
 }
 
 // PipeClient is SystemClient's client for the pipe name, which trusts a
@@ -66,4 +67,14 @@ func testEndpoint(name, peerSID string) (pipeEndpoint, error) {
 	}
 	ep.peer, err = windows.StringToSid(peerSID)
 	return ep, err
+}
+
+// ServePipePinnedTo is ServePipe for the current user, but it hands keys
+// only to clients running the executable file at self.
+func ServePipePinnedTo(ctx context.Context, name, self string) error {
+	ep, err := testEndpoint(name, "")
+	if err != nil {
+		return err
+	}
+	return servePipe(ctx, ep, runsExecutable(self, peerExecutable))
 }

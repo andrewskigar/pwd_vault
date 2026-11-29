@@ -22,7 +22,11 @@ type ServerConfig struct {
 	Listener net.Listener
 	// CheckPeer returns nil when the client runs as this user.
 	CheckPeer func(net.Conn) error
-	Now       func() time.Time
+	// CheckKeyReader returns nil when the client may read a key: it runs the
+	// agent's own executable. Only get is checked, since put, forget and lock
+	// cannot leak a key; a refused get is answered "no key". nil allows all.
+	CheckKeyReader func(net.Conn) error
+	Now            func() time.Time
 	// Tick triggers a sweep of expired keys; production uses a 1 s ticker.
 	Tick <-chan time.Time
 	// Wipe delivers the platform's lock and suspend events; nil when none.
@@ -33,6 +37,7 @@ type ServerConfig struct {
 type Server struct {
 	listener    net.Listener
 	checkPeer   func(net.Conn) error
+	checkReader func(net.Conn) error
 	now         func() time.Time
 	tick        <-chan time.Time
 	wipe        <-chan struct{}
@@ -54,6 +59,7 @@ func NewServer(cfg ServerConfig) *Server {
 	return &Server{
 		listener:    cfg.Listener,
 		checkPeer:   cfg.CheckPeer,
+		checkReader: cfg.CheckKeyReader,
 		now:         cfg.Now,
 		tick:        cfg.Tick,
 		wipe:        cfg.Wipe,
@@ -166,7 +172,8 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn) {
 	if err != nil {
 		return
 	}
-	resp, stop, ok := s.apply(req)
+	mayRead := req.op != opGet || s.checkReader == nil || s.checkReader(conn) == nil
+	resp, stop, ok := s.apply(req, mayRead)
 	if !ok {
 		return
 	}
@@ -179,8 +186,9 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn) {
 
 // apply runs req against the keyring and returns the answer, whether the
 // agent must now stop, and false when the agent is already stopping and
-// the request gets no answer. It takes ownership of req.key.
-func (s *Server) apply(req request) (resp []byte, stop, ok bool) {
+// the request gets no answer. A get with mayRead false is answered "no key"
+// without touching the keyring. It takes ownership of req.key.
+func (s *Server) apply(req request, mayRead bool) (resp []byte, stop, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -194,6 +202,9 @@ func (s *Server) apply(req request) (resp []byte, stop, ok bool) {
 		resp = statusResponse(statusOK)
 	case opGet:
 		resp = statusResponse(statusNoKey)
+		if !mayRead {
+			break
+		}
 		if key, found := s.ring.get(req.path, now); found {
 			resp = keyResponse(key)
 		}

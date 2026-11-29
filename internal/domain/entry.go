@@ -91,5 +91,15 @@ func (e Entry) CreatedAt() time.Time { return e.f.CreatedAt }
 func (e Entry) UpdatedAt() time.Time { return e.f.UpdatedAt }
 func (e Entry) ExpiresOn() Date      { return e.f.ExpiresOn }
 
+// Equal reports whether e and o hold the same data: every field, with the
+// display name compared exactly and times compared as instants.
+func (e Entry) Equal(o Entry) bool {
+	a, b := e.f, o.f
+	return a.Name == b.Name && a.Kind == b.Kind && a.Username == b.Username &&
+		a.Password == b.Password && a.URL == b.URL && a.Notes == b.Notes &&
+		a.CreatedAt.Equal(b.CreatedAt) && a.UpdatedAt.Equal(b.UpdatedAt) &&
+		a.ExpiresOn.t.Equal(b.ExpiresOn.t)
+}
+
 // Fields returns a copy of the entry's data for storage and updates.
 func (e Entry) Fields() EntryFields { return e.f }

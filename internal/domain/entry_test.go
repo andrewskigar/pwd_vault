@@ -310,3 +310,57 @@ func TestVaultRemoveIsCaseInsensitive(t *testing.T) {
 		t.Fatalf("second Remove(GITHUB) error = %v, want ErrNotFound", err)
 	}
 }
+
+func TestEntryEqualComparesEveryField(t *testing.T) {
+	t.Parallel()
+
+	base := validFields(t)
+	e, err := domain.NewEntry(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same instant in another zone is the same entry.
+	f := base
+	f.CreatedAt = f.CreatedAt.In(time.FixedZone("UTC+2", 7200))
+	same, err := domain.NewEntry(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !e.Equal(same) {
+		t.Fatal("entries differing only in time zone are not Equal")
+	}
+
+	otherPW, err := domain.NewPassword("other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expires, err := domain.ParseDate("2030-01-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := domain.NewName("GitHub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := map[string]func(f *domain.EntryFields){
+		"name display": func(f *domain.EntryFields) { f.Name = renamed },
+		"kind":         func(f *domain.EntryFields) { f.Kind = domain.KindCard },
+		"username":     func(f *domain.EntryFields) { f.Username = "u" },
+		"password":     func(f *domain.EntryFields) { f.Password = otherPW },
+		"URL":          func(f *domain.EntryFields) { f.URL = "https://x" },
+		"notes":        func(f *domain.EntryFields) { f.Notes = "n" },
+		"updated":      func(f *domain.EntryFields) { f.UpdatedAt = f.UpdatedAt.Add(time.Second) },
+		"expires":      func(f *domain.EntryFields) { f.ExpiresOn = expires },
+	}
+	for name, change := range changes {
+		f := base
+		change(&f)
+		other, err := domain.NewEntry(f)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if e.Equal(other) {
+			t.Errorf("entries differing in %s are Equal", name)
+		}
+	}
+}

@@ -26,7 +26,8 @@ Status: accepted (implemented)
 - The core still imports no I/O; the architecture test is unchanged.
 
 ### The agent (a new driven adapter, `internal/adapters/agent`)
-- The port is `cli.Agent`, declared in `internal/adapters/cli` beside `cli.Clipboard` (ADR-0004), because whether to use a cached key is a CLI decision, not a vault use case. `cli.Deps` gains it; tests pass an in-memory agent.
+- The port is `cli.Agent`, declared in `internal/adapters/cli` beside `cli.Clipboard` (ADR-0004). `cli.Deps` gains it; tests pass an in-memory agent.
+  - Superseded in part: the "cached key first, forget it on `ErrUnlock`, else the master password" policy moved into the core as `app.Service.Unlock(ctx, cache, vault, master)`, with the port `app.KeyCache` (`Get`, `Forget`), which `cli.Agent` embeds beside `Put` and `Lock`. Why: the policy is a use case any driving adapter needs, and in the core it is tested against in-memory fakes. The CLI keeps only what is about the filesystem and its flags: whether the agent may be asked (`--password-stdin`, `--no-agent`) and the index (`agentPath`). A session `Unlock` opened with a prompted master password owns it, and `Session.Wipe` clears it with the key.
 - The agent is the same binary run as a hidden `agent` subcommand, started detached by `unlock` when none is running (Windows `DETACHED_PROCESS`, elsewhere a new session). It holds vault keys in memory, indexed by the vault's resolved absolute path, and exits when it holds none.
 - Commands:
   - `save_pwd unlock [--idle <duration>] [--max <duration>]` prompts for the master password (or reads it with `--password-stdin`), opens the vault, prints the exposure warning as other commands do, and gives the vault key to the agent. On a v1 vault it saves once to upgrade to v2 and says so on stderr. Defaults: idle 15m, max 8h. Accepted range: idle above 0 up to 8h, max above 0 up to 24h, idle not above max.
@@ -91,6 +92,12 @@ Recorded once the decision was built. Where a note differs from the Decision abo
 - Detached start: `exec.Command(exe, "agent")` with `Setsid`, standard streams on `/dev/null`, working directory `/`, then `Process.Release`.
 - There are no wipe events; only the timeouts and `lock` apply.
 - Every other OS gets a stub: `Put` and `Get` return `ErrUnsupported` (so `unlock` exits 1), `Forget` and `Lock` succeed, and `Serve` returns `ErrUnsupported`. Every other command falls back to the prompt.
+
+### Executable pinning
+- The agent answers `get` only for a client whose executable file is the one now at the agent's own executable path (`ServerConfig.CheckKeyReader`, `runsExecutable`). File identity (`os.SameFile` of both stats, taken at each check) is compared, not path text, so another spelling of the path and a binary upgraded in place match, while a copy elsewhere or any other program does not. A refused `get` is answered "no key" without touching the keyring, so the key is neither forgotten nor its idle timer restarted, and the client prompts.
+- `put`, `forget` and `lock` are not pinned: they cannot leak a key, and `lock` must keep working from another save_pwd build.
+- Finding the client's executable: Windows `GetNamedPipeClientProcessId` then `QueryFullProcessImageName`; Linux the `SO_PEERCRED` pid, then `os.Stat("/proc/<pid>/exe")`, which reaches the file even if it was deleted or replaced; macOS `LOCAL_PEERPID`, then the `kern.procargs2` sysctl. FreeBSD has no check, because `golang.org/x/sys/unix` exposes no peer pid for a local socket.
+- Threat model: a speed bump, not a boundary. A process running as the same user can still run `save_pwd get` or start save_pwd and pass it a connection (on Linux, fork, keep the socket and exec save_pwd in the connecting process). It stops a program that just connects to the endpoint and reads 32 bytes. On Linux, a non-dumpable client's `/proc/<pid>/exe` is hidden from other processes, so such a client gets no key; real clients are dumpable, and the agent's own hardening affects only the agent.
 
 ### Crash dumps
 Added after the security review flagged (LOW) that a crash could write the agent's vault keys to disk.

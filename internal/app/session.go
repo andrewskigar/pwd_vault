@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"save_pwd/internal/domain"
@@ -19,6 +20,9 @@ type Session struct {
 	// key is the buffer Load or the last Rekey handed out; Wipe zeroes it.
 	key   VaultKey
 	vault domain.Vault
+	// owned is a master password the session asked for itself (Unlock), not
+	// borrowed from the caller; Wipe zeroes it too.
+	owned MasterPassword
 }
 
 // Open loads the vault once with c: ErrVaultNotFound or ErrUnlock, wrapped
@@ -45,8 +49,12 @@ func saveCredential(c Credential, loaded VaultKey) Credential {
 // ChangeMaster. It is the session's own buffer, not a copy.
 func (s *Session) VaultKey() VaultKey { return s.key }
 
-// Wipe zeroes the session's vault key; the session cannot save afterwards.
-func (s *Session) Wipe() { s.key.Wipe() }
+// Wipe zeroes the session's vault key, and the master password if Unlock
+// asked for it; the session cannot save afterwards.
+func (s *Session) Wipe() {
+	s.key.Wipe()
+	s.owned.Wipe()
+}
 
 // List returns the entries matching f, sorted by name ignoring case. It never
 // touches the store.
@@ -94,10 +102,13 @@ func (s *Session) Add(ctx context.Context, d EntryDraft) (domain.Entry, error) {
 	if err != nil {
 		return domain.Entry{}, fmt.Errorf("new entry: %w", err)
 	}
-	if err := s.vault.Add(e); err != nil {
-		return domain.Entry{}, fmt.Errorf("add entry: %w", err)
-	}
-	if err := s.save(ctx); err != nil {
+	err = s.commit(ctx, d.Name, func(v *domain.Vault) error {
+		if err := v.Add(e); err != nil {
+			return fmt.Errorf("add entry: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
 		return domain.Entry{}, err
 	}
 	return e, nil
@@ -120,22 +131,82 @@ func (s *Session) Update(ctx context.Context, n domain.Name, c EntryChanges) (do
 	if err != nil {
 		return domain.Entry{}, fmt.Errorf("update entry: %w", err)
 	}
-	if err := s.vault.Replace(e); err != nil {
-		return domain.Entry{}, fmt.Errorf("replace entry: %w", err)
-	}
-	if err := s.save(ctx); err != nil {
+	err = s.commit(ctx, n, func(v *domain.Vault) error {
+		if err := v.Replace(e); err != nil {
+			return fmt.Errorf("replace entry: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
 		return domain.Entry{}, err
 	}
 	return e, nil
 }
 
-// Delete removes the entry named n, ignoring case, and saves once; a missing
+// Delete removes the entry named n, ignoring case, and saves; a missing
 // entry is domain.ErrNotFound and nothing is saved.
 func (s *Session) Delete(ctx context.Context, n domain.Name) error {
-	if err := s.vault.Remove(n); err != nil {
-		return fmt.Errorf("remove entry: %w", err)
+	return s.commit(ctx, n, func(v *domain.Vault) error {
+		if err := v.Remove(n); err != nil {
+			return fmt.Errorf("remove entry: %w", err)
+		}
+		return nil
+	})
+}
+
+// maxSaveAttempts bounds how often commit replays a mutation onto a vault
+// that other writers keep changing.
+const maxSaveAttempts = 3
+
+// commit applies mutate to the session's vault and saves it. When another
+// writer committed since the session loaded (ErrVaultChanged), it reloads the
+// vault with the session's credential and, if the entry named target is
+// exactly as the session first saw it (present with the same data, or absent),
+// replays mutate onto the new vault and saves again, up to maxSaveAttempts
+// saves. Edits to other entries are thus kept, never overwritten. If target
+// changed, or the vault can no longer be reloaded, the result is
+// ErrVaultChanged and the stored vault keeps the other writer's version.
+func (s *Session) commit(ctx context.Context, target domain.Name, mutate func(v *domain.Vault) error) error {
+	before, had := s.lookup(target)
+	for attempt := 1; ; attempt++ {
+		if err := mutate(&s.vault); err != nil {
+			return err
+		}
+		err := s.save(ctx)
+		if !errors.Is(err, ErrVaultChanged) || attempt == maxSaveAttempts {
+			return err
+		}
+		if cerr := ctx.Err(); cerr != nil {
+			return cerr
+		}
+		if s.reload(ctx) != nil {
+			return err
+		}
+		after, has := s.lookup(target)
+		if has != had || (had && !after.Equal(before)) {
+			return err
+		}
 	}
-	return s.save(ctx)
+}
+
+// lookup returns the entry named n and whether the session's vault holds it.
+func (s *Session) lookup(n domain.Name) (domain.Entry, bool) {
+	e, err := s.vault.Get(n)
+	return e, err == nil
+}
+
+// reload replaces the session's vault and key with a fresh Load. The store
+// wipes the key buffer the session held, so the session moves to the new
+// one, which Wipe then clears.
+func (s *Session) reload(ctx context.Context) error {
+	v, key, err := s.store.Load(ctx, s.cred)
+	if err != nil {
+		return err
+	}
+	s.vault = v
+	s.cred = saveCredential(s.cred, key)
+	s.key = key
+	return nil
 }
 
 // ChangeMaster rekeys the whole vault under next, in one store Rekey that

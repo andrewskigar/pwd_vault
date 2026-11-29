@@ -56,9 +56,10 @@ func Serve(ctx context.Context, env Env) error {
 	if err != nil {
 		return err
 	}
-	return servePipe(ctx, ep)
+	return servePipe(ctx, ep, runsExecutable(selfExecutable(env.Executable), peerExecutable))
 }
 
-func servePipe(ctx context.Context, ep pipeEndpoint) error {
-	return serveOn(ctx, func() (net.Listener, error) { return listenPipe(ep.name, ep.user) }, clientRunsAs(ep.peer))
+// servePipe serves ep, handing keys only to clients checkReader accepts.
+func servePipe(ctx context.Context, ep pipeEndpoint, checkReader func(net.Conn) error) error {
+	return serveOn(ctx, func() (net.Listener, error) { return listenPipe(ep.name, ep.user) }, clientRunsAs(ep.peer), checkReader)
 }

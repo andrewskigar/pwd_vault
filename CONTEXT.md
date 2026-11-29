@@ -13,6 +13,9 @@ save_pwd is a command-line password vault. Terms used in code and docs:
 - **Credential**: what opens a vault, either the master password or a vault key, never both (`app.Credential`). Commands use the agent's vault key when the vault is unlocked, otherwise the master password; `init` and `passwd` always use the master password.
 - **Agent**: the unlock agent, a background save_pwd process (the hidden `agent` subcommand) that holds vault keys in memory after `unlock`, so later commands need no master password until a key times out, `lock` runs, or on Windows the session locks or the machine suspends.
 - **Unlocked**: a vault whose vault key the agent currently holds.
+- **Key cache**: `app.KeyCache`, the core's port for the agent (`Get`, `Forget`). `app.Service.Unlock` holds the policy for using it: the cached key first, a stale key forgotten, else the master password.
+- **Replay**: when a save meets another writer's commit (`ErrVaultChanged`), `add`, `update` and `delete` reload and re-apply their change if the one entry they target is unchanged; a changed target is a conflict and nothing is saved.
+- **Pinning**: the agent hands a key only to a client running its own executable file (compared by file identity); `put`, `forget` and `lock` are open to any process of the user.
 - **Clear-if-ours**: the rule `get --copy` applies after its countdown or a signal: the clipboard is cleared only if it still holds the copied password (or cannot be read back), so anything the user copied since is kept.
 
 Architecture, format and toolchain decisions: see `docs/adr/` (security checks: `docs/adr/0003-toolchain-and-security-checks.md`).

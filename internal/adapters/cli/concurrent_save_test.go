@@ -33,9 +33,10 @@ func (p *hookedPrompter) ReadSecret(prompt string) ([]byte, error) {
 }
 
 // commitAsOtherWriter is a second save_pwd process committing in between: its
-// own store loads the vault, adds an "other" entry and saves. It returns the
-// file bytes that commit wrote.
-func commitAsOtherWriter(t *testing.T, path string) []byte {
+// commitChange is a second save_pwd process committing in between: its own
+// store loads the vault, applies change and saves. It returns the file bytes
+// that commit wrote.
+func commitChange(t *testing.T, path string, change func(t *testing.T, v *domain.Vault)) []byte {
 	t.Helper()
 	ctx := context.Background()
 	mp := app.NewMasterPassword([]byte(masterPassword))
@@ -44,7 +45,17 @@ func commitAsOtherWriter(t *testing.T, path string) []byte {
 	if err != nil {
 		t.Fatalf("other writer Load: %v", err)
 	}
-	name, err := domain.NewName("other")
+	change(t, &v)
+	if err := store.Save(ctx, app.MasterCredential(mp), v); err != nil {
+		t.Fatalf("other writer Save: %v", err)
+	}
+	return readFile(t, path)
+}
+
+// otherEntry is an entry named name, as another process would add it.
+func otherEntry(t *testing.T, name, username string) domain.Entry {
+	t.Helper()
+	n, err := domain.NewName(name)
 	if err != nil {
 		t.Fatalf("NewName: %v", err)
 	}
@@ -53,68 +64,145 @@ func commitAsOtherWriter(t *testing.T, path string) []byte {
 		t.Fatalf("NewPassword: %v", err)
 	}
 	stamp := time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC)
-	e, err := domain.NewEntry(domain.EntryFields{Name: name, Kind: domain.KindSite, Password: pw, CreatedAt: stamp, UpdatedAt: stamp})
+	e, err := domain.NewEntry(domain.EntryFields{Name: n, Kind: domain.KindSite, Username: username, Password: pw, CreatedAt: stamp, UpdatedAt: stamp})
 	if err != nil {
 		t.Fatalf("NewEntry: %v", err)
 	}
-	if err := v.Add(e); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	if err := store.Save(ctx, app.MasterCredential(mp), v); err != nil {
-		t.Fatalf("other writer Save: %v", err)
-	}
-	return readFile(t, path)
+	return e
 }
 
-func TestMutationOfAVaultChangedSinceUnlockSavesNothing(t *testing.T) {
+func addsEntry(name string) func(t *testing.T, v *domain.Vault) {
+	return func(t *testing.T, v *domain.Vault) {
+		if err := v.Add(otherEntry(t, name, "theirs")); err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+	}
+}
+
+func changesGithub(t *testing.T, v *domain.Vault) {
+	if err := v.Replace(otherEntry(t, "github", "carol")); err != nil {
+		t.Fatalf("Replace: %v", err)
+	}
+}
+
+// commitAsOtherWriter is another process adding an unrelated "other" entry.
+func commitAsOtherWriter(t *testing.T, path string) []byte {
+	t.Helper()
+	return commitChange(t, path, addsEntry("other"))
+}
+
+// loadEntries opens the vault at path as a later command would.
+func loadEntries(t *testing.T, path string) domain.Vault {
+	t.Helper()
+	v, key, err := encfile.New(path, cheapParams).Load(context.Background(), app.MasterCredential(app.NewMasterPassword([]byte(masterPassword))))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	key.Wipe()
+	return v
+}
+
+func hasEntry(t *testing.T, v domain.Vault, name string) bool {
+	t.Helper()
+	n, err := domain.NewName(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = v.Get(n)
+	return err == nil
+}
+
+// mutationRaces are the mutating commands, each with the moment another
+// process commits: while the user still types or confirms.
+var mutationRaces = []struct {
+	name    string
+	secrets []string
+	args    []string
+	target  string // the entry the command changes
+	race    func(h *vaultHarness, commit func())
+}{
+	{
+		name:    "add",
+		secrets: []string{masterPassword, entryPassword, entryPassword},
+		args:    []string{"add", "gitlab"},
+		target:  "gitlab",
+		race: func(h *vaultHarness, commit func()) {
+			h.deps.Prompter = &hookedPrompter{inner: h.prompter, before: "Entry password: ", hook: commit}
+		},
+	},
+	{
+		name:    "add --generate",
+		secrets: []string{masterPassword},
+		args:    []string{"add", "gitlab", "--generate"},
+		target:  "gitlab",
+		race: func(h *vaultHarness, commit func()) {
+			h.deps.Random = &hookedReader{r: rand.Reader, hook: commit}
+		},
+	},
+	{
+		name:    "update --change-password",
+		secrets: []string{masterPassword, "new-entry-pw", "new-entry-pw"},
+		args:    []string{"update", "github", "--change-password"},
+		target:  "github",
+		race: func(h *vaultHarness, commit func()) {
+			h.deps.Prompter = &hookedPrompter{inner: h.prompter, before: "Entry password: ", hook: commit}
+		},
+	},
+	{
+		name:    "delete answered y",
+		secrets: []string{masterPassword},
+		args:    []string{"delete", "github"},
+		target:  "github",
+		race: func(h *vaultHarness, commit func()) {
+			h.deps.Streams.In = &hookedReader{r: strings.NewReader("y\n"), hook: commit}
+		},
+	},
+}
+
+func TestMutationKeepsAnUnrelatedCommitMadeSinceUnlock(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name    string
-		secrets []string
-		args    []string
-		// race installs the other writer's commit between unlock and save.
-		race func(h *vaultHarness, commit func())
-	}{
-		{
-			name:    "add",
-			secrets: []string{masterPassword, entryPassword, entryPassword},
-			args:    []string{"add", "gitlab"},
-			race: func(h *vaultHarness, commit func()) {
-				h.deps.Prompter = &hookedPrompter{inner: h.prompter, before: "Entry password: ", hook: commit}
-			},
-		},
-		{
-			name:    "add --generate",
-			secrets: []string{masterPassword},
-			args:    []string{"add", "gitlab", "--generate"},
-			race: func(h *vaultHarness, commit func()) {
-				h.deps.Random = &hookedReader{r: rand.Reader, hook: commit}
-			},
-		},
-		{
-			name:    "update --change-password",
-			secrets: []string{masterPassword, "new-entry-pw", "new-entry-pw"},
-			args:    []string{"update", "github", "--change-password"},
-			race: func(h *vaultHarness, commit func()) {
-				h.deps.Prompter = &hookedPrompter{inner: h.prompter, before: "Entry password: ", hook: commit}
-			},
-		},
-		{
-			name:    "delete answered y",
-			secrets: []string{masterPassword},
-			args:    []string{"delete", "github"},
-			race: func(h *vaultHarness, commit func()) {
-				h.deps.Streams.In = &hookedReader{r: strings.NewReader("y\n"), hook: commit}
-			},
-		},
-	}
-	for _, tt := range tests {
+	for _, tt := range mutationRaces {
 		t.Run(tt.name, func(t *testing.T) {
 			path := vaultWithGithub(t)
 			h := newVaultHarness(t, tt.secrets...)
+			ran := false
+			tt.race(&h, func() { commitAsOtherWriter(t, path); ran = true })
+
+			code := h.run(t, append([]string{"--vault", path}, tt.args...)...)
+
+			if code != 0 {
+				t.Fatalf("exit = %d, want 0 (stderr %q)", code, h.stderr.String())
+			}
+			if !ran {
+				t.Fatal("the other writer never ran")
+			}
+			v := loadEntries(t, path)
+			if !hasEntry(t, v, "other") {
+				t.Fatal("the other writer's entry was overwritten")
+			}
+			wantTarget := tt.args[0] != "delete"
+			if hasEntry(t, v, tt.target) != wantTarget {
+				t.Fatalf("%s present = %v, want %v", tt.target, !wantTarget, wantTarget)
+			}
+			assertPromptedSecretsWiped(t, h)
+		})
+	}
+}
+
+func TestMutationOfAnEntryChangedSinceUnlockSavesNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range mutationRaces {
+		t.Run(tt.name, func(t *testing.T) {
+			path := vaultWithGithub(t)
+			h := newVaultHarness(t, tt.secrets...)
+			change := changesGithub
+			if tt.target != "github" {
+				change = addsEntry(tt.target)
+			}
 			var committed []byte
-			tt.race(&h, func() { committed = commitAsOtherWriter(t, path) })
+			tt.race(&h, func() { committed = commitChange(t, path, change) })
 
 			code := h.run(t, append([]string{"--vault", path}, tt.args...)...)
 
@@ -135,4 +223,28 @@ func TestMutationOfAVaultChangedSinceUnlockSavesNothing(t *testing.T) {
 			assertPromptedSecretsWiped(t, h)
 		})
 	}
+}
+
+func TestUnlockedMutationReplaysWithTheAgentKeyAndNoPrompt(t *testing.T) {
+	t.Parallel()
+
+	path := vaultWithGithub(t)
+	h := unlockedHarness(t, path, entryPassword, entryPassword)
+	creds := h.recordCredentials()
+	h.deps.Prompter = &hookedPrompter{inner: h.prompter, before: "Entry password: ", hook: func() { commitAsOtherWriter(t, path) }}
+
+	code := h.run(t, "--vault", path, "add", "gitlab")
+
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0 (stderr %q)", code, h.stderr.String())
+	}
+	// Open, failed save, reload, save: all with the vault key, no master
+	// password prompt.
+	assertCredentials(t, creds.loads, kindKey, kindKey)
+	assertCredentials(t, creds.saves, kindKey, kindKey)
+	v := loadEntries(t, path)
+	if !hasEntry(t, v, "other") || !hasEntry(t, v, "gitlab") {
+		t.Fatal("want both the other writer's entry and gitlab")
+	}
+	assertPromptedSecretsWiped(t, h)
 }

@@ -86,10 +86,12 @@ In short:
   code is 130 for Ctrl+C, 143 for SIGTERM and 129 for SIGHUP. On Windows,
   closing the console window, logging off or shutting down counts as SIGTERM
   and also restores the console.
-- **Concurrent changes are detected**: a command that changes the vault saves
-  only if the file is still the one it unlocked. If another save_pwd process
-  saved in between, it saves nothing and exits 1, so neither change is lost
-  silently.
+- **Concurrent changes are merged or refused, never lost**: a command that
+  changes the vault saves only if the file is still the one it unlocked. If
+  another save_pwd process saved in between, the command reloads the vault and,
+  when the entry it changes is exactly as it first saw it, applies its change
+  on top and saves again (up to three tries). If that entry itself changed, it
+  saves nothing and exits 1.
 - **Masked output**: `get` masks the password, in the block and in `--json`,
   unless you pass `--show` or ask for `--field password`; `list` never shows
   passwords, and `list --json` carries neither passwords nor notes.
@@ -839,10 +841,13 @@ save_pwd: interrupted
 The unlock message is the same for a wrong password and a damaged or tampered
 file, by design.
 
-The "vault changed" message (exit 1) means another save_pwd process saved the
-vault after this command unlocked it, for example an `add` in a second
-terminal while this one waited for a password. Nothing was saved, so the other
-change is kept; run the command again to apply yours on top of it.
+The "vault changed" message (exit 1) means another save_pwd process changed
+the same entry after this command unlocked the vault, for example an `update`
+of `github` in a second terminal while this one waited for a password to
+delete it, or kept saving through three tries. Nothing was saved, so the other
+change is kept; look at the entry and run the command again if you still want
+yours. A change to a different entry is not a conflict: it is kept and yours
+is saved on top of it.
 `save_pwd: interrupted` means you pressed Ctrl+C (exit 130), or the process
 received SIGTERM (exit 143) or SIGHUP (exit 129); nothing was saved. During
 the `get --copy` countdown, `Clipboard cleared.` comes first: the clipboard was
@@ -886,9 +891,19 @@ These are accepted trade-offs, documented in
   unlock error. Every vault this version creates is format 2, a format 1
   vault becomes format 2 on its first save or `unlock`, and there is no
   downgrade.
-- While a vault is unlocked, any process running as you can ask the unlock
-  agent for its key and decrypt the whole vault, as with ssh-agent. `lock`,
-  `--idle` and `--max` bound that window.
+- While a vault is unlocked, a process running as you can still get the
+  vault key, as with ssh-agent: the agent hands keys only to clients that run
+  its own executable file, but such a process can run `save_pwd get` itself,
+  or start save_pwd and hand it a connection. The check only stops programs
+  that connect to the agent and read a key directly. `lock`, `--idle` and
+  `--max` bound the window. On FreeBSD the agent cannot tell which program a
+  client runs and hands keys to any process of yours.
+- The agent hands keys only to the save_pwd executable file it was started
+  from. Another save_pwd build (a copy elsewhere, or `go run`) cannot read
+  them and asks for the master password instead; `lock`, which any of your
+  processes may send, then `unlock` with that build switches over. Upgrading
+  save_pwd in place keeps working. On Linux, a client that is not dumpable
+  (for example one run setuid) cannot be identified and gets no key.
 - The vault key in the agent's memory can reach the page file, swap or the
   hibernation file. There is no `mlock` or `VirtualLock`.
 - The agent keeps itself out of crash dumps, but a process running as you can
@@ -934,8 +949,10 @@ These are accepted trade-offs, documented in
   double-quoted names.
 - Vaults written with more than 256 MiB of Argon2 memory do not open (save_pwd
   never writes such vaults).
-- Concurrent changes are detected, not prevented: there is no file lock. A
-  save compares the file with the one it unlocked just before replacing it, so
+- Concurrent changes are detected and merged, not prevented: there is no
+  file lock. Only the one entry a command changes is compared, so a concurrent
+  change to another field of the same entry is still a conflict, never merged.
+  A save compares the file with the one it unlocked just before replacing it, so
   another process that saves in the few microseconds between that check and
   the rename can still be overwritten. The check compares the file's bytes
   only: if another process changes the vault and the file is then restored to

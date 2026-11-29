@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"os"
 	"testing"
 )
 
@@ -24,7 +25,7 @@ func ServeAs(ctx context.Context, env Env, peerUID int) error {
 		return err
 	}
 	ep.peerUID = peerUID
-	return serveSocket(ctx, ep)
+	return serveSocket(ctx, ep, runsExecutable(selfExecutable(os.Executable), peerExecutable))
 }
 
 // ClientAs is SystemClient, but it trusts only a server that runs as

@@ -141,6 +141,8 @@ type harness struct {
 
 	serverPeerFails atomic.Bool
 	clientPeerFails atomic.Bool
+	// readerFails makes the key-reader check refuse every get.
+	readerFails atomic.Bool
 }
 
 type harnessOption func(*harness)
@@ -163,9 +165,15 @@ func newHarness(t *testing.T, opts ...harnessOption) *harness {
 	h.server = agent.NewServer(agent.ServerConfig{
 		Listener:  h.lis,
 		CheckPeer: h.checkServerPeer,
-		Now:       h.clock.Now,
-		Tick:      h.tick,
-		Wipe:      h.wipe,
+		CheckKeyReader: func(net.Conn) error {
+			if h.readerFails.Load() {
+				return errors.New("another executable")
+			}
+			return nil
+		},
+		Now:  h.clock.Now,
+		Tick: h.tick,
+		Wipe: h.wipe,
 	})
 	h.client = agent.NewClient(agent.ClientConfig{
 		Dial:      h.lis.Dial,

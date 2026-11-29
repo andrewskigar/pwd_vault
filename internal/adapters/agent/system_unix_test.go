@@ -521,6 +521,8 @@ func waitExit(t *testing.T, pid int) (syscall.WaitStatus, bool) {
 }
 
 func TestPutStartsADetachedAgent(t *testing.T) {
+	// This process is the client of a separate agent process here.
+	agent.MakeDumpable(t)
 	runtime := shortTempDir(t)
 	sock := filepath.Join(runtime, "save_pwd", "agent.sock")
 	pidFile := filepath.Join(shortTempDir(t), "pid")
@@ -556,4 +558,46 @@ func TestPutStartsADetachedAgent(t *testing.T) {
 		t.Fatalf("the agent ended with status %v, want exit 0", ws)
 	}
 	assertNoFile(t, sock)
+}
+
+func TestAgentHandsKeysOnlyToItsOwnExecutable(t *testing.T) {
+	other := filepath.Join(shortTempDir(t), "other-program")
+	if err := os.WriteFile(other, []byte("not save_pwd"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name    string
+		exe     func() (string, error)
+		wantKey bool
+	}{
+		// The test binary is both the agent and the client here.
+		{name: "a client running the agent's executable", exe: os.Executable, wantKey: true},
+		{name: "a client running another executable", exe: func() (string, error) { return other, nil }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env, _, _ := runtimeDirEnv(t)
+			env.Executable = tt.exe
+			serveInBackground(t, env, serveEnv(env))
+			c := ownClient(t, env)
+			ctx := context.Background()
+			key := newKey(t, 0x5a)
+			if err := c.Put(ctx, vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
+				t.Fatalf("Put: %v", err)
+			}
+
+			got, err := c.Get(ctx, vaultA)
+
+			if tt.wantKey && (err != nil || !bytes.Equal(got.Bytes(), key.Bytes())) {
+				t.Fatalf("Get = (%x, %v), want the key", got.Bytes(), err)
+			}
+			if !tt.wantKey && (!errors.Is(err, agent.ErrNoKey) || len(got.Bytes()) != 0) {
+				t.Fatalf("Get = (%d bytes, %v), want ErrNoKey", len(got.Bytes()), err)
+			}
+			// lock is not pinned, so any same-user program can still end it.
+			if err := c.Lock(ctx); err != nil {
+				t.Fatalf("Lock: %v", err)
+			}
+		})
+	}
 }

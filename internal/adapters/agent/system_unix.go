@@ -82,11 +82,12 @@ func Serve(ctx context.Context, env Env) error {
 	if err != nil {
 		return err
 	}
-	return serveSocket(ctx, ep)
+	return serveSocket(ctx, ep, runsExecutable(selfExecutable(env.Executable), peerExecutable))
 }
 
-func serveSocket(ctx context.Context, ep socketEndpoint) error {
-	return serveOn(ctx, func() (net.Listener, error) { return listenSocket(ep) }, peerRunsAs(ep.peerUID))
+// serveSocket serves ep, handing keys only to clients checkReader accepts.
+func serveSocket(ctx context.Context, ep socketEndpoint, checkReader func(net.Conn) error) error {
+	return serveOn(ctx, func() (net.Listener, error) { return listenSocket(ep) }, peerRunsAs(ep.peerUID), checkReader)
 }
 
 // peerRunsAs is the peer check of both ends: the process at the other end

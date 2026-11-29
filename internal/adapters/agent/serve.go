@@ -14,8 +14,8 @@ var errOtherUser = errors.New("the process at the other end runs as another user
 
 // serveOn runs an agent until it stops (see Server.Serve). It hardens the
 // process before listen runs, so no key reaches a process a crash could
-// still dump, and checkPeer vets every connection.
-func serveOn(ctx context.Context, listen func() (net.Listener, error), checkPeer func(net.Conn) error) error {
+// still dump; checkPeer vets every connection and checkReader every get.
+func serveOn(ctx context.Context, listen func() (net.Listener, error), checkPeer, checkReader func(net.Conn) error) error {
 	if err := harden(); err != nil {
 		return err
 	}
@@ -33,11 +33,12 @@ func serveOn(ctx context.Context, listen func() (net.Listener, error), checkPeer
 	ticker := time.NewTicker(sweepEvery)
 	defer ticker.Stop()
 	return NewServer(ServerConfig{
-		Listener:  lis,
-		CheckPeer: checkPeer,
-		Now:       time.Now,
-		Tick:      ticker.C,
-		Wipe:      wipe,
+		Listener:       lis,
+		CheckPeer:      checkPeer,
+		CheckKeyReader: checkReader,
+		Now:            time.Now,
+		Tick:           ticker.C,
+		Wipe:           wipe,
 	}).Serve(ctx)
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 	"unsafe"
@@ -51,9 +52,15 @@ type servedPipe struct {
 // The test's end stops it.
 func startServe(t *testing.T, name, peerSID string) *servedPipe {
 	t.Helper()
+	return startServeFunc(t, name, func(ctx context.Context) error { return agent.ServePipe(ctx, name, peerSID) })
+}
+
+// startServeFunc runs serve, an agent on the pipe name, until the test ends.
+func startServeFunc(t *testing.T, name string, serve func(ctx context.Context) error) *servedPipe {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	sp := &servedPipe{t: t, done: make(chan error, 1)}
-	go func() { sp.done <- agent.ServePipe(ctx, name, peerSID) }()
+	go func() { sp.done <- serve(ctx) }()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -398,5 +405,49 @@ func TestPutStartsADetachedAgent(t *testing.T) {
 	}
 	if code != 0 {
 		t.Fatalf("the agent exited with %d, want 0", code)
+	}
+}
+
+func TestPipeAgentHandsKeysOnlyToItsOwnExecutable(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(t.TempDir(), "other-program.exe")
+	if err := os.WriteFile(other, []byte("not save_pwd"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name    string
+		pinned  string
+		wantKey bool
+	}{
+		// The test binary is both the agent and the client here.
+		{name: "a client running the agent's executable", pinned: self, wantKey: true},
+		{name: "a client running another executable", pinned: other},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			name := testPipeName()
+			startServeFunc(t, name, func(ctx context.Context) error { return agent.ServePipePinnedTo(ctx, name, tt.pinned) })
+			c := agent.PipeClient(t, name, "", noStart(t))
+			ctx := context.Background()
+			key := newKey(t, 0x5a)
+			if err := c.Put(ctx, vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
+				t.Fatalf("Put: %v", err)
+			}
+
+			got, err := c.Get(ctx, vaultA)
+
+			if tt.wantKey && (err != nil || !bytes.Equal(got.Bytes(), key.Bytes())) {
+				t.Fatalf("Get = (%x, %v), want the key", got.Bytes(), err)
+			}
+			if !tt.wantKey && (!errors.Is(err, agent.ErrNoKey) || len(got.Bytes()) != 0) {
+				t.Fatalf("Get = (%d bytes, %v), want ErrNoKey", len(got.Bytes()), err)
+			}
+			if err := c.Lock(ctx); err != nil {
+				t.Fatalf("Lock: %v", err)
+			}
+		})
 	}
 }
