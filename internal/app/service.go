@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"save_pwd/internal/domain"
@@ -82,8 +83,11 @@ func (c EntryChanges) applyTo(f domain.EntryFields) domain.EntryFields {
 }
 
 // ListFilter selects the entries List returns; the zero Kind means all kinds.
+// Query, when set, keeps entries whose name, username or URL contains it,
+// ignoring case. Notes are never searched: they may hold secrets.
 type ListFilter struct {
-	Kind domain.Kind
+	Kind  domain.Kind
+	Query string
 }
 
 // Service runs the vault use cases against one store.
@@ -109,7 +113,19 @@ func (s *Service) Init(ctx context.Context, mp MasterPassword) error {
 }
 
 func (f ListFilter) matches(e domain.Entry) bool {
-	return f.Kind == "" || e.Kind() == f.Kind
+	if f.Kind != "" && e.Kind() != f.Kind {
+		return false
+	}
+	if f.Query == "" {
+		return true
+	}
+	q := strings.ToLower(f.Query)
+	for _, field := range []string{e.Name().Key(), e.Username(), e.URL()} {
+		if strings.Contains(strings.ToLower(field), q) {
+			return true
+		}
+	}
+	return false
 }
 
 // timestamp is the stored form of "now": UTC in whole seconds, so stored and

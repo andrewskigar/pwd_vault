@@ -165,11 +165,7 @@ func fetchEntry(cmd *cobra.Command, d Deps, path string, secrets *secretSource, 
 		return domain.Entry{}, err
 	}
 	defer wipe()
-	e, err := sess.Find(name)
-	if err != nil {
-		return domain.Entry{}, entryFailure(err, path, name)
-	}
-	return e, nil
+	return findEntry(sess, path, name)
 }
 
 func parseEntryField(s string) (entryField, error) {

@@ -300,8 +300,8 @@ Every vault command accepts the global flags:
 The examples below use `--password-stdin` with the obviously fake master
 password `correct-horse-demo` so that the output shown is exactly what the
 binary prints. Interactively, drop `--password-stdin` and the `printf`; with
-the vault [unlocked](#unlock), `get`, `list`, `add`, `update` and `delete`
-then ask for no master password at all.
+the vault [unlocked](#unlock), `get`, `list`, `add`, `update`, `delete`,
+`rename` and `import` then ask for no master password at all.
 
 ### init
 
@@ -466,8 +466,10 @@ Clipboard cleared.
 
 ### list
 
-`save_pwd list [flags]`: list entries as a table sorted by name. Passwords are
-never shown; dates are `YYYY-MM-DD`.
+`save_pwd list [query] [flags]`: list entries as a table sorted by name.
+Passwords are never shown; dates are `YYYY-MM-DD`. With a query, only entries
+whose name, username or URL contains it, ignoring case, are listed; notes are
+never searched.
 
 | Flag            | Meaning                                                   |
 |-----------------|-----------------------------------------------------------|
@@ -487,6 +489,10 @@ $ printf '%s\n' correct-horse-demo | save_pwd list --kind card --json --password
 
 `No entries.` goes to stderr (exit 0), so a pipe reading stdout sees nothing.
 With `--json`, no matches print `[]` on stdout and no notice.
+
+When `get`, `update`, `delete` or `rename` find no entry by the name given,
+the error names up to three similar ones:
+`save_pwd: entry "githb" not found; did you mean "github"?`
 
 ### update
 
@@ -545,6 +551,69 @@ Deleted "github"
 The question is written to stderr. Only `y` or `yes` (any case) confirms;
 anything else, including no answer, fails with `save_pwd: deletion aborted`
 (exit 1).
+
+### rename
+
+`save_pwd rename <name> <new-name>`: give an entry a new name, keeping its
+password, every other field and its creation time; the update time is
+stamped. A change of case alone (`github` to `GitHub`) is a rename. Renaming
+onto another entry's name fails (exit 1) and saves nothing.
+
+```console
+$ printf '%s
+' correct-horse-demo | save_pwd rename github "GitHub Work" --password-stdin
+Renamed "github" to "GitHub Work"
+```
+
+### import
+
+`save_pwd import <file.csv> [flags]`: add the entries of a CSV export from
+another password manager. Columns are matched by their header names, in any
+order and case, so the exports of Chrome, Edge, Firefox, Safari, Bitwarden,
+KeePassXC, 1Password and LastPass work as they are, and so does a
+`save_pwd export`.
+
+| Flag                    | Meaning |
+|-------------------------|---------|
+| `--on-duplicate string` | a row whose name another entry has: `rename` (default; add it as `name (2)`), `skip`, or `fail` (import nothing) |
+| `--dry-run`             | print what would be imported and save nothing |
+
+- The file is read and checked before the master password is asked for.
+  Every row must be valid, or nothing is saved (exit 2, naming the row).
+- A row identical to a stored entry (same kind, username, password, URL,
+  notes and expiry), including one an earlier import renamed, is not added
+  again, so importing the same file twice adds nothing.
+- Rows without a password (secure notes, for example) are skipped and
+  listed; columns no field takes (folder, group, custom fields) are ignored
+  and listed. A row with no name takes its URL's host. One-time-password
+  secrets (`totp` columns) are appended to the notes as `TOTP: ...`, since
+  entries have no field for them yet.
+- All entries are saved at once, with the same
+  [concurrent-change rule](#security-model) as other commands.
+
+```console
+$ printf '%s
+' correct-horse-demo | save_pwd import chrome.csv --password-stdin
+Imported 2 entries into /home/me/.config/save_pwd/vault.db.
+  "github" added as "github (2)"
+save_pwd: warning: chrome.csv holds your passwords in plain text; delete it when you are done
+```
+
+### export
+
+`save_pwd export <file.csv>`: write every entry, passwords and notes
+included, to a new CSV file with the columns
+`name,kind,username,password,url,notes,expires_on`.
+
+- It always asks for the master password, never the unlock agent's key: a
+  plain-text copy of everything needs proof that you know it, as `passwd`
+  does.
+- The file is created only you can read (mode 0600, or on Windows the same
+  protected ACL as the vault) before anything is written, and an existing
+  file is never overwritten (exit 1).
+- The file is plain text. Import it where you need it, then delete it. Open
+  it in a password manager, not a spreadsheet: values are written as
+  stored, and a spreadsheet may run one starting with `=` as a formula.
 
 ### passwd
 
@@ -706,6 +775,17 @@ Lengths 8 to 11 are accepted with a warning on stderr, for example
 `save_pwd: warning: a 10-character password is weak; use at least 12`. The
 same rules apply to `--length` on `add` and `update`.
 
+### completion
+
+`save_pwd completion bash|zsh|fish|powershell`: print a shell completion
+script. Load it as your shell expects, for example
+`source <(save_pwd completion bash)` in `~/.bashrc`, or
+`save_pwd completion powershell | Out-String | Invoke-Expression` in your
+PowerShell profile. Commands and flags then complete, and while the vault is
+[unlocked](#unlock), so do entry names for `get`, `update`, `delete` and
+`rename`. Completion never asks for the master password: with the vault
+locked, or with `--no-agent`, it offers no names.
+
 ## Scripting
 
 With `--password-stdin`, save_pwd reads secrets from stdin, one per line, in
@@ -726,6 +806,7 @@ this order:
 | `passwd`                                   | master password | new master password (not confirmed) |  |
 | `get`, `list`, `delete --yes`              | master password | (none)                        |        |
 | `unlock`                                   | master password | (none)                        |        |
+| `rename`, `import`, `export`              | master password | (none)                        |        |
 
 - `--password-stdin` and `--no-agent` never touch the unlock agent: no key is
   asked for or forgotten, so an unlocked vault changes nothing and line 1 is
@@ -1027,6 +1108,7 @@ The code follows a hexagonal layout
 | `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
 | `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |
 | `internal/adapters/agent`   | driven adapter: the unlock agent and its client (implements `cli.Agent`): a named pipe on Windows, a Unix socket on Linux, macOS and FreeBSD, a stub elsewhere |
+| `internal/adapters/transfer` | adapter: reads the CSV exports of other password managers for `import` and writes the `export` CSV; bytes and strings only, so every entry still goes through the domain |
 | `cmd/save_pwd`              | composition root wiring real resources into the CLI |
 
 `internal/architecture_test.go` enforces the import rules: it fails if a core

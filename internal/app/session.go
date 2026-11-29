@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"save_pwd/internal/domain"
 )
@@ -102,7 +104,7 @@ func (s *Session) Add(ctx context.Context, d EntryDraft) (domain.Entry, error) {
 	if err != nil {
 		return domain.Entry{}, fmt.Errorf("new entry: %w", err)
 	}
-	err = s.commit(ctx, d.Name, func(v *domain.Vault) error {
+	err = s.commit(ctx, []domain.Name{d.Name}, func(v *domain.Vault) error {
 		if err := v.Add(e); err != nil {
 			return fmt.Errorf("add entry: %w", err)
 		}
@@ -131,7 +133,7 @@ func (s *Session) Update(ctx context.Context, n domain.Name, c EntryChanges) (do
 	if err != nil {
 		return domain.Entry{}, fmt.Errorf("update entry: %w", err)
 	}
-	err = s.commit(ctx, n, func(v *domain.Vault) error {
+	err = s.commit(ctx, []domain.Name{n}, func(v *domain.Vault) error {
 		if err := v.Replace(e); err != nil {
 			return fmt.Errorf("replace entry: %w", err)
 		}
@@ -146,12 +148,45 @@ func (s *Session) Update(ctx context.Context, n domain.Name, c EntryChanges) (do
 // Delete removes the entry named n, ignoring case, and saves; a missing
 // entry is domain.ErrNotFound and nothing is saved.
 func (s *Session) Delete(ctx context.Context, n domain.Name) error {
-	return s.commit(ctx, n, func(v *domain.Vault) error {
+	return s.commit(ctx, []domain.Name{n}, func(v *domain.Vault) error {
 		if err := v.Remove(n); err != nil {
 			return fmt.Errorf("remove entry: %w", err)
 		}
 		return nil
 	})
+}
+
+// Rename gives the entry named from, ignoring case, the name to, keeping
+// every other field and its creation time and stamping the update time, and
+// saves. A change of case alone is a rename. ErrNoChanges (to is exactly the
+// stored name), domain.ErrNotFound and domain.ErrDuplicate (to names another
+// entry) return without saving. A concurrent commit is replayed only while
+// both names are untouched.
+func (s *Session) Rename(ctx context.Context, from, to domain.Name) (domain.Entry, error) {
+	current, err := s.Find(from)
+	if err != nil {
+		return domain.Entry{}, err
+	}
+	if current.Name() == to {
+		return domain.Entry{}, ErrNoChanges
+	}
+	f := current.Fields()
+	f.Name = to
+	f.UpdatedAt = s.now.timestamp()
+	e, err := domain.NewEntry(f)
+	if err != nil {
+		return domain.Entry{}, fmt.Errorf("rename entry: %w", err)
+	}
+	err = s.commit(ctx, []domain.Name{from, to}, func(v *domain.Vault) error {
+		if err := v.Rename(from, e); err != nil {
+			return fmt.Errorf("rename entry: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Entry{}, err
+	}
+	return e, nil
 }
 
 // maxSaveAttempts bounds how often commit replays a mutation onto a vault
@@ -160,14 +195,14 @@ const maxSaveAttempts = 3
 
 // commit applies mutate to the session's vault and saves it. When another
 // writer committed since the session loaded (ErrVaultChanged), it reloads the
-// vault with the session's credential and, if the entry named target is
-// exactly as the session first saw it (present with the same data, or absent),
-// replays mutate onto the new vault and saves again, up to maxSaveAttempts
-// saves. Edits to other entries are thus kept, never overwritten. If target
+// vault with the session's credential and, if every entry named in
+// targets is exactly as the session first saw it (present with the same data,
+// or absent), replays mutate onto the new vault and saves again, up to maxSaveAttempts
+// saves. Edits to other entries are thus kept, never overwritten. If a target
 // changed, or the vault can no longer be reloaded, the result is
 // ErrVaultChanged and the stored vault keeps the other writer's version.
-func (s *Session) commit(ctx context.Context, target domain.Name, mutate func(v *domain.Vault) error) error {
-	before, had := s.lookup(target)
+func (s *Session) commit(ctx context.Context, targets []domain.Name, mutate func(v *domain.Vault) error) error {
+	before := s.snapshot(targets)
 	for attempt := 1; ; attempt++ {
 		if err := mutate(&s.vault); err != nil {
 			return err
@@ -182,11 +217,36 @@ func (s *Session) commit(ctx context.Context, target domain.Name, mutate func(v 
 		if s.reload(ctx) != nil {
 			return err
 		}
-		after, has := s.lookup(target)
-		if has != had || (had && !after.Equal(before)) {
+		if !s.unchanged(targets, before) {
 			return err
 		}
 	}
+}
+
+// found is one target as the session saw it: absent, or present with e.
+type found struct {
+	e  domain.Entry
+	ok bool
+}
+
+// snapshot records each target as the session's vault holds it now.
+func (s *Session) snapshot(targets []domain.Name) []found {
+	snap := make([]found, len(targets))
+	for i, n := range targets {
+		snap[i].e, snap[i].ok = s.lookup(n)
+	}
+	return snap
+}
+
+// unchanged reports whether every target is as before recorded it.
+func (s *Session) unchanged(targets []domain.Name, before []found) bool {
+	for i, n := range targets {
+		e, ok := s.lookup(n)
+		if ok != before[i].ok || (ok && !e.Equal(before[i].e)) {
+			return false
+		}
+	}
+	return true
 }
 
 // lookup returns the entry named n and whether the session's vault holds it.
@@ -245,4 +305,61 @@ func (s *Session) save(ctx context.Context) error {
 		return fmt.Errorf("save vault: %w", err)
 	}
 	return nil
+}
+
+// Similar returns up to limit entry names that n may have been meant as:
+// names containing n, contained in it, or within a small edit distance (one
+// edit for names of up to four characters, two otherwise), all ignoring
+// case. Closer names come first, then by name. It never touches the store.
+func (s *Session) Similar(n domain.Name, limit int) []domain.Name {
+	query := []rune(n.Key())
+	maxEdits := 2
+	if len(query) <= 4 {
+		maxEdits = 1
+	}
+	type candidate struct {
+		name  domain.Name
+		score int
+	}
+	var found []candidate
+	for _, e := range s.vault.Entries() {
+		key := e.Name().Key()
+		score := editDistance(query, []rune(key))
+		switch {
+		case score == 0:
+			continue // the name itself: Find would have found it
+		case strings.Contains(key, string(query)) || strings.Contains(string(query), key):
+			score = 0
+		case score > maxEdits:
+			continue
+		}
+		found = append(found, candidate{e.Name(), score})
+	}
+	slices.SortStableFunc(found, func(a, b candidate) int { return a.score - b.score })
+	out := make([]domain.Name, 0, min(limit, len(found)))
+	for _, c := range found[:min(limit, len(found))] {
+		out = append(out, c.name)
+	}
+	return out
+}
+
+// editDistance is the Levenshtein distance between a and b, in runes.
+func editDistance(a, b []rune) int {
+	prev := make([]int, len(b)+1)
+	cur := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(b)]
 }

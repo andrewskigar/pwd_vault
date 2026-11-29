@@ -16,6 +16,13 @@ Seal each entry's secrets separately, so a command decrypts only the secrets it 
 - **Core.** `domain.Entry` holds a `domain.SecretRef` (id plus sealed bytes) instead of `Password`. A new port method opens one secret into a `[]byte`-backed `domain.Secret`, which callers wipe. `list` opens none, `get` opens one, `update --change-password` seals one, and `passwd` rewraps only the vault key, since the per-entry keys derive from the vault key and stay valid.
 - **Migration.** Format 2 opens as today. The first save writes format 3 and prints a note, as the format 1 to format 2 upgrade does (ADR-0005). There is no downgrade, and older binaries report the usual unlock error.
 
+## Also in format 3
+Each of these adds payload fields, and an older save_pwd that loads a payload with unknown JSON fields ignores them, then drops them on its next save: silent data loss whenever two versions share a vault (two machines, a sync folder). A header version bump, which older binaries refuse with the usual unlock error, is the only safe way to add them, so they ship with this one bump instead of each needing its own:
+- **Entry ids and delete tombstones**, for `rename` by id and a later merge of two copies of a vault.
+- **TOTP secrets** as a sealed field of their own, with `get --totp` printing the current code (RFC 6238, standard library only). Until then, `import` keeps them in the notes (ADR-0007).
+- **Password history**: the previous passwords of an entry, sealed like the current one, so a mistaken `update --change-password` can be undone.
+- **Custom fields**: named extra secrets per entry (security answers, card PIN, recovery codes), which `import` currently ignores and reports.
+
 ## Consequences
 - In-heap secret exposure per command drops from every secret in the vault to at most one, which the CLI wipes after printing or copying it. Only the secret sealing and opening path holds plaintext.
 - Tampering with or swapping one entry's blob fails that entry alone, and the error says which entry; the index tag still makes a damaged index the uniform `ErrUnlock`.

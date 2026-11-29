@@ -49,9 +49,9 @@ func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, n
 		return err
 	}
 	defer wipe()
-	e, err := sess.Find(name)
+	e, err := findEntry(sess, path, name)
 	if err != nil {
-		return entryFailure(err, path, name)
+		return err
 	}
 	stored := e.Name().String()
 	if !opts.yes {

@@ -227,7 +227,7 @@ func TestInvalidEntryArgumentsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
 		{name: "get empty name", args: []string{"get", ""}},
 		{name: "get name with control character", args: []string{"get", "git\nhub"}},
 		{name: "list unknown kind", args: []string{"list", "--kind", "bogus"}},
-		{name: "list extra argument", args: []string{"list", "extra-arg"}},
+		{name: "list two queries", args: []string{"list", "one", "two"}},
 		{name: "delete without name", args: []string{"delete"}},
 		{name: "delete without name but with --yes", args: []string{"delete", "--yes"}},
 		{name: "delete empty name", args: []string{"delete", ""}},

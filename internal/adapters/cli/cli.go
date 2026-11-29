@@ -76,6 +76,11 @@ type Deps struct {
 	// ServeAgent runs the agent itself, for the hidden agent subcommand that
 	// unlock starts. main wires it, because only main knows the agent adapter.
 	ServeAgent func(ctx context.Context) error
+	// OpenImport opens the file import reads; main wires os.Open.
+	OpenImport func(path string) (io.ReadCloser, error)
+	// WritePrivate creates the file export writes: owner-only before any
+	// byte, never over an existing file (fs.ErrExist).
+	WritePrivate func(path string, data []byte) error
 }
 
 // usageError marks a problem with how the command was invoked (exit 2).
@@ -151,7 +156,6 @@ func newRootCommand(d Deps) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.CompletionOptions.DisableDefaultCmd = true
 
 	var opts rootOptions
 	root.PersistentFlags().StringVar(&opts.vaultPath, "vault", "", "path of the vault file")
@@ -170,10 +174,22 @@ func newRootCommand(d Deps) *cobra.Command {
 	root.AddCommand(newListCommand(d, locator, secrets))
 	root.AddCommand(newUpdateCommand(d, locator, secrets))
 	root.AddCommand(newDeleteCommand(d, locator, secrets))
+	root.AddCommand(newRenameCommand(d, locator, secrets))
+	root.AddCommand(newImportCommand(d, locator, secrets))
+	root.AddCommand(newExportCommand(d, locator, secrets))
 	root.AddCommand(newPasswdCommand(d, locator, secrets))
 	root.AddCommand(newUnlockCommand(d, locator, secrets))
 	root.AddCommand(newLockCommand(d, &opts))
 	root.AddCommand(newAgentCommand(d))
+	// save_pwd completion bash|zsh|fish|powershell prints a completion script;
+	// these commands complete entry names while the vault is unlocked.
+	names := entryNameCompletion(d, locator, secrets)
+	for _, c := range root.Commands() {
+		switch c.Name() {
+		case "get", "update", "delete", "rename":
+			c.ValidArgsFunction = names
+		}
+	}
 	return root
 }
 

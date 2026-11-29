@@ -66,3 +66,21 @@ func (v *Vault) Remove(n Name) error {
 	delete(v.entries, key)
 	return nil
 }
+
+// Rename replaces the entry named from with e, which carries the new name:
+// ErrNotFound when from is missing, ErrDuplicate when e's name belongs to
+// another entry. A change of case only keeps the entry's place. Either the
+// whole rename happens or nothing does.
+func (v *Vault) Rename(from Name, e Entry) error {
+	old := from.Key()
+	if _, ok := v.entries[old]; !ok {
+		return ErrNotFound
+	}
+	key := e.Name().Key()
+	if _, taken := v.entries[key]; taken && key != old {
+		return ErrDuplicate
+	}
+	delete(v.entries, old)
+	v.entries[key] = e
+	return nil
+}

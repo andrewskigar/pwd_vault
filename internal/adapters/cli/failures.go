@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 
 	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
@@ -46,4 +48,27 @@ func printResult(w io.Writer, format string, args ...any) error {
 		return fmt.Errorf("write result: %w", err)
 	}
 	return nil
+}
+
+// maxSuggestions caps the names a not-found error offers.
+const maxSuggestions = 3
+
+// findEntry is sess.Find with the user-facing failure; a missing entry names
+// up to maxSuggestions similar ones: entry "githb" not found; did you mean
+// "github"?
+func findEntry(sess *app.Session, path string, name domain.Name) (domain.Entry, error) {
+	e, err := sess.Find(name)
+	if err == nil {
+		return e, nil
+	}
+	if errors.Is(err, domain.ErrNotFound) {
+		if similar := sess.Similar(name, maxSuggestions); len(similar) > 0 {
+			quoted := make([]string, len(similar))
+			for i, n := range similar {
+				quoted[i] = strconv.Quote(n.String())
+			}
+			return domain.Entry{}, fmt.Errorf("entry %q not found; did you mean %s?", name.String(), strings.Join(quoted, ", "))
+		}
+	}
+	return domain.Entry{}, entryFailure(err, path, name)
 }

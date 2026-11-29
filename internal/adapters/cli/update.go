@@ -97,8 +97,8 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 				return err
 			}
 			defer wipe()
-			if _, err := sess.Find(name); err != nil {
-				return entryFailure(err, path, name)
+			if _, err := findEntry(sess, path, name); err != nil {
+				return err
 			}
 			pw, err := newPassword(d, secrets, source, policy)
 			if err != nil {

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"io"
 	"os"
 	"time"
 
@@ -34,17 +35,19 @@ func run() int {
 
 	env := agent.Env{Executable: os.Executable, LookupEnv: os.LookupEnv, ConfigDir: os.UserConfigDir}
 	return cli.Execute(ctx, os.Args[1:], cli.Deps{
-		Streams:    cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
-		Prompter:   cli.NewTerminalPrompter(os.Stdin, os.Stderr, os.Exit),
-		LookupEnv:  os.LookupEnv,
-		ConfigDir:  os.UserConfigDir,
-		NewStore:   func(path string) app.VaultStore { return encfile.New(path, encfile.DefaultParams()) },
-		Clock:      time.Now,
-		Random:     rand.Reader,
-		Version:    version,
-		Clipboard:  clipboard.New(os.LookupEnv),
-		After:      time.After,
-		Agent:      agent.SystemClient(env),
-		ServeAgent: func(ctx context.Context) error { return agent.Serve(ctx, env) },
+		Streams:      cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
+		Prompter:     cli.NewTerminalPrompter(os.Stdin, os.Stderr, os.Exit),
+		LookupEnv:    os.LookupEnv,
+		ConfigDir:    os.UserConfigDir,
+		NewStore:     func(path string) app.VaultStore { return encfile.New(path, encfile.DefaultParams()) },
+		Clock:        time.Now,
+		Random:       rand.Reader,
+		Version:      version,
+		Clipboard:    clipboard.New(os.LookupEnv),
+		After:        time.After,
+		Agent:        agent.SystemClient(env),
+		ServeAgent:   func(ctx context.Context) error { return agent.Serve(ctx, env) },
+		OpenImport:   func(path string) (io.ReadCloser, error) { return os.Open(path) },
+		WritePrivate: encfile.WritePrivateFile,
 	})
 }

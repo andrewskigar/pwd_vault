@@ -7,7 +7,8 @@ import (
 	"unicode/utf8"
 )
 
-const maxNameRunes = 128
+// MaxNameRunes is the longest name, in characters (runes).
+const MaxNameRunes = 128
 
 // Name identifies an entry. It keeps the case the user typed for display, but
 // two names that differ only in case are the same entry.
@@ -20,8 +21,8 @@ func NewName(s string) (Name, error) {
 	if err := CheckText("name", s); err != nil {
 		return Name{}, err
 	}
-	if n := utf8.RuneCountInString(s); n == 0 || n > maxNameRunes {
-		return Name{}, fmt.Errorf("name must be 1 to %d characters: %w", maxNameRunes, ErrInvalid)
+	if n := utf8.RuneCountInString(s); n == 0 || n > MaxNameRunes {
+		return Name{}, fmt.Errorf("name must be 1 to %d characters: %w", MaxNameRunes, ErrInvalid)
 	}
 	if strings.ContainsFunc(s, unicode.IsControl) {
 		return Name{}, fmt.Errorf("name must not contain control characters: %w", ErrInvalid)

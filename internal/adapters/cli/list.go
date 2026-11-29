@@ -28,13 +28,16 @@ type listOptions struct {
 func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
 	var opts listOptions
 	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List entries as a table; passwords are never shown",
-		Args:  cobra.NoArgs,
-		RunE: action(func(cmd *cobra.Command, _ []string) error {
+		Use:   "list [query]",
+		Short: "List entries as a table, optionally only those whose name, username or URL contains query; passwords are never shown",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: action(func(cmd *cobra.Command, args []string) error {
 			filter, err := opts.filter()
 			if err != nil {
 				return usageError{err: err}
+			}
+			if len(args) == 1 {
+				filter.Query = args[0]
 			}
 			path, err := locator.resolve()
 			if err != nil {
