@@ -29,6 +29,8 @@ func assertSavedWith(t *testing.T, store *memStore, want ...string) {
 }
 
 func TestChangeMasterSavesOnceWithTheNewPasswordAndKeepsUsingIt(t *testing.T) {
+	t.Parallel()
+
 	_, sess, store := openedSession(t)
 
 	err := sess.ChangeMaster(t.Context(), app.NewMasterPassword([]byte("brand new master")))
@@ -49,6 +51,8 @@ func TestChangeMasterSavesOnceWithTheNewPasswordAndKeepsUsingIt(t *testing.T) {
 
 // Init and ChangeMaster share one minimum, counted in characters (runes).
 func TestInitAndChangeMasterShareTheMinimumLength(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		secret string
@@ -86,6 +90,8 @@ func TestInitAndChangeMasterShareTheMinimumLength(t *testing.T) {
 }
 
 func TestChangeMasterToTheCurrentPasswordIsRefusedWithoutSaving(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 	current := "current master pw"
 	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte(current))))
@@ -106,6 +112,8 @@ func TestChangeMasterToTheCurrentPasswordIsRefusedWithoutSaving(t *testing.T) {
 }
 
 func TestFailedChangeMasterSaveKeepsTheSessionOnTheOldPassword(t *testing.T) {
+	t.Parallel()
+
 	_, sess, store := openedSession(t)
 	store.saveErr = app.ErrVaultChanged
 

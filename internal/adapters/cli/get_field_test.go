@@ -47,6 +47,8 @@ func (w *wipeCheckingWriter) Write(p []byte) (int, error) {
 }
 
 func TestGetFieldPrintsOnlyTheBareValue(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		field string
 		want  string
@@ -82,6 +84,8 @@ func TestGetFieldPrintsOnlyTheBareValue(t *testing.T) {
 }
 
 func TestGetFieldPrintsEmptyAndMultiLineValuesRaw(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		field string
 		want  string
@@ -108,6 +112,8 @@ func TestGetFieldPrintsEmptyAndMultiLineValuesRaw(t *testing.T) {
 }
 
 func TestGetFieldPasswordRevealsWithoutShow(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\n")
 
@@ -125,6 +131,8 @@ func TestGetFieldPasswordRevealsWithoutShow(t *testing.T) {
 }
 
 func TestGetFieldUsageErrorsBeforeAnyPromptStdinOrStoreCall(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		args   []string
@@ -183,6 +191,8 @@ func TestGetFieldUsageErrorsBeforeAnyPromptStdinOrStoreCall(t *testing.T) {
 }
 
 func TestGetFieldFailuresLeaveStdoutEmpty(t *testing.T) {
+	t.Parallel()
+
 	t.Run("missing entry", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newVaultHarness(t, masterPassword)
@@ -213,6 +223,8 @@ func TestGetFieldFailuresLeaveStdoutEmpty(t *testing.T) {
 }
 
 func TestGetWipesTheMasterPasswordBeforePrintingAnything(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -243,6 +255,8 @@ func TestGetWipesTheMasterPasswordBeforePrintingAnything(t *testing.T) {
 }
 
 func TestGetFieldOnAnExposedVaultWarnsOnStderrOnly(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 	h.reportExposure()

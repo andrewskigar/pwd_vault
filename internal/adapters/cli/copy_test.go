@@ -200,6 +200,8 @@ func (h *copyHarness) hookLoad(hook func(v *domain.Vault)) {
 }
 
 func TestCopyClearsAnUnchangedClipboardWhenTheTimeIsUp(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 
@@ -227,6 +229,8 @@ func TestCopyClearsAnUnchangedClipboardWhenTheTimeIsUp(t *testing.T) {
 }
 
 func TestCopyClearAfterSetsTheCountdownAndATrailingNewlineStillMatches(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	// pbpaste and wl-paste may hand the text back with a newline added.
@@ -247,6 +251,8 @@ func TestCopyClearAfterSetsTheCountdownAndATrailingNewlineStillMatches(t *testin
 }
 
 func TestCopyAcceptsTheLongestCountdown(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 
@@ -264,6 +270,8 @@ func TestCopyAcceptsTheLongestCountdown(t *testing.T) {
 }
 
 func TestCopyWipesTheMasterPasswordBeforeTheCountdown(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	wiped := false
@@ -286,6 +294,8 @@ func TestCopyWipesTheMasterPasswordBeforeTheCountdown(t *testing.T) {
 }
 
 func TestCopyLeavesAChangedClipboardAlone(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	h.after.hook = func() { h.clip.text = "something else" }
@@ -306,6 +316,8 @@ func TestCopyLeavesAChangedClipboardAlone(t *testing.T) {
 }
 
 func TestCopyClearsAnywayWhenTheClipboardCannotBeReadBack(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	h.clip.getErrs = []error{errors.New("clipboard busy")}
@@ -328,6 +340,8 @@ func TestCopyClearsAnywayWhenTheClipboardCannotBeReadBack(t *testing.T) {
 }
 
 func TestATerminationSignalDuringTheCountdownClearsAtOnce(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		cause error
@@ -363,6 +377,8 @@ func TestATerminationSignalDuringTheCountdownClearsAtOnce(t *testing.T) {
 }
 
 func TestCopyNeverTouchesTheClipboardBeforeTheEntryIsInHand(t *testing.T) {
+	t.Parallel()
+
 	t.Run("wrong master password", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newCopyHarness(t, "wrong master pw")
@@ -421,6 +437,8 @@ func TestCopyNeverTouchesTheClipboardBeforeTheEntryIsInHand(t *testing.T) {
 }
 
 func TestCopyFailureToSetExitsOneWithoutACountdown(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	h.clip.setErrs = []error{errors.New("clipboard locked")}
@@ -438,6 +456,8 @@ func TestCopyFailureToSetExitsOneWithoutACountdown(t *testing.T) {
 }
 
 func TestCopyFailureToClearExitsOne(t *testing.T) {
+	t.Parallel()
+
 	const clearFailed = "save_pwd: could not clear clipboard: access denied\n"
 	t.Run("after expiry", func(t *testing.T) {
 		path := vaultWithGithub(t)
@@ -485,6 +505,8 @@ type brokenWriter struct{}
 func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
 
 func TestCopyClearsBeforeFailingWhenStdoutCannotBeWritten(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	h.deps.Streams.Out = brokenWriter{}
@@ -511,6 +533,8 @@ func TestCopyClearsBeforeFailingWhenStdoutCannotBeWritten(t *testing.T) {
 // vault can hold: entry passwords are valid UTF-8 by construction, but NUL is
 // stored as is and CF_UNICODETEXT would cut the text at it.
 func TestCopyRefusesAPasswordWithANULByte(t *testing.T) {
+	t.Parallel()
+
 	const refusal = "save_pwd: this password cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field password\n"
 	path := newVault(t)
 	add := newVaultHarness(t).withStdin(masterPassword + "\n" + "pw\x00with-nul\n")
@@ -529,6 +553,8 @@ func TestCopyRefusesAPasswordWithANULByte(t *testing.T) {
 }
 
 func TestCopyUsageErrorsBeforeAnyAccess(t *testing.T) {
+	t.Parallel()
+
 	const outOfRange = "save_pwd: --clear-after must be greater than 0 and at most 10m\n"
 	tests := []struct {
 		name   string
@@ -576,6 +602,8 @@ func TestCopyUsageErrorsBeforeAnyAccess(t *testing.T) {
 }
 
 func TestCopyOnAnExposedVaultWarnsOnceAndStillClears(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	h.reportExposure()

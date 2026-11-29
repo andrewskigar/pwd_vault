@@ -34,6 +34,8 @@ var initSources = []struct {
 }
 
 func TestInitWarnsAboutAShortButAcceptedMasterPassword(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name       string
 		master     string
@@ -69,6 +71,8 @@ func TestInitWarnsAboutAShortButAcceptedMasterPassword(t *testing.T) {
 }
 
 func TestInitDoesNotWarnAboutATwelveCharacterMasterPassword(t *testing.T) {
+	t.Parallel()
+
 	for _, src := range initSources {
 		t.Run(src.name, func(t *testing.T) {
 			h, path, code := runInitWith(t, "abcd1234efgh", src.stdin)
@@ -87,6 +91,8 @@ func TestInitDoesNotWarnAboutATwelveCharacterMasterPassword(t *testing.T) {
 }
 
 func TestInitRejectsASevenCharacterMasterPasswordWithoutWarning(t *testing.T) {
+	t.Parallel()
+
 	for _, src := range initSources {
 		t.Run(src.name, func(t *testing.T) {
 			h, path, code := runInitWith(t, "abcd123", src.stdin)
@@ -114,6 +120,8 @@ func (w taggedWriter) Write(p []byte) (int, error) {
 }
 
 func TestInitWarnsOnlyAfterReportingTheCreatedVault(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, "abcd1234", "abcd1234")
 	streams := &orderedStreams{}
 	h.deps.Streams.Out = taggedWriter{tag: "out", into: streams}

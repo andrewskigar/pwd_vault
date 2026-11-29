@@ -8,6 +8,8 @@ import (
 const generatedHint = "(generated password; view it with: save_pwd get bank --show)\n"
 
 func TestAddGenerateStoresPasswordWithoutPromptingOrPrinting(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t, masterPassword) // an entry password prompt fails the test
 
@@ -39,6 +41,8 @@ func TestAddGenerateStoresPasswordWithoutPromptingOrPrinting(t *testing.T) {
 }
 
 func TestAddGenerateHonoursClassOptions(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -58,6 +62,8 @@ func TestAddGenerateHonoursClassOptions(t *testing.T) {
 }
 
 func TestAddGenerationFlagsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -90,6 +96,8 @@ func TestAddGenerationFlagsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
 }
 
 func TestAddGenerationFlagsWithoutGenerateNeverTouchTheVault(t *testing.T) {
+	t.Parallel()
+
 	path := t.TempDir() + "/missing.db"
 	h := newVaultHarness(t)
 
@@ -105,6 +113,8 @@ func TestAddGenerationFlagsWithoutGenerateNeverTouchTheVault(t *testing.T) {
 }
 
 func TestAddGenerateWeakLengthWarns(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -126,6 +136,8 @@ func TestAddGenerateWeakLengthWarns(t *testing.T) {
 }
 
 func TestAddGenerateWithPasswordStdinReadsOnlyMasterLine(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\n")
 
@@ -140,6 +152,8 @@ func TestAddGenerateWithPasswordStdinReadsOnlyMasterLine(t *testing.T) {
 }
 
 func TestAddGenerateWithFailingRandomLeavesVaultUnchanged(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword)

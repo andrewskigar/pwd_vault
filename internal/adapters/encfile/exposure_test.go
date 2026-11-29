@@ -31,6 +31,8 @@ func exposedAfterLoad(t *testing.T, path string) bool {
 }
 
 func TestExposedIsFalseBeforeAnyLoad(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	vaultCreatedAt(t, path)
 
@@ -40,6 +42,8 @@ func TestExposedIsFalseBeforeAnyLoad(t *testing.T) {
 }
 
 func TestExposedIsFalseWhenTheVaultIsMissing(t *testing.T) {
+	t.Parallel()
+
 	store := encfile.New(filepath.Join(t.TempDir(), "missing.db"), cheapParams())
 
 	_, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword)))
@@ -55,6 +59,8 @@ func TestExposedIsFalseWhenTheVaultIsMissing(t *testing.T) {
 // A vault save_pwd wrote is owner-only on every platform (mode 0600, or the
 // protected owner+SYSTEM DACL), so it never counts as exposed.
 func TestVaultCreatedBySavePwdIsNotExposed(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	vaultCreatedAt(t, path)
 

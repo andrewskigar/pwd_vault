@@ -26,6 +26,8 @@ func vaultWithMode(t *testing.T, mode os.FileMode) string {
 }
 
 func TestExposedFollowsGroupAndOtherModeBits(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		mode os.FileMode
 		want bool
@@ -47,6 +49,8 @@ func TestExposedFollowsGroupAndOtherModeBits(t *testing.T) {
 }
 
 func TestWrongPasswordOnExposedVaultIsNotReportedExposed(t *testing.T) {
+	t.Parallel()
+
 	store := encfile.New(vaultWithMode(t, 0o644), cheapParams())
 
 	_, _, err := store.Load(t.Context(), app.MasterCredential(master("not the password")))
@@ -60,6 +64,8 @@ func TestWrongPasswordOnExposedVaultIsNotReportedExposed(t *testing.T) {
 }
 
 func TestFailedLoadClearsAnEarlierExposure(t *testing.T) {
+	t.Parallel()
+
 	store := encfile.New(vaultWithMode(t, 0o644), cheapParams())
 	if _, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword))); err != nil {
 		t.Fatalf("Load: %v", err)
@@ -80,6 +86,8 @@ func TestFailedLoadClearsAnEarlierExposure(t *testing.T) {
 // A symlink's own mode is always 0777 on Linux, so only judging the target
 // gives a meaningful answer.
 func TestExposedJudgesTheSymlinkTarget(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		mode os.FileMode
 		want bool
@@ -101,6 +109,8 @@ func TestExposedJudgesTheSymlinkTarget(t *testing.T) {
 }
 
 func TestSaveRepairsAnExposedVault(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithMode(t, 0o644)
 	store := encfile.New(path, cheapParams())
 	if _, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword))); err != nil {

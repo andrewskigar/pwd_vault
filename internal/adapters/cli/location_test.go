@@ -18,6 +18,8 @@ func mapEnv(env map[string]string) func(string) (string, bool) {
 }
 
 func TestInitResolvesVaultLocation(t *testing.T) {
+	t.Parallel()
+
 	type where int
 	const (
 		atFlag where = iota
@@ -84,6 +86,8 @@ func TestInitResolvesVaultLocation(t *testing.T) {
 }
 
 func TestInitCreatesDefaultDirectoryPrivately(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, masterPassword, masterPassword)
 	configDir := t.TempDir()
 	h.deps.ConfigDir = func() (string, error) { return configDir, nil }
@@ -113,6 +117,8 @@ func TestInitCreatesDefaultDirectoryPrivately(t *testing.T) {
 }
 
 func TestInitErrorNamesEnvResolvedPath(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, masterPassword, masterPassword)
 	path := filepath.Join(h.dir, "env.db")
 	if err := os.WriteFile(path, []byte("existing"), 0o600); err != nil {
@@ -126,6 +132,8 @@ func TestInitErrorNamesEnvResolvedPath(t *testing.T) {
 }
 
 func TestInitWithoutConfigDirSuggestsExplicitLocation(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, masterPassword, masterPassword)
 	h.deps.ConfigDir = func() (string, error) { return "", errors.New("$HOME is not defined") }
 
@@ -139,6 +147,8 @@ func TestInitWithoutConfigDirSuggestsExplicitLocation(t *testing.T) {
 }
 
 func TestGenerateNeverResolvesVaultLocation(t *testing.T) {
+	t.Parallel()
+
 	h := newHarness(rand.Reader)
 	h.deps.LookupEnv = func(key string) (string, bool) {
 		t.Errorf("generate called LookupEnv(%q)", key)

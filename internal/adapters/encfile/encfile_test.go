@@ -23,6 +23,8 @@ func master(s string) app.MasterPassword { return app.NewMasterPassword([]byte(s
 func newStore(path string) app.VaultStore { return encfile.New(path, cheapParams()) }
 
 func TestDefaultParams(t *testing.T) {
+	t.Parallel()
+
 	want := encfile.Params{Time: 3, MemoryKiB: 65536, Threads: 4}
 	if got := encfile.DefaultParams(); got != want {
 		t.Fatalf("DefaultParams() = %+v, want %+v", got, want)
@@ -30,6 +32,8 @@ func TestDefaultParams(t *testing.T) {
 }
 
 func TestCreateThenLoadReturnsEmptyVault(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "nested", "v.db")
 	store := newStore(path)
 
@@ -49,6 +53,8 @@ func TestCreateThenLoadReturnsEmptyVault(t *testing.T) {
 }
 
 func TestLoadWithWrongPasswordIsUnlockError(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
 	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
@@ -66,6 +72,8 @@ func TestLoadWithWrongPasswordIsUnlockError(t *testing.T) {
 }
 
 func TestLoadRejectsMalformedFiles(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		content []byte
@@ -91,6 +99,8 @@ func TestLoadRejectsMalformedFiles(t *testing.T) {
 }
 
 func TestLoadMissingFileIsVaultNotFound(t *testing.T) {
+	t.Parallel()
+
 	_, _, err := newStore(filepath.Join(t.TempDir(), "missing.db")).Load(t.Context(), app.MasterCredential(master("first password")))
 
 	if !errors.Is(err, app.ErrVaultNotFound) {
@@ -99,6 +109,8 @@ func TestLoadMissingFileIsVaultNotFound(t *testing.T) {
 }
 
 func TestCreateRefusesExistingFile(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v.db")
 	original := []byte("existing content")
@@ -124,6 +136,8 @@ func TestCreateRefusesExistingFile(t *testing.T) {
 }
 
 func TestCreateUsesFreshSaltAndNonce(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a.db"), filepath.Join(dir, "b.db")
 	for _, p := range []string{a, b} {
@@ -150,6 +164,8 @@ func TestCreateUsesFreshSaltAndNonce(t *testing.T) {
 }
 
 func TestCreateHonoursCancelledContext(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -207,6 +223,8 @@ func assertSameFields(t *testing.T, got, want domain.EntryFields) {
 }
 
 func TestSaveThenLoadRoundTripsEveryField(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
 	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
@@ -245,6 +263,8 @@ func TestSaveThenLoadRoundTripsEveryField(t *testing.T) {
 }
 
 func TestConsecutiveSavesUseFreshSaltAndNonce(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
 	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {

@@ -19,5 +19,14 @@ Status: accepted
 - Why a fallback: govulncheck v1.10.0's source mode was expected to be unable to load the go1.27.4 standard library. Keep the fallback for whenever source mode fails to load packages after a toolchain bump.
 - Mode used at the cutover: source mode (`govulncheck ./...` with govulncheck v1.10.0 built with go1.27.4) loaded the packages and reported "No vulnerabilities found." Binary mode on a fresh build also reported "No vulnerabilities found."
 
+## Releases
+- A `v*` tag runs `.github/workflows/release.yml`. It gates on `go test` and `govulncheck`, then builds with `scripts/build-release.sh` twice, in two checkouts at different paths, and publishes nothing unless both `SHA256SUMS` match. Why: a password manager's binary must be checkable against its source, and a check nobody runs is not one.
+- Reproducible by construction: `CGO_ENABLED=0`, `-trimpath`, `-buildid=`, the version from the tag via `-X main.version`, and commit and commit time from `-buildvcs`. The script refuses a dirty tree (`ALLOW_DIRTY=1` for local test builds). Symbols and DWARF are kept so `govulncheck -mode=binary` works on the shipped files, which the workflow runs.
+- Each binary gets a Sigstore-signed SLSA build-provenance attestation (`actions/attest-build-provenance`), and the release carries a CycloneDX SBOM (`cyclonedx-gomod`). No long-lived signing key exists to leak.
+
+## Tests
+- Top-level tests call `t.Parallel()`, except those that change process-wide state: `t.Setenv`, `t.Chdir`, signal handlers, package-level test hooks (such as `agent.SetHardening`), the system clipboard, real agent processes, or `runtime.MemStats`. Go starts parallel top-level tests only after every serial one in the package has finished, so the two kinds never overlap.
+- Timing-dependent logic that runs on Go primitives (the client's re-dial loop, the termination watcher) is tested inside `testing/synctest` bubbles, with exact virtual times instead of sleeps and wall-clock bounds. Tests that drive real OS processes, sockets or pipes cannot use a bubble and keep short real waits.
+
 ## Consequences
 Contributors need golangci-lint v2 and govulncheck built with go1.27.4 or later on PATH. `golangci-lint run --new-from-rev=<sha>` keeps working for scoped lint.

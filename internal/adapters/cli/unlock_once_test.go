@@ -64,6 +64,8 @@ func assertPrompts(t *testing.T, h vaultHarness, want ...string) {
 }
 
 func TestAddWithWrongMasterFailsBeforeTheEntryPrompt(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, "wrong master pw")
@@ -83,6 +85,8 @@ func TestAddWithWrongMasterFailsBeforeTheEntryPrompt(t *testing.T) {
 }
 
 func TestAddWithWrongMasterFromStdinLoadsOnceAndNeverSaves(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t).withStdin("wrong\nentry-pw\n")
@@ -101,6 +105,8 @@ func TestAddWithWrongMasterFromStdinLoadsOnceAndNeverSaves(t *testing.T) {
 }
 
 func TestAddAgainstMissingVaultFailsAfterOnlyTheMasterPassword(t *testing.T) {
+	t.Parallel()
+
 	t.Run("prompt", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "missing.db")
 		h := newVaultHarness(t, masterPassword)
@@ -126,6 +132,8 @@ func TestAddAgainstMissingVaultFailsAfterOnlyTheMasterPassword(t *testing.T) {
 }
 
 func TestAddGenerateWithWrongMasterFailsBeforeGenerating(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, "wrong master pw")
@@ -146,6 +154,8 @@ func TestAddGenerateWithWrongMasterFailsBeforeGenerating(t *testing.T) {
 }
 
 func TestPromptedAddAsksMasterThenEntryAndLoadsOnceSavesOnce(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t, masterPassword, entryPassword, entryPassword)
 	calls := h.countStoreCalls()
@@ -160,6 +170,8 @@ func TestPromptedAddAsksMasterThenEntryAndLoadsOnceSavesOnce(t *testing.T) {
 }
 
 func TestDeleteLoadsOnceAndSavesOnlyWhenConfirmed(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		stdin  string

@@ -8,6 +8,8 @@ import (
 )
 
 func TestWorldReadableVaultWarnsUntilTheNextSave(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatalf("chmod: %v", err)

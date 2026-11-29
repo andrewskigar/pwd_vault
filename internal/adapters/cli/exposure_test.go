@@ -114,6 +114,8 @@ func assertExposureWarning(t *testing.T, warnings []string, path string) {
 }
 
 func TestExposedVaultWarnsOnceAndKeepsOutputAndExitCode(t *testing.T) {
+	t.Parallel()
+
 	for _, c := range exposureCommands {
 		t.Run(c.name, func(t *testing.T) {
 			plainPath := vaultWithGithub(t)
@@ -147,6 +149,8 @@ func TestExposedVaultWarnsOnceAndKeepsOutputAndExitCode(t *testing.T) {
 }
 
 func TestWrongMasterOnExposedVaultShowsOnlyTheUnlockError(t *testing.T) {
+	t.Parallel()
+
 	for _, c := range exposureCommands {
 		t.Run(c.name, func(t *testing.T) {
 			path := vaultWithGithub(t)
@@ -170,6 +174,8 @@ func TestWrongMasterOnExposedVaultShowsOnlyTheUnlockError(t *testing.T) {
 // The warning follows the unlock, not the command's success: a typo in the
 // entry name still tells the user the vault is exposed.
 func TestExposedVaultWarnsEvenWhenTheEntryIsMissing(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 	h.reportExposure()

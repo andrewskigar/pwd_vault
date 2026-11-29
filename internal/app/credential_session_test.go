@@ -56,6 +56,8 @@ func assertZero(t *testing.T, label string, b []byte) {
 }
 
 func TestOpenWithEitherCredentialHoldsTheKeyLoadReturned(t *testing.T) {
+	t.Parallel()
+
 	for _, o := range openers(t) {
 		t.Run(o.name, func(t *testing.T) {
 			_, sess, store := openedWith(t, o.credential)
@@ -71,6 +73,8 @@ func TestOpenWithEitherCredentialHoldsTheKeyLoadReturned(t *testing.T) {
 }
 
 func TestSessionSavesWithTheCredentialItWasOpenedWith(t *testing.T) {
+	t.Parallel()
+
 	bob := "bob"
 	mutations := []struct {
 		name   string
@@ -104,6 +108,8 @@ func TestSessionSavesWithTheCredentialItWasOpenedWith(t *testing.T) {
 }
 
 func TestChangeMasterOnAKeyOpenedSessionNeedsTheMasterPassword(t *testing.T) {
+	t.Parallel()
+
 	_, sess, store := openedWith(t, app.KeyCredential(agentKey(t)))
 
 	err := sess.ChangeMaster(t.Context(), app.NewMasterPassword([]byte("brand new master")))
@@ -120,6 +126,8 @@ func TestChangeMasterOnAKeyOpenedSessionNeedsTheMasterPassword(t *testing.T) {
 }
 
 func TestChangeMasterRekeysOnceAndAdoptsTheNewKeyAndPassword(t *testing.T) {
+	t.Parallel()
+
 	_, sess, store := openedSession(t)
 
 	if err := sess.ChangeMaster(t.Context(), app.NewMasterPassword([]byte("brand new master"))); err != nil {
@@ -142,6 +150,8 @@ func TestChangeMasterRekeysOnceAndAdoptsTheNewKeyAndPassword(t *testing.T) {
 }
 
 func TestFailedRekeyKeepsTheOldKeyAndPassword(t *testing.T) {
+	t.Parallel()
+
 	_, sess, store := openedSession(t)
 	store.saveErr = app.ErrVaultChanged
 
@@ -163,6 +173,8 @@ func TestFailedRekeyKeepsTheOldKeyAndPassword(t *testing.T) {
 }
 
 func TestRefusedChangeMasterNeverRekeys(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		next string
@@ -188,6 +200,8 @@ func TestRefusedChangeMasterNeverRekeys(t *testing.T) {
 }
 
 func TestRewriteSavesOnceWithTheSessionCredentialAndKeepsTheEntries(t *testing.T) {
+	t.Parallel()
+
 	for _, o := range openers(t) {
 		t.Run(o.name, func(t *testing.T) {
 			_, sess, store := openedWith(t, o.credential)
@@ -207,6 +221,8 @@ func TestRewriteSavesOnceWithTheSessionCredentialAndKeepsTheEntries(t *testing.T
 }
 
 func TestRewriteFailureIsTheWrappedSaveError(t *testing.T) {
+	t.Parallel()
+
 	_, sess, store := openedSession(t)
 	store.saveErr = app.ErrVaultChanged
 
@@ -218,6 +234,8 @@ func TestRewriteFailureIsTheWrappedSaveError(t *testing.T) {
 }
 
 func TestSessionListFiltersAndSortsWithoutTouchingTheStore(t *testing.T) {
+	t.Parallel()
+
 	store := &memStore{vault: domain.NewVault()}
 	svc := app.NewService(store, fixedClock)
 	mp := app.MasterCredential(app.NewMasterPassword([]byte(currentMaster)))
@@ -259,6 +277,8 @@ func TestSessionListFiltersAndSortsWithoutTouchingTheStore(t *testing.T) {
 }
 
 func TestSessionWipeZeroesTheKeyBuffer(t *testing.T) {
+	t.Parallel()
+
 	for _, o := range openers(t) {
 		t.Run(o.name, func(t *testing.T) {
 			_, sess, store := openedWith(t, o.credential)

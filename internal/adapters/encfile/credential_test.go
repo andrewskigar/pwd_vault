@@ -24,6 +24,8 @@ func someVaultKey(t *testing.T) app.VaultKey {
 }
 
 func TestLoadWithTheZeroCredentialIsTheUnlockError(t *testing.T) {
+	t.Parallel()
+
 	store, spy, _ := spiedVault(t)
 
 	_, _, err := store.Load(t.Context(), app.Credential{})
@@ -34,6 +36,8 @@ func TestLoadWithTheZeroCredentialIsTheUnlockError(t *testing.T) {
 }
 
 func TestSaveWithAnotherKeyOrNoCredentialWritesNothing(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name       string
 		credential func(t *testing.T) app.Credential
@@ -69,6 +73,8 @@ func TestSaveWithAnotherKeyOrNoCredentialWritesNothing(t *testing.T) {
 }
 
 func TestLoadWithTheMasterPasswordReturnsAThirtyTwoByteKey(t *testing.T) {
+	t.Parallel()
+
 	path, _ := rekeyVault(t)
 
 	_, key, err := New(path, rekeyCreateParams).Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))
@@ -82,6 +88,8 @@ func TestLoadWithTheMasterPasswordReturnsAThirtyTwoByteKey(t *testing.T) {
 }
 
 func TestRekeyWritesAVaultOnlyTheNewPasswordOpens(t *testing.T) {
+	t.Parallel()
+
 	path, fields := rekeyVault(t)
 	store := New(path, rekeySaveParams)
 	v, loadedKey, err := store.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))
@@ -119,6 +127,8 @@ func TestRekeyWritesAVaultOnlyTheNewPasswordOpens(t *testing.T) {
 }
 
 func TestRekeyRefusesAVaultChangedSinceItsLoad(t *testing.T) {
+	t.Parallel()
+
 	path, _ := rekeyVault(t)
 	store := New(path, rekeyCreateParams)
 	v, loadedKey, err := store.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))

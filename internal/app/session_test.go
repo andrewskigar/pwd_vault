@@ -11,6 +11,8 @@ import (
 )
 
 func TestOpenLoadsOnceAndFindNeverTouchesTheStore(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 
 	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
@@ -36,6 +38,8 @@ func TestOpenLoadsOnceAndFindNeverTouchesTheStore(t *testing.T) {
 }
 
 func TestOpenFailureIsTheWrappedLoadError(t *testing.T) {
+	t.Parallel()
+
 	for _, loadErr := range []error{app.ErrUnlock, app.ErrVaultNotFound} {
 		t.Run(loadErr.Error(), func(t *testing.T) {
 			store := &memStore{loadErr: loadErr}
@@ -60,6 +64,8 @@ func TestOpenFailureIsTheWrappedLoadError(t *testing.T) {
 }
 
 func TestSessionAddSavesOnceWithoutReloading(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 	mp := app.NewMasterPassword([]byte("master"))
 	sess, err := svc.Open(t.Context(), app.MasterCredential(mp))
@@ -84,6 +90,8 @@ func TestSessionAddSavesOnceWithoutReloading(t *testing.T) {
 }
 
 func TestFailedSessionAddNeverSaves(t *testing.T) {
+	t.Parallel()
+
 	invalid := draft(t, "gitlab")
 	invalid.URL = "https://example.com/" + strings.Repeat("a", 2048)
 	tests := []struct {
@@ -118,6 +126,8 @@ func TestFailedSessionAddNeverSaves(t *testing.T) {
 }
 
 func TestSessionDeleteSavesOnceWithoutReloading(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 	mp := app.NewMasterPassword([]byte("master"))
 	sess, err := svc.Open(t.Context(), app.MasterCredential(mp))
@@ -138,6 +148,8 @@ func TestSessionDeleteSavesOnceWithoutReloading(t *testing.T) {
 }
 
 func TestSessionDeleteMissingEntryNeverSaves(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))))
 	if err != nil {
@@ -160,6 +172,8 @@ func TestSessionDeleteMissingEntryNeverSaves(t *testing.T) {
 func fixedClock() time.Time { return time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC) }
 
 func TestSessionUpdateSavesOnceWithoutReloading(t *testing.T) {
+	t.Parallel()
+
 	svc, now, store := seededForUpdate(t)
 	*now = time.Date(2026, 11, 21, 9, 30, 15, 0, time.UTC)
 	mp := app.NewMasterPassword([]byte("master"))
@@ -193,6 +207,8 @@ func TestSessionUpdateSavesOnceWithoutReloading(t *testing.T) {
 }
 
 func TestFailedSessionUpdateNeverSaves(t *testing.T) {
+	t.Parallel()
+
 	bob := "bob"
 	longURL := "https://example.com/" + strings.Repeat("a", 2048)
 	tests := []struct {
@@ -226,6 +242,8 @@ func TestFailedSessionUpdateNeverSaves(t *testing.T) {
 }
 
 func TestSessionMutationsReturnTheVaultChangedError(t *testing.T) {
+	t.Parallel()
+
 	bob := "bob"
 	tests := []struct {
 		name   string

@@ -6,6 +6,8 @@ import (
 )
 
 func TestCorruptedVaultFileFailsLikeWrongPassword(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	raw := readFile(t, path)
 	raw[len(raw)/2] ^= 0x01

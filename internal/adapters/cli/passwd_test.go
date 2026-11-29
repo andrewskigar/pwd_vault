@@ -57,6 +57,8 @@ func assertOldMasterStillWorks(t *testing.T, path string) {
 }
 
 func TestPromptedPasswdChangesTheMasterPassword(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword, newMasterPassword, newMasterPassword)
 	calls := h.countStoreCalls()
@@ -79,6 +81,8 @@ func TestPromptedPasswdChangesTheMasterPassword(t *testing.T) {
 }
 
 func TestPasswdWithPasswordStdinReadsCurrentThenNewWithoutConfirmation(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	// A third line would be a confirmation; it must be left unread and unused.
 	h := newVaultHarness(t).withStdin(masterPassword + "\n" + newMasterPassword + "\nnot a confirmation\n")
@@ -99,6 +103,8 @@ func TestPasswdWithPasswordStdinReadsCurrentThenNewWithoutConfirmation(t *testin
 }
 
 func TestPasswdRejectsASevenCharacterNewPassword(t *testing.T) {
+	t.Parallel()
+
 	for _, src := range initSources {
 		t.Run(src.name, func(t *testing.T) {
 			path := vaultWithGithub(t)
@@ -138,6 +144,8 @@ func passwdArgs(path string, stdin bool) []string {
 }
 
 func TestPasswdWarnsAboutAShortButAcceptedNewPassword(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name       string
 		next       string
@@ -173,6 +181,8 @@ func TestPasswdWarnsAboutAShortButAcceptedNewPassword(t *testing.T) {
 }
 
 func TestPasswdWarnsOnlyAfterReportingTheChange(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword, "abcd1234", "abcd1234")
 	streams := &orderedStreams{}
@@ -194,6 +204,8 @@ func TestPasswdWarnsOnlyAfterReportingTheChange(t *testing.T) {
 }
 
 func TestPasswdToTheCurrentPasswordIsRefusedBeforeAnyWrite(t *testing.T) {
+	t.Parallel()
+
 	for _, src := range initSources {
 		t.Run(src.name, func(t *testing.T) {
 			path := vaultWithGithub(t)
@@ -217,6 +229,8 @@ func TestPasswdToTheCurrentPasswordIsRefusedBeforeAnyWrite(t *testing.T) {
 }
 
 func TestPasswdWithAWrongCurrentPasswordNeverReadsTheNewOne(t *testing.T) {
+	t.Parallel()
+
 	t.Run("prompted", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		before := readFile(t, path)
@@ -258,6 +272,8 @@ func TestPasswdWithAWrongCurrentPasswordNeverReadsTheNewOne(t *testing.T) {
 }
 
 func TestPasswdAgainstAMissingVaultFailsBeforeTheNewPassword(t *testing.T) {
+	t.Parallel()
+
 	t.Run("prompted", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "missing.db")
 		h := newVaultHarness(t, masterPassword)
@@ -286,6 +302,8 @@ func TestPasswdAgainstAMissingVaultFailsBeforeTheNewPassword(t *testing.T) {
 }
 
 func TestPasswdWithMismatchedNewPasswordsSavesNothing(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword, newMasterPassword, newMasterPassword+"x")
@@ -301,6 +319,8 @@ func TestPasswdWithMismatchedNewPasswordsSavesNothing(t *testing.T) {
 }
 
 func TestPasswdWithAMissingOrEmptyStdinLineTwoSavesNothing(t *testing.T) {
+	t.Parallel()
+
 	for name, stdin := range map[string]string{
 		"missing line 2":           masterPassword + "\n",
 		"missing line 2, no final": masterPassword,
@@ -324,6 +344,8 @@ func TestPasswdWithAMissingOrEmptyStdinLineTwoSavesNothing(t *testing.T) {
 }
 
 func TestPasswdOfAVaultChangedSinceUnlockSavesNothing(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword, newMasterPassword, newMasterPassword)
 	var committed []byte
@@ -351,6 +373,8 @@ func TestPasswdOfAVaultChangedSinceUnlockSavesNothing(t *testing.T) {
 }
 
 func TestInterruptAtTheNewMasterPromptSavesNothing(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword)
@@ -374,6 +398,8 @@ func TestInterruptAtTheNewMasterPromptSavesNothing(t *testing.T) {
 // The signal lands while the user types the new password, after the unlock:
 // Save sees the cancelled context and writes nothing.
 func TestPasswdTerminatedWhileTypingTheNewPasswordSavesNothing(t *testing.T) {
+	t.Parallel()
+
 	causes := []struct {
 		name  string
 		cause error
@@ -411,6 +437,8 @@ func TestPasswdTerminatedWhileTypingTheNewPasswordSavesNothing(t *testing.T) {
 }
 
 func TestPasswdOnAnExposedVaultWarnsOnceBeforeTheNewPassword(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword, newMasterPassword, newMasterPassword)
 	store := h.reportExposure()
@@ -441,6 +469,8 @@ func TestPasswdOnAnExposedVaultWarnsOnceBeforeTheNewPassword(t *testing.T) {
 }
 
 func TestPasswdTakesNoArguments(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t) // any prompt fails the test
@@ -457,6 +487,8 @@ func TestPasswdTakesNoArguments(t *testing.T) {
 }
 
 func TestRootHelpListsPasswd(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t)
 
 	if code := h.run(t, "--help"); code != 0 {
@@ -469,6 +501,8 @@ func TestRootHelpListsPasswd(t *testing.T) {
 }
 
 func TestPasswdKeepsTheVaultFileOwnerOnly(t *testing.T) {
+	t.Parallel()
+
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX modes; the Windows DACL is covered by the encfile tests")
 	}

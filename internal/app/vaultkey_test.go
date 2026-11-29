@@ -12,6 +12,8 @@ import (
 )
 
 func TestNewVaultKeyTakesOwnershipSoWipeZeroesTheCallersSlice(t *testing.T) {
+	t.Parallel()
+
 	src := bytes.Repeat([]byte{0xAB}, 32)
 
 	k, err := app.NewVaultKey(src)
@@ -30,6 +32,8 @@ func TestNewVaultKeyTakesOwnershipSoWipeZeroesTheCallersSlice(t *testing.T) {
 }
 
 func TestNewVaultKeyAcceptsOnlyThirtyTwoBytes(t *testing.T) {
+	t.Parallel()
+
 	for _, size := range []int{0, 31, 33} {
 		t.Run(fmt.Sprintf("%d bytes", size), func(t *testing.T) {
 			_, err := app.NewVaultKey(make([]byte, size))
@@ -45,6 +49,8 @@ func TestNewVaultKeyAcceptsOnlyThirtyTwoBytes(t *testing.T) {
 }
 
 func TestVaultKeysAndCredentialsAreMasked(t *testing.T) {
+	t.Parallel()
+
 	keyBytes := bytes.Repeat([]byte("k3y!"), 8)
 	key, err := app.NewVaultKey(bytes.Clone(keyBytes))
 	if err != nil {
@@ -84,6 +90,8 @@ func TestVaultKeysAndCredentialsAreMasked(t *testing.T) {
 }
 
 func TestCredentialReportsOnlyItsOwnKind(t *testing.T) {
+	t.Parallel()
+
 	key, err := app.NewVaultKey(bytes.Repeat([]byte{7}, 32))
 	if err != nil {
 		t.Fatalf("NewVaultKey: %v", err)

@@ -34,6 +34,8 @@ func createInNewDir(t *testing.T) (dir, path string) {
 }
 
 func TestCreateMakesOwnerOnlyVaultAndDirectory(t *testing.T) {
+	t.Parallel()
+
 	dir, path := createInNewDir(t)
 
 	assertMode(t, path, 0o600)
@@ -41,6 +43,8 @@ func TestCreateMakesOwnerOnlyVaultAndDirectory(t *testing.T) {
 }
 
 func TestSaveKeepsVaultOwnerOnly(t *testing.T) {
+	t.Parallel()
+
 	_, path := createInNewDir(t)
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatalf("chmod: %v", err)

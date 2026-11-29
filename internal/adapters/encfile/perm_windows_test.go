@@ -126,6 +126,8 @@ func daclSDDL(t *testing.T, path string) string {
 }
 
 func TestCreateGivesVaultOwnerOnlyDACL(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 
 	if err := cheapStore(path).Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
@@ -136,6 +138,8 @@ func TestCreateGivesVaultOwnerOnlyDACL(t *testing.T) {
 }
 
 func TestSaveGivesExistingVaultOwnerOnlyDACL(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	made := filepath.Join(dir, "made.db")
 	if err := cheapStore(made).Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
@@ -160,6 +164,8 @@ func TestSaveGivesExistingVaultOwnerOnlyDACL(t *testing.T) {
 }
 
 func TestTempFileHasOwnerOnlyDACLBeforeRename(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := cheapStore(path)
 	if err := store.Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
@@ -182,6 +188,8 @@ func TestTempFileHasOwnerOnlyDACLBeforeRename(t *testing.T) {
 }
 
 func TestCreatedDirectoryGetsInheritableOwnerOnlyDACL(t *testing.T) {
+	t.Parallel()
+
 	dir := filepath.Join(t.TempDir(), "vault")
 	path := filepath.Join(dir, "v.db")
 
@@ -194,6 +202,8 @@ func TestCreatedDirectoryGetsInheritableOwnerOnlyDACL(t *testing.T) {
 }
 
 func TestCreateLeavesExistingDirectoryDACLUnchanged(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	before := daclSDDL(t, dir)
 

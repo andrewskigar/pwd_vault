@@ -73,6 +73,8 @@ func assertOnlyNames(t *testing.T, path string, names ...string) {
 }
 
 func TestSecondWriterIsRefusedAndTheFirstWritersChangeSurvives(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	path := createdVault(t, filepath.Join(dir, "v.db"))
 	first, second := loaded(t, path), loaded(t, path)
@@ -94,6 +96,8 @@ func TestSecondWriterIsRefusedAndTheFirstWritersChangeSurvives(t *testing.T) {
 }
 
 func TestRepeatedSavesOnOneStoreAreNoConflict(t *testing.T) {
+	t.Parallel()
+
 	path := createdVault(t, filepath.Join(t.TempDir(), "v.db"))
 	store := loaded(t, path)
 
@@ -108,6 +112,8 @@ func TestRepeatedSavesOnOneStoreAreNoConflict(t *testing.T) {
 }
 
 func TestSaveAfterTheVaultWasDeletedIsRefusedAndRecreatesNothing(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	path := createdVault(t, filepath.Join(dir, "v.db"))
 	store := loaded(t, path)
@@ -127,6 +133,8 @@ func TestSaveAfterTheVaultWasDeletedIsRefusedAndRecreatesNothing(t *testing.T) {
 }
 
 func TestConflictThroughSymlinkKeepsLinkAndLeavesTargetUntouched(t *testing.T) {
+	t.Parallel()
+
 	target := createdVault(t, filepath.Join(t.TempDir(), "real.db"))
 	link := filepath.Join(t.TempDir(), "link.db")
 	symlink(t, target, link)

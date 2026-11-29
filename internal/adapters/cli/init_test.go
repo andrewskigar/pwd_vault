@@ -110,6 +110,8 @@ func assertFailure(t *testing.T, h vaultHarness, code int, wantInStderr string) 
 }
 
 func TestInitCreatesVaultWithPromptedPassword(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, masterPassword, masterPassword)
 	path := filepath.Join(h.dir, "sub", "v.db")
 
@@ -144,6 +146,8 @@ func TestInitCreatesVaultWithPromptedPassword(t *testing.T) {
 }
 
 func TestInitWritesVersionedHeaderWithConfiguredParams(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, masterPassword, masterPassword)
 	path := filepath.Join(h.dir, "v.db")
 
@@ -184,6 +188,8 @@ func TestInitWritesVersionedHeaderWithConfiguredParams(t *testing.T) {
 }
 
 func TestInitWithPasswordStdinDoesNotPrompt(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t).withStdin(masterPassword + "\r\n")
 	path := filepath.Join(h.dir, "v.db")
 
@@ -206,6 +212,8 @@ func TestInitWithPasswordStdinDoesNotPrompt(t *testing.T) {
 }
 
 func TestInitFailuresLeaveNoFile(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string
@@ -241,6 +249,8 @@ func TestInitFailuresLeaveNoFile(t *testing.T) {
 }
 
 func TestInitRefusesToOverwriteExistingVault(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, masterPassword, masterPassword)
 	path := filepath.Join(h.dir, "v.db")
 	original := []byte("an existing file that must survive")
@@ -264,6 +274,8 @@ func TestInitRefusesToOverwriteExistingVault(t *testing.T) {
 }
 
 func TestInitWithoutTerminalSuggestsPasswordStdin(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t)
 	h.prompter.errs = []error{cli.ErrNoTerminal}
 	path := filepath.Join(h.dir, "v.db")
@@ -275,6 +287,8 @@ func TestInitWithoutTerminalSuggestsPasswordStdin(t *testing.T) {
 }
 
 func TestInitWipesPromptedSecrets(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string

@@ -55,6 +55,8 @@ func loadForged(t *testing.T, store *Store, forged []byte) error {
 }
 
 func TestSpyObservesTheLoadKDF(t *testing.T) {
+	t.Parallel()
+
 	store, spy, original := spiedVault(t)
 
 	_ = loadForged(t, store, original)
@@ -66,6 +68,8 @@ func TestSpyObservesTheLoadKDF(t *testing.T) {
 }
 
 func TestTamperedBytesNeverReachArgon2WithCostlyParams(t *testing.T) {
+	t.Parallel()
+
 	store, spy, original := spiedVault(t)
 
 	for offset := range original {
@@ -87,6 +91,8 @@ func TestTamperedBytesNeverReachArgon2WithCostlyParams(t *testing.T) {
 }
 
 func TestOutOfBoundsHeaderIsRejectedWithoutRunningKDF(t *testing.T) {
+	t.Parallel()
+
 	setU32 := func(off int, v uint32) func([]byte) {
 		return func(b []byte) { binary.BigEndian.PutUint32(b[off:], v) }
 	}

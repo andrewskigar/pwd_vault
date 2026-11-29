@@ -56,6 +56,8 @@ func assertOneLine(t *testing.T, out string) {
 }
 
 func TestGetJSONPrintsOneMaskedObject(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		args   []string
@@ -83,6 +85,8 @@ func TestGetJSONPrintsOneMaskedObject(t *testing.T) {
 }
 
 func TestGetJSONExactBytesAndMasking(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -103,6 +107,8 @@ func TestGetJSONExactBytesAndMasking(t *testing.T) {
 }
 
 func TestGetJSONDecodesToExactlyNineStringKeys(t *testing.T) {
+	t.Parallel()
+
 	for _, show := range []bool{false, true} {
 		name := "masked"
 		args := []string{"get", "github", "--json"}
@@ -144,6 +150,8 @@ func TestGetJSONDecodesToExactlyNineStringKeys(t *testing.T) {
 }
 
 func TestGetJSONEdgeValues(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	add := newVaultHarness(t, masterPassword, entryPassword, entryPassword)
 	if code := add.run(t, "--vault", path, "add", "a<&>b", "--notes", "line1\nline2"); code != 0 {
@@ -166,6 +174,8 @@ func TestGetJSONEdgeValues(t *testing.T) {
 }
 
 func TestGetFieldWithJSONIsAUsageErrorBeforeAnyAccess(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t) // any prompt fails the test
@@ -190,6 +200,8 @@ func TestGetFieldWithJSONIsAUsageErrorBeforeAnyAccess(t *testing.T) {
 }
 
 func TestListJSONPrintsSortedSummaries(t *testing.T) {
+	t.Parallel()
+
 	path := vaultForListing(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -227,6 +239,8 @@ func TestListJSONPrintsSortedSummaries(t *testing.T) {
 }
 
 func TestListJSONHonoursKind(t *testing.T) {
+	t.Parallel()
+
 	path := vaultForListing(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -245,6 +259,8 @@ func TestListJSONHonoursKind(t *testing.T) {
 }
 
 func TestListJSONWithNothingToShowPrintsAnEmptyArray(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		vault func(t *testing.T) string
@@ -274,6 +290,8 @@ func TestListJSONWithNothingToShowPrintsAnEmptyArray(t *testing.T) {
 }
 
 func TestListJSONNeverCarriesPasswordsOrNotes(t *testing.T) {
+	t.Parallel()
+
 	secrets := []struct{ name, password, notes string }{
 		{name: "one", password: "pw-one-Lk3%", notes: "notes-marker-one"},
 		{name: "two", password: "pw-two-Vb8&", notes: "notes-marker-two"},
@@ -320,6 +338,8 @@ func TestListJSONNeverCarriesPasswordsOrNotes(t *testing.T) {
 }
 
 func TestJSONWithWrongMasterGivesOnlyTheUnlockError(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -348,6 +368,8 @@ func TestJSONWithWrongMasterGivesOnlyTheUnlockError(t *testing.T) {
 }
 
 func TestGetJSONMissingEntryLeavesStdoutEmpty(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -357,6 +379,8 @@ func TestGetJSONMissingEntryLeavesStdoutEmpty(t *testing.T) {
 }
 
 func TestJSONOnAnExposedVaultWarnsOnStderrAndStdoutParses(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -388,6 +412,8 @@ func TestJSONOnAnExposedVaultWarnsOnStderrAndStdoutParses(t *testing.T) {
 }
 
 func TestGetJSONWipesTheMasterPasswordBeforePrinting(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 	out := &wipeCheckingWriter{h: &h}

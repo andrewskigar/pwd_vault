@@ -137,6 +137,8 @@ func draft(t *testing.T, name string) app.EntryDraft {
 }
 
 func TestAddStampsUTCSecondPrecisionTimestamps(t *testing.T) {
+	t.Parallel()
+
 	store := &memStore{vault: domain.NewVault()}
 	plusTwo := time.FixedZone("UTC+2", 2*60*60)
 	clock := func() time.Time { return time.Date(2026, 11, 20, 12, 0, 5, 987654321, plusTwo) }
@@ -159,6 +161,8 @@ func TestAddStampsUTCSecondPrecisionTimestamps(t *testing.T) {
 }
 
 func TestDuplicateAddAndGetNeverSave(t *testing.T) {
+	t.Parallel()
+
 	store := &memStore{vault: domain.NewVault()}
 	svc := app.NewService(store, func() time.Time { return time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC) })
 	if _, err := open(t, svc).Add(t.Context(), draft(t, "github")); err != nil {
@@ -213,6 +217,8 @@ func seededForUpdate(t *testing.T) (*app.Service, *time.Time, *memStore) {
 }
 
 func TestUpdateChangesOnlyGivenFieldsKeepsCreatedAndBumpsUpdated(t *testing.T) {
+	t.Parallel()
+
 	svc, now, store := seededForUpdate(t)
 	*now = time.Date(2026, 11, 21, 9, 30, 15, 500000000, time.FixedZone("UTC+2", 2*60*60))
 	bob, empty := "bob", ""
@@ -252,6 +258,8 @@ func TestUpdateChangesOnlyGivenFieldsKeepsCreatedAndBumpsUpdated(t *testing.T) {
 }
 
 func TestUpdateReplacesPassword(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 	pw, err := domain.NewPassword("brand new pw")
 	if err != nil {
@@ -276,6 +284,8 @@ func TestUpdateReplacesPassword(t *testing.T) {
 }
 
 func TestFailedUpdatesNeverSave(t *testing.T) {
+	t.Parallel()
+
 	bob := "bob"
 	longURL := "https://example.com/" + strings.Repeat("a", 2048)
 	tests := []struct {
@@ -312,6 +322,8 @@ func TestFailedUpdatesNeverSave(t *testing.T) {
 }
 
 func TestEntryChangesIsEmpty(t *testing.T) {
+	t.Parallel()
+
 	empty := ""
 	if !(app.EntryChanges{}).IsEmpty() {
 		t.Error("zero EntryChanges is not empty")
@@ -323,6 +335,8 @@ func TestEntryChangesIsEmpty(t *testing.T) {
 }
 
 func TestDeleteRemovesEntryAndSavesOnce(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 
 	if err := open(t, svc).Delete(t.Context(), mustName(t, "GITHUB")); err != nil {
@@ -338,6 +352,8 @@ func TestDeleteRemovesEntryAndSavesOnce(t *testing.T) {
 }
 
 func TestDeleteMissingEntryNeverSaves(t *testing.T) {
+	t.Parallel()
+
 	svc, _, store := seededForUpdate(t)
 
 	err := open(t, svc).Delete(t.Context(), mustName(t, "nope"))

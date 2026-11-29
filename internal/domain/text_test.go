@@ -8,6 +8,8 @@ import (
 )
 
 func TestCheckText(t *testing.T) {
+	t.Parallel()
+
 	for _, s := range []string{"", "plain", "pässwörd-日本", "al\uFFFDice", "n\x00n"} {
 		if err := domain.CheckText("notes", s); err != nil {
 			t.Errorf("CheckText(%q) error = %v, want nil", s, err)

@@ -70,6 +70,8 @@ func rekeyHeader(t *testing.T, raw []byte) header {
 }
 
 func TestSaveUnderANewPasswordWritesAFreshSaltAndTheSavingStoresParams(t *testing.T) {
+	t.Parallel()
+
 	path, fields := rekeyVault(t)
 	before, err := os.ReadFile(path)
 	if err != nil {
@@ -116,6 +118,8 @@ func TestSaveUnderANewPasswordWritesAFreshSaltAndTheSavingStoresParams(t *testin
 }
 
 func TestFailedRenameDuringARekeyKeepsTheOldPassword(t *testing.T) {
+	t.Parallel()
+
 	path, _ := rekeyVault(t)
 	before, err := os.ReadFile(path)
 	if err != nil {

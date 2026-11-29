@@ -10,12 +10,16 @@ import (
 )
 
 func TestMemoryCapLeavesRoomForTheDefault(t *testing.T) {
+	t.Parallel()
+
 	if maxMemoryKiB <= DefaultParams().MemoryKiB {
 		t.Fatalf("maxMemoryKiB = %d, want more than the default %d KiB", maxMemoryKiB, DefaultParams().MemoryKiB)
 	}
 }
 
 func TestHeaderMemoryAboveCapIsRejectedWithoutRunningKDF(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name      string
 		memoryKiB uint32
@@ -43,6 +47,8 @@ func TestHeaderMemoryAboveCapIsRejectedWithoutRunningKDF(t *testing.T) {
 }
 
 func TestHeaderMemoryUpToCapReachesKDF(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name      string
 		memoryKiB uint32

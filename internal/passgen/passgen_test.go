@@ -33,6 +33,8 @@ func mustPolicy(t *testing.T, length int, classes passgen.Classes, a passgen.Amb
 }
 
 func TestNewPolicyBounds(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		length  int
@@ -60,6 +62,8 @@ func TestNewPolicyBounds(t *testing.T) {
 }
 
 func TestPolicyIsWeak(t *testing.T) {
+	t.Parallel()
+
 	if !mustPolicy(t, 11, passgen.AllClasses, passgen.AllowAmbiguous).IsWeak() {
 		t.Fatal("length 11 should be weak")
 	}
@@ -72,6 +76,8 @@ func TestPolicyIsWeak(t *testing.T) {
 }
 
 func TestDefaultPolicyGeneratesTwentyCharactersOfEveryClass(t *testing.T) {
+	t.Parallel()
+
 	pw, err := passgen.New(rand.Reader).Generate(passgen.DefaultPolicy())
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
@@ -89,6 +95,8 @@ func TestDefaultPolicyGeneratesTwentyCharactersOfEveryClass(t *testing.T) {
 }
 
 func TestGenerateGuaranteesEveryEnabledClass(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		classes passgen.Classes
@@ -124,6 +132,8 @@ func TestGenerateGuaranteesEveryEnabledClass(t *testing.T) {
 }
 
 func TestGenerateExcludesAmbiguousCharacters(t *testing.T) {
+	t.Parallel()
+
 	policy := mustPolicy(t, 256, passgen.AllClasses, passgen.ExcludeAmbiguous)
 	gen := passgen.New(rand.Reader)
 	for range 200 {
@@ -140,6 +150,8 @@ func TestGenerateExcludesAmbiguousCharacters(t *testing.T) {
 // A coarse guard against modulo bias: 26,000+ draws from one class should hit
 // every letter within plus or minus 30 percent of the uniform expectation.
 func TestGenerateSingleClassFrequencyIsUniform(t *testing.T) {
+	t.Parallel()
+
 	policy := mustPolicy(t, 208, passgen.Lower, passgen.AllowAmbiguous)
 	gen := passgen.New(rand.Reader)
 	counts := make(map[rune]int)
@@ -167,6 +179,8 @@ func TestGenerateSingleClassFrequencyIsUniform(t *testing.T) {
 }
 
 func TestGenerateReturnsReaderErrors(t *testing.T) {
+	t.Parallel()
+
 	_, err := passgen.New(failingReader{}).Generate(passgen.DefaultPolicy())
 	if err == nil {
 		t.Fatal("Generate with a failing reader returned no error")

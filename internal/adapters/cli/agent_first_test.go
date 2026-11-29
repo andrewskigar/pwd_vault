@@ -90,6 +90,8 @@ func forgetCall(t *testing.T, vault string) agentCall {
 }
 
 func TestUnlockedReadCommandsPrintTodaysOutputWithoutAPrompt(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		listing bool
@@ -133,6 +135,8 @@ func TestUnlockedReadCommandsPrintTodaysOutputWithoutAPrompt(t *testing.T) {
 }
 
 func TestUnlockedGetCopyWipesTheAgentKeyBeforeTheCountdown(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t)
 	h.agent.hold(agentIndex(t, path), vaultKeyOf(t, path))
@@ -154,6 +158,8 @@ func TestUnlockedGetCopyWipesTheAgentKeyBeforeTheCountdown(t *testing.T) {
 }
 
 func TestUnlockedMutationsAskOnlyTheirOwnQuestionsAndSaveWithTheKey(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string
@@ -224,6 +230,8 @@ func TestUnlockedMutationsAskOnlyTheirOwnQuestionsAndSaveWithTheKey(t *testing.T
 }
 
 func TestUnlockedDeleteAbortsOnAnythingButYes(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := unlockedHarness(t, path).withStdin("n\n")
@@ -240,6 +248,8 @@ func TestUnlockedDeleteAbortsOnAnythingButYes(t *testing.T) {
 }
 
 func TestStaleAgentKeyIsForgottenAndTheCommandPrompts(t *testing.T) {
+	t.Parallel()
+
 	t.Run("get", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newVaultHarness(t, masterPassword)
@@ -296,6 +306,8 @@ func TestStaleAgentKeyIsForgottenAndTheCommandPrompts(t *testing.T) {
 }
 
 func TestAgentGetErrorFallsBackToThePromptSilently(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 	h.agent.errs[opGet] = errors.New("no unlock agent is running")
@@ -312,6 +324,8 @@ func TestAgentGetErrorFallsBackToThePromptSilently(t *testing.T) {
 }
 
 func TestAgentKeyForAMissingVaultReportsNoVaultWithoutPrompting(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "gone.db")
 	h := newVaultHarness(t)
 	h.agent.hold(agentIndex(t, path), randomKey(t))
@@ -325,6 +339,8 @@ func TestAgentKeyForAMissingVaultReportsNoVaultWithoutPrompting(t *testing.T) {
 }
 
 func TestPasswordStdinAndNoAgentNeverTouchTheAgent(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string // prompted run with --no-agent, master first
@@ -410,6 +426,8 @@ func assertUnlockedOutput(t *testing.T, h vaultHarness, path string, args []stri
 }
 
 func TestInitNeverTouchesTheAgent(t *testing.T) {
+	t.Parallel()
+
 	t.Run("prompted", func(t *testing.T) {
 		h := newVaultHarness(t, masterPassword, masterPassword)
 
@@ -429,6 +447,8 @@ func TestInitNeverTouchesTheAgent(t *testing.T) {
 }
 
 func TestPasswdOnAnUnlockedVaultPromptsAndThenForgetsTheKey(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	oldKey := vaultKeyOf(t, path)
 	h := unlockedHarness(t, path, masterPassword, newMasterPassword, newMasterPassword)
@@ -450,6 +470,8 @@ func TestPasswdOnAnUnlockedVaultPromptsAndThenForgetsTheKey(t *testing.T) {
 }
 
 func TestPasswdWithPasswordStdinSendsNoForget(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := unlockedHarness(t, path).withStdin(masterPassword + "\n" + newMasterPassword + "\n")
 
@@ -460,6 +482,8 @@ func TestPasswdWithPasswordStdinSendsNoForget(t *testing.T) {
 }
 
 func TestFailedPasswdSendsNoForget(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := unlockedHarness(t, path, "wrong master pw")
 
@@ -505,6 +529,8 @@ func TestAgentIndexIsTheAbsoluteResolvedVaultPath(t *testing.T) {
 }
 
 func TestUnlockingOneVaultLeavesAnotherLocked(t *testing.T) {
+	t.Parallel()
+
 	first := vaultWithGithub(t)
 	second := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
@@ -527,6 +553,8 @@ func TestUnlockingOneVaultLeavesAnotherLocked(t *testing.T) {
 }
 
 func TestPromptedGetCopyWipesTheStaleKeyAndTheMasterBeforeTheCountdown(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newCopyHarness(t, masterPassword)
 	h.agent.hold(agentIndex(t, path), randomKey(t))

@@ -12,6 +12,8 @@ import (
 )
 
 func TestPasswordIsMaskedInFormatting(t *testing.T) {
+	t.Parallel()
+
 	pw, err := domain.NewPassword("hunter2-secret")
 	if err != nil {
 		t.Fatalf("NewPassword: %v", err)
@@ -38,6 +40,8 @@ func TestPasswordIsMaskedInFormatting(t *testing.T) {
 }
 
 func TestPasswordIsMaskedInSlogText(t *testing.T) {
+	t.Parallel()
+
 	pw, err := domain.NewPassword("hunter2-secret")
 	if err != nil {
 		t.Fatalf("NewPassword: %v", err)
@@ -56,6 +60,8 @@ func TestPasswordIsMaskedInSlogText(t *testing.T) {
 }
 
 func TestPasswordRevealReturnsValue(t *testing.T) {
+	t.Parallel()
+
 	pw, err := domain.NewPassword("hunter2-secret")
 	if err != nil {
 		t.Fatalf("NewPassword: %v", err)
@@ -72,6 +78,8 @@ func TestPasswordRevealReturnsValue(t *testing.T) {
 }
 
 func TestNewPasswordRejectsInvalidValues(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		value string
@@ -94,6 +102,8 @@ func TestNewPasswordRejectsInvalidValues(t *testing.T) {
 }
 
 func TestNewPasswordRejectsInvalidUTF8WithoutEchoingIt(t *testing.T) {
+	t.Parallel()
+
 	_, err := domain.NewPassword("pw\xffend")
 
 	if !errors.Is(err, domain.ErrInvalid) {
@@ -105,6 +115,8 @@ func TestNewPasswordRejectsInvalidUTF8WithoutEchoingIt(t *testing.T) {
 }
 
 func TestNewPasswordKeepsAnyValidUTF8Exactly(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		value string

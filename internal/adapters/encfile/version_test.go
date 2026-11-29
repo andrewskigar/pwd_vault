@@ -41,6 +41,8 @@ func assertNoTemp(t *testing.T, dirs ...string) {
 }
 
 func TestConflictIsCheckedOnTheResolvedTarget(t *testing.T) {
+	t.Parallel()
+
 	store, linkPath, target, renames := resolvedStore(t)
 	// A reader sees a symlink's target bytes, so the stand-in mirrors them
 	// for the Load; the check must still hash the resolved target.
@@ -84,6 +86,8 @@ func (k *countingKDF) derive(mp app.MasterPassword, h header) []byte {
 }
 
 func TestVersionCheckRunsNoKDFAndIsNeverTheUnlockError(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	mp := app.NewMasterPassword([]byte("first password"))
 	if err := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Create(t.Context(), mp, domain.NewVault()); err != nil {
@@ -111,6 +115,8 @@ func TestVersionCheckRunsNoKDFAndIsNeverTheUnlockError(t *testing.T) {
 }
 
 func TestFailedRenameAfterLoadIsTheRenameErrorAndKeepsTheVersion(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v.db")
 	mp := app.NewMasterPassword([]byte("first password"))

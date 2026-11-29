@@ -67,6 +67,8 @@ func commitAsOtherWriter(t *testing.T, path string) []byte {
 }
 
 func TestMutationOfAVaultChangedSinceUnlockSavesNothing(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string

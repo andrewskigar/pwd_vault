@@ -18,6 +18,8 @@ type storedText struct {
 // vaults that exist today: U+FFFD left by the old invalid-UTF-8 replacement,
 // and NUL bytes, which JSON stores losslessly, must still open unchanged.
 func TestLoadKeepsReplacementCharactersAndNULBytes(t *testing.T) {
+	t.Parallel()
+
 	want := []storedText{
 		{name: "damaged", password: "pw��end", username: "al�ice", url: "http://x/�", notes: "notes�("},
 		{name: "nul", password: "ab\x00cd", username: "u\x00u", url: "http://x/\x00", notes: "n\x00n"},

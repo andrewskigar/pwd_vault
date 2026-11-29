@@ -73,6 +73,8 @@ func oneEntryVault(t *testing.T) domain.Vault {
 }
 
 func TestSaveWritesTheResolvedTargetInItsOwnDirectory(t *testing.T) {
+	t.Parallel()
+
 	store, linkPath, target, renames := resolvedStore(t)
 	mp := app.NewMasterPassword([]byte("first password"))
 
@@ -106,6 +108,8 @@ func TestSaveWritesTheResolvedTargetInItsOwnDirectory(t *testing.T) {
 }
 
 func TestSaveFallsBackToThePathWhenNothingResolves(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
 	store.resolve = func(p string) (string, error) {
@@ -127,6 +131,8 @@ func TestSaveFallsBackToThePathWhenNothingResolves(t *testing.T) {
 }
 
 func TestSaveFailsWhenThePathCannotBeResolved(t *testing.T) {
+	t.Parallel()
+
 	store, linkPath, target, renames := resolvedStore(t)
 	before, err := os.ReadFile(target)
 	if err != nil {

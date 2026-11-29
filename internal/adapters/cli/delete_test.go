@@ -19,6 +19,8 @@ func assertGithubGone(t *testing.T, path string) {
 }
 
 func TestDeleteWithYesSkipsConfirmation(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -37,6 +39,8 @@ func TestDeleteWithYesSkipsConfirmation(t *testing.T) {
 }
 
 func TestDeleteInteractiveConfirmationReadsStreamsIn(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword).withStdin("y\n")
 
@@ -58,6 +62,8 @@ func TestDeleteInteractiveConfirmationReadsStreamsIn(t *testing.T) {
 }
 
 func TestDeletePasswordStdinConfirmationIsTheNextLine(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		stdin string
@@ -85,6 +91,8 @@ func TestDeletePasswordStdinConfirmationIsTheNextLine(t *testing.T) {
 }
 
 func TestDeleteAbortsUnlessConfirmed(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		stdin string
@@ -121,6 +129,8 @@ func TestDeleteAbortsUnlessConfirmed(t *testing.T) {
 }
 
 func TestDeleteMissingEntryNeverAsks(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword)
@@ -132,6 +142,8 @@ func TestDeleteMissingEntryNeverAsks(t *testing.T) {
 }
 
 func TestDeleteMissingEntryFailsBeforeTheQuestion(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword).withStdin("y\n")
@@ -146,6 +158,8 @@ func TestDeleteMissingEntryFailsBeforeTheQuestion(t *testing.T) {
 }
 
 func TestDeleteIsCaseInsensitiveAndKeepsOtherEntries(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	add := newVaultHarness(t).withStdin(masterPassword + "\ngitlab-pw\n")
 	if code := add.run(t, "--password-stdin", "--vault", path, "add", "gitlab"); code != 0 {

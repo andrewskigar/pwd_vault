@@ -46,6 +46,8 @@ func assertInterrupted(t *testing.T, h vaultHarness, code int) {
 }
 
 func TestInterruptAtTheMasterPromptExits130(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -77,6 +79,8 @@ func TestInterruptAtTheMasterPromptExits130(t *testing.T) {
 }
 
 func TestInterruptAtTheRepeatPromptWipesTheFirstSecret(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string
@@ -121,6 +125,8 @@ func TestInterruptAtTheRepeatPromptWipesTheFirstSecret(t *testing.T) {
 }
 
 func TestInterruptAtTheInitRepeatPromptWipesTheFirstSecret(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t, masterPassword)
 	h.prompter.errs = []error{nil, cli.ErrInterrupted}
 	path := filepath.Join(h.dir, "v.db")
@@ -135,6 +141,8 @@ func TestInterruptAtTheInitRepeatPromptWipesTheFirstSecret(t *testing.T) {
 }
 
 func TestCancelledContextExits130(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -165,6 +173,8 @@ func TestCancelledContextExits130(t *testing.T) {
 }
 
 func TestDeleteCancelledAfterTheYesAnswerLeavesTheVaultUnchanged(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword)

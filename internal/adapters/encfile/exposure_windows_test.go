@@ -83,6 +83,8 @@ func copiedIntoSharedDir(t *testing.T) string {
 }
 
 func TestVaultInheritingEveryoneReadIsExposed(t *testing.T) {
+	t.Parallel()
+
 	path := copiedIntoSharedDir(t)
 
 	if !exposedAfterLoad(t, path) {
@@ -91,6 +93,8 @@ func TestVaultInheritingEveryoneReadIsExposed(t *testing.T) {
 }
 
 func TestSaveRepairsAVaultInheritingEveryoneRead(t *testing.T) {
+	t.Parallel()
+
 	path := copiedIntoSharedDir(t)
 	store := encfile.New(path, cheapParams())
 	if _, _, err := store.Load(t.Context(), app.MasterCredential(master(exposurePassword))); err != nil {

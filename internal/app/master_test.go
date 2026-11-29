@@ -10,6 +10,8 @@ import (
 )
 
 func TestMasterPasswordIsMasked(t *testing.T) {
+	t.Parallel()
+
 	mp := app.NewMasterPassword([]byte("hunter2-secret"))
 
 	for _, verb := range []string{"%v", "%s", "%+v", "%#v"} {
@@ -26,6 +28,8 @@ func TestMasterPasswordIsMasked(t *testing.T) {
 }
 
 func TestMasterPasswordWipeClearsTheSourceBuffer(t *testing.T) {
+	t.Parallel()
+
 	src := []byte("hunter2-secret")
 	mp := app.NewMasterPassword(src)
 	if !bytes.Equal(mp.Bytes(), []byte("hunter2-secret")) {
@@ -40,6 +44,8 @@ func TestMasterPasswordWipeClearsTheSourceBuffer(t *testing.T) {
 }
 
 func TestMasterPasswordLengthAndIsWeak(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name       string
 		secret     string
@@ -71,6 +77,8 @@ func TestMasterPasswordLengthAndIsWeak(t *testing.T) {
 }
 
 func TestMasterPasswordEqual(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		a, b string
@@ -99,6 +107,8 @@ func TestMasterPasswordEqual(t *testing.T) {
 }
 
 func TestWeakMasterBelowIsTwelve(t *testing.T) {
+	t.Parallel()
+
 	if app.WeakMasterBelow != 12 {
 		t.Fatalf("WeakMasterBelow = %d, want 12", app.WeakMasterBelow)
 	}

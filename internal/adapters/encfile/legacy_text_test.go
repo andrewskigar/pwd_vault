@@ -13,6 +13,8 @@ import (
 // raw invalid bytes went into the DTO and json.Marshal stored them as U+FFFD.
 // Such a vault must open, with U+FFFD in place of the bad bytes.
 func TestLoadOpensAPayloadSealedFromInvalidUTF8(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
 	mp := app.NewMasterPassword([]byte("first password"))

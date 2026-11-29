@@ -76,6 +76,8 @@ func assertGolden(t *testing.T, name, got string) {
 }
 
 func TestAddThenGetShowsMaskedEntry(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	add := newVaultHarness(t, masterPassword, entryPassword, entryPassword)
 
@@ -110,6 +112,8 @@ func TestAddThenGetShowsMaskedEntry(t *testing.T) {
 }
 
 func TestGetShowRevealsPasswordCaseInsensitively(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -122,6 +126,8 @@ func TestGetShowRevealsPasswordCaseInsensitively(t *testing.T) {
 }
 
 func TestAddDuplicateNameLeavesVaultUnchanged(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword, entryPassword, entryPassword)
@@ -133,6 +139,8 @@ func TestAddDuplicateNameLeavesVaultUnchanged(t *testing.T) {
 }
 
 func TestGetMissingEntryIsNotFound(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -142,6 +150,8 @@ func TestGetMissingEntryIsNotFound(t *testing.T) {
 }
 
 func TestWrongMasterPasswordIsGenericUnlockError(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string
@@ -173,6 +183,8 @@ func TestWrongMasterPasswordIsGenericUnlockError(t *testing.T) {
 }
 
 func TestEntryCommandsAgainstMissingVault(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string
@@ -198,6 +210,8 @@ func TestEntryCommandsAgainstMissingVault(t *testing.T) {
 }
 
 func TestInvalidEntryArgumentsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -242,6 +256,8 @@ func TestInvalidEntryArgumentsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
 }
 
 func TestAddWithPasswordStdinReadsEntryPasswordFromSecondLine(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nentrypw\n")
 
@@ -260,6 +276,8 @@ func TestAddWithPasswordStdinReadsEntryPasswordFromSecondLine(t *testing.T) {
 }
 
 func TestAddFailuresBeforeSavingLeaveVaultUnchanged(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string
@@ -289,6 +307,8 @@ func TestAddFailuresBeforeSavingLeaveVaultUnchanged(t *testing.T) {
 }
 
 func TestAddedEntryIsNotPlaintextInVaultFile(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 
 	raw := readFile(t, path)

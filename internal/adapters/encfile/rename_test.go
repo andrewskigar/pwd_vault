@@ -12,6 +12,8 @@ import (
 )
 
 func TestFailedRenameKeepsPreviousVaultAndRemovesTempFile(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v.db")
 	mp := app.NewMasterPassword([]byte("first password"))

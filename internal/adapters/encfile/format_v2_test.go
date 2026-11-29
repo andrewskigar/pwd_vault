@@ -96,6 +96,8 @@ func assertUnlockError(t *testing.T, path string, c app.Credential) {
 }
 
 func TestCreateWritesTheFormat2Layout(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 
 	if err := New(path, cheapCost).Create(t.Context(), firstPassword(), oneEntryVault(t)); err != nil {
@@ -138,6 +140,8 @@ func TestCreateWritesTheFormat2Layout(t *testing.T) {
 }
 
 func TestTwoCreatesUnderOnePasswordWrapDifferentKeys(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	var raws, keys [2][]byte
 	for i := range raws {
@@ -165,6 +169,8 @@ func TestTwoCreatesUnderOnePasswordWrapDifferentKeys(t *testing.T) {
 }
 
 func TestFlippingAnyHeaderByteIsTheUnlockError(t *testing.T) {
+	t.Parallel()
+
 	path, original, key := v2Vault(t)
 	credentials := map[string]app.Credential{
 		"master password": app.MasterCredential(firstPassword()),
@@ -193,6 +199,8 @@ func TestFlippingAnyHeaderByteIsTheUnlockError(t *testing.T) {
 }
 
 func TestLoadWithTheVaultKeyRunsNoKDF(t *testing.T) {
+	t.Parallel()
+
 	path, _, key := v2Vault(t)
 	store := New(path, cheapCost)
 	kdf := &countingKDF{}
@@ -212,6 +220,8 @@ func TestLoadWithTheVaultKeyRunsNoKDF(t *testing.T) {
 }
 
 func TestLoadWithAWrongVaultKeyIsTheUnlockError(t *testing.T) {
+	t.Parallel()
+
 	path, _, _ := v2Vault(t)
 	store := New(path, cheapCost)
 	kdf := &countingKDF{}
@@ -225,6 +235,8 @@ func TestLoadWithAWrongVaultKeyIsTheUnlockError(t *testing.T) {
 }
 
 func TestKeySaveKeepsTheEnvelopeAndRunsNoKDF(t *testing.T) {
+	t.Parallel()
+
 	path, before, key := v2Vault(t)
 	store := New(path, cheapCost)
 	kdf := &countingKDF{}
@@ -256,6 +268,8 @@ func TestKeySaveKeepsTheEnvelopeAndRunsNoKDF(t *testing.T) {
 }
 
 func TestKeySaveIsRefusedWithoutTheLoadedKeyOfAFormat2File(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		setup func(t *testing.T) (*Store, app.Credential)
@@ -312,6 +326,8 @@ func TestKeySaveIsRefusedWithoutTheLoadedKeyOfAFormat2File(t *testing.T) {
 }
 
 func TestMasterSaveAfterTheLoadedKeyWasWipedWritesNothing(t *testing.T) {
+	t.Parallel()
+
 	path, before, _ := v2Vault(t)
 	store := New(path, cheapCost)
 	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
@@ -332,6 +348,8 @@ func TestMasterSaveAfterTheLoadedKeyWasWipedWritesNothing(t *testing.T) {
 }
 
 func TestMasterSaveRewrapsTheSameKeyUnderAFreshSaltAndTheSavingStoresParams(t *testing.T) {
+	t.Parallel()
+
 	path, before, _ := v2Vault(t)
 	store := New(path, strongerCost)
 	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
@@ -359,6 +377,8 @@ func TestMasterSaveRewrapsTheSameKeyUnderAFreshSaltAndTheSavingStoresParams(t *t
 }
 
 func TestRekeyWritesANewVaultKey(t *testing.T) {
+	t.Parallel()
+
 	path, _, _ := v2Vault(t)
 	store := New(path, cheapCost)
 	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
@@ -383,6 +403,8 @@ func TestRekeyWritesANewVaultKey(t *testing.T) {
 }
 
 func TestFormat1FileOpensWithTheMasterPasswordAndIsLegacy(t *testing.T) {
+	t.Parallel()
+
 	store, _ := v1Vault(t)
 
 	v, key, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
@@ -403,6 +425,8 @@ func TestFormat1FileOpensWithTheMasterPasswordAndIsLegacy(t *testing.T) {
 }
 
 func TestFormat1FileRefusesAVaultKeyWithoutRunningTheKDF(t *testing.T) {
+	t.Parallel()
+
 	store, _ := v1Vault(t)
 	kdf := &countingKDF{}
 	store.derive = kdf.derive
@@ -415,6 +439,8 @@ func TestFormat1FileRefusesAVaultKeyWithoutRunningTheKDF(t *testing.T) {
 }
 
 func TestMasterSaveAfterAFormat1LoadWritesFormat2(t *testing.T) {
+	t.Parallel()
+
 	store, _ := v1Vault(t)
 	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
 	if err != nil {
@@ -438,6 +464,8 @@ func TestMasterSaveAfterAFormat1LoadWritesFormat2(t *testing.T) {
 }
 
 func TestLegacyIsTrueOnlyAfterASuccessfulFormat1Load(t *testing.T) {
+	t.Parallel()
+
 	store, _ := v1Vault(t)
 	if store.Legacy() {
 		t.Fatal("Legacy() = true before any Load")
@@ -463,6 +491,8 @@ func TestLegacyIsTrueOnlyAfterASuccessfulFormat1Load(t *testing.T) {
 }
 
 func TestAnotherWritersCommitIsAConflictForKeyAndPasswordSaves(t *testing.T) {
+	t.Parallel()
+
 	byMaster := func(*testing.T, []byte) app.Credential { return app.MasterCredential(firstPassword()) }
 	tests := []struct {
 		name         string
@@ -503,6 +533,8 @@ func TestAnotherWritersCommitIsAConflictForKeyAndPasswordSaves(t *testing.T) {
 }
 
 func TestConsecutiveKeySavesOnOneStoreAreNoConflict(t *testing.T) {
+	t.Parallel()
+
 	path, _, key := v2Vault(t)
 	store := New(path, cheapCost)
 	v, loaded, err := store.Load(t.Context(), keyCredential(t, key))
@@ -528,6 +560,8 @@ func (k *keepingKDF) derive(mp app.MasterPassword, h header) []byte {
 }
 
 func TestWrappingKeysAreWipedAfterUse(t *testing.T) {
+	t.Parallel()
+
 	store := New(filepath.Join(t.TempDir(), "v.db"), cheapCost)
 	kdf := &keepingKDF{}
 	store.derive = kdf.derive

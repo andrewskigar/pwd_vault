@@ -10,6 +10,8 @@ import (
 )
 
 func TestNewName(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name        string
 		in          string
@@ -49,6 +51,8 @@ func TestNewName(t *testing.T) {
 }
 
 func TestParseKind(t *testing.T) {
+	t.Parallel()
+
 	for _, s := range []string{"site", "card", "note", "other"} {
 		if k, err := domain.ParseKind(s); err != nil || string(k) != s {
 			t.Errorf("ParseKind(%q) = %q, %v", s, k, err)
@@ -62,6 +66,8 @@ func TestParseKind(t *testing.T) {
 }
 
 func TestParseDate(t *testing.T) {
+	t.Parallel()
+
 	d, err := domain.ParseDate("2027-01-31")
 	if err != nil || d.String() != "2027-01-31" || d.IsZero() {
 		t.Fatalf("ParseDate(2027-01-31) = %q, %v", d, err)
@@ -92,6 +98,8 @@ func validFields(t *testing.T) domain.EntryFields {
 }
 
 func TestNewEntryInvariants(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		mutate func(f *domain.EntryFields)
@@ -136,6 +144,8 @@ func TestNewEntryInvariants(t *testing.T) {
 }
 
 func TestNewEntryRejectsInvalidUTF8TextFields(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		mutate  func(f *domain.EntryFields)
@@ -163,6 +173,8 @@ func TestNewEntryRejectsInvalidUTF8TextFields(t *testing.T) {
 }
 
 func TestNewEntryKeepsValidUTF8TextFieldsExactly(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		value string
@@ -189,6 +201,8 @@ func TestNewEntryKeepsValidUTF8TextFieldsExactly(t *testing.T) {
 }
 
 func TestVaultAddAndGetAreCaseInsensitive(t *testing.T) {
+	t.Parallel()
+
 	first := validFields(t)
 	e, err := domain.NewEntry(first)
 	if err != nil {
@@ -223,6 +237,8 @@ func TestVaultAddAndGetAreCaseInsensitive(t *testing.T) {
 }
 
 func TestZeroVaultAcceptsAdd(t *testing.T) {
+	t.Parallel()
+
 	e, err := domain.NewEntry(validFields(t))
 	if err != nil {
 		t.Fatal(err)
@@ -238,6 +254,8 @@ func TestZeroVaultAcceptsAdd(t *testing.T) {
 }
 
 func TestVaultEntriesAreSortedByKey(t *testing.T) {
+	t.Parallel()
+
 	v := domain.NewVault()
 	for _, s := range []string{"bank", "Zeta", "alpha"} {
 		f := validFields(t)
@@ -262,6 +280,8 @@ func TestVaultEntriesAreSortedByKey(t *testing.T) {
 }
 
 func TestVaultRemoveIsCaseInsensitive(t *testing.T) {
+	t.Parallel()
+
 	v := domain.NewVault()
 	for _, s := range []string{"github", "gitlab"} {
 		f := validFields(t)

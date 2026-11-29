@@ -62,6 +62,8 @@ func wrongPasswordMessage(t *testing.T, path string) string {
 }
 
 func TestTamperingAnyByteIsIndistinguishableFromWrongPassword(t *testing.T) {
+	t.Parallel()
+
 	path, original := savedVault(t)
 	want := wrongPasswordMessage(t, path)
 	store := newStore(path)
@@ -86,6 +88,8 @@ func TestTamperingAnyByteIsIndistinguishableFromWrongPassword(t *testing.T) {
 }
 
 func TestTruncatedVaultIsUnlockError(t *testing.T) {
+	t.Parallel()
+
 	path, original := savedVault(t)
 	for _, size := range []int{0, 61, 62, 133, 134, 149, len(original) - 1} {
 		writeFile(t, path, original[:size])
@@ -128,6 +132,8 @@ func TestOversizeVaultIsRejectedBeforeReading(t *testing.T) {
 }
 
 func TestSaveReencryptsWithStoreParams(t *testing.T) {
+	t.Parallel()
+
 	path, _ := savedVault(t)
 	stronger := encfile.Params{Time: 2, MemoryKiB: 128, Threads: 1}
 	store := encfile.New(path, stronger)
@@ -155,6 +161,8 @@ func TestSaveReencryptsWithStoreParams(t *testing.T) {
 }
 
 func TestSaveWithCancelledContextLeavesVaultUnchanged(t *testing.T) {
+	t.Parallel()
+
 	path, original := savedVault(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -169,6 +177,8 @@ func TestSaveWithCancelledContextLeavesVaultUnchanged(t *testing.T) {
 }
 
 func TestSuccessfulWritesLeaveOnlyTheVaultFile(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
 

@@ -1,0 +1,73 @@
+# Publishes a release when a v* tag is pushed. The binaries are reproducible
+# (scripts/build-release.sh): this workflow builds them twice, in two
+# checkouts at different paths, and publishes nothing unless both builds are
+# byte-identical. Each binary gets a signed SLSA build-provenance attestation
+# (verify with `gh attestation verify`), and the release carries SHA256SUMS
+# and a CycloneDX SBOM.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  GOVULNCHECK_VERSION: v1.10.0
+  CYCLONEDX_GOMOD_VERSION: v1.9.0
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the provenance (Sigstore, keyless)
+      attestations: write # store the provenance
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: build-a
+      - uses: actions/checkout@v5
+        with:
+          path: build-b
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: build-a/go.mod
+
+      - name: gate on tests and known vulnerabilities
+        working-directory: build-a
+        run: |
+          go test -count=1 ./...
+          go install golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}
+          govulncheck ./...
+
+      - name: build twice
+        run: |
+          (cd build-a && scripts/build-release.sh "$GITHUB_REF_NAME" "$GITHUB_WORKSPACE/dist")
+          (cd build-b && scripts/build-release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/dist-b")
+
+      - name: require byte-identical builds
+        run: diff dist/SHA256SUMS "$RUNNER_TEMP/dist-b/SHA256SUMS"
+
+      - name: govulncheck the shipped binaries
+        run: |
+          for bin in dist/save_pwd_*_linux_amd64 dist/save_pwd_*_windows_amd64.exe; do
+            govulncheck -mode=binary "$bin"
+          done
+
+      - name: SBOM
+        working-directory: build-a
+        run: |
+          go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@${CYCLONEDX_GOMOD_VERSION}
+          cyclonedx-gomod app -json -main cmd/save_pwd -output "$GITHUB_WORKSPACE/dist/save_pwd_${GITHUB_REF_NAME}.cdx.json" .
+
+      - name: attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/save_pwd_*
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

@@ -9,6 +9,7 @@ import (
 	"net"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"save_pwd/internal/adapters/agent"
@@ -100,44 +101,84 @@ func (d *startingDialer) client() *agent.Client {
 	})
 }
 
-func TestPutStartsAgentWhenNoneRuns(t *testing.T) {
-	h := newHarness(t)
-	d := &startingDialer{lis: h.lis, failsAfterStart: 3}
-	key := newKey(t, 0x11)
+// The re-dial tests run in a synctest bubble: the clock is virtual and only
+// moves when every goroutine is blocked, so they assert exact times and dial
+// counts instead of wall-clock bounds, and take no real time.
 
-	if err := d.client().Put(context.Background(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	if n := d.started.Load(); n != 1 {
-		t.Fatalf("Start called %d times, want 1", n)
-	}
-	// One dial before Start, three that still find nothing, one that connects.
-	if n := d.dials.Load(); n != 5 {
-		t.Fatalf("dialed %d times, want 5", n)
-	}
-	h.assertKey(vaultA, key)
+func TestPutStartsAgentWhenNoneRuns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		d := &startingDialer{lis: h.lis, failsAfterStart: 3}
+		key := newKey(t, 0x11)
+
+		began := time.Now()
+		if err := d.client().Put(context.Background(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
+			t.Fatalf("Put: %v", err)
+		}
+		if n := d.started.Load(); n != 1 {
+			t.Fatalf("Start called %d times, want 1", n)
+		}
+		// One dial before Start, three that still find nothing, one that connects.
+		if n := d.dials.Load(); n != 5 {
+			t.Fatalf("dialed %d times, want 5", n)
+		}
+		if elapsed, want := time.Since(began), 4*agent.RedialEvery; elapsed != want {
+			t.Fatalf("Put took %v, want %v: one re-dial interval per retry", elapsed, want)
+		}
+		h.assertKey(vaultA, key)
+	})
 }
 
 func TestPutGivesUpAtTheClientDeadline(t *testing.T) {
-	d := &startingDialer{lis: newPipeListener(), failsAfterStart: 1 << 30}
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
+	synctest.Test(t, func(t *testing.T) {
+		d := &startingDialer{lis: newPipeListener(), failsAfterStart: 1 << 30}
+		// Between two re-dials, so the deadline never ties with a tick.
+		deadline := 5*agent.RedialEvery + agent.RedialEvery/2
+		ctx, cancel := context.WithTimeout(context.Background(), deadline)
+		defer cancel()
 
-	began := time.Now()
-	err := d.client().Put(ctx, vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
+		began := time.Now()
+		err := d.client().Put(ctx, vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
 
-	if !errors.Is(err, agent.ErrNotRunning) {
-		t.Fatalf("Put = %v, want ErrNotRunning", err)
-	}
-	if elapsed := time.Since(began); elapsed > 2*time.Second {
-		t.Fatalf("Put took %v, want it bounded by the 300ms deadline", elapsed)
-	}
-	if n := d.started.Load(); n != 1 {
-		t.Fatalf("Start called %d times, want 1", n)
-	}
-	if n := d.dials.Load(); n < 2 {
-		t.Fatalf("dialed %d times, want retries after Start", n)
-	}
+		if !errors.Is(err, agent.ErrNotRunning) {
+			t.Fatalf("Put = %v, want ErrNotRunning", err)
+		}
+		if elapsed := time.Since(began); elapsed != deadline {
+			t.Fatalf("Put took %v, want exactly the %v deadline", elapsed, deadline)
+		}
+		if n := d.started.Load(); n != 1 {
+			t.Fatalf("Start called %d times, want 1", n)
+		}
+		// The dial before Start, then one per re-dial before the deadline.
+		if n := d.dials.Load(); n != 6 {
+			t.Fatalf("dialed %d times, want 6", n)
+		}
+	})
+}
+
+func TestPutGivesUpWhenAStartedAgentNeverAnswers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := &startingDialer{lis: newPipeListener(), failsAfterStart: 1 << 30}
+
+		began := time.Now()
+		err := d.client().Put(context.Background(), vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
+
+		if !errors.Is(err, agent.ErrNotRunning) {
+			t.Fatalf("Put = %v, want ErrNotRunning", err)
+		}
+		if elapsed := time.Since(began); elapsed != agent.StartWait {
+			t.Fatalf("Put took %v, want exactly the %v start wait", elapsed, agent.StartWait)
+		}
+		if n := d.started.Load(); n != 1 {
+			t.Fatalf("Start called %d times, want 1", n)
+		}
+		// The last tick coincides with the start wait's end, and select picks
+		// either, so the final re-dial may or may not happen.
+		perWait := int32(agent.StartWait / agent.RedialEvery)
+		if n := d.dials.Load(); n != perWait && n != perWait+1 {
+			t.Fatalf("dialed %d times, want %d or %d", n, perWait, perWait+1)
+		}
+	})
 }
 
 // stoppingAgentDialer is an agent that has decided to stop: its first
@@ -172,25 +213,27 @@ func (d *stoppingAgentDialer) Start(context.Context) error {
 }
 
 func TestPutWaitsOutAStoppingAgentAndStartsANewOne(t *testing.T) {
-	h := newHarness(t)
-	d := &stoppingAgentDialer{lis: h.lis, stoppingDials: 2}
-	c := agent.NewClient(agent.ClientConfig{
-		Dial:      d.Dial,
-		CheckPeer: func(net.Conn) error { return nil },
-		Start:     d.Start,
-	})
-	key := newKey(t, 0x11)
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		d := &stoppingAgentDialer{lis: h.lis, stoppingDials: 2}
+		c := agent.NewClient(agent.ClientConfig{
+			Dial:      d.Dial,
+			CheckPeer: func(net.Conn) error { return nil },
+			Start:     d.Start,
+		})
+		key := newKey(t, 0x11)
 
-	if err := c.Put(context.Background(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	if n := d.started.Load(); n != 1 {
-		t.Fatalf("Start called %d times, want 1", n)
-	}
-	if d.startedEarly.Load() {
-		t.Fatal("Start ran while the stopping agent still held the endpoint")
-	}
-	h.assertKey(vaultA, key)
+		if err := c.Put(context.Background(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
+			t.Fatalf("Put: %v", err)
+		}
+		if n := d.started.Load(); n != 1 {
+			t.Fatalf("Start called %d times, want 1", n)
+		}
+		if d.startedEarly.Load() {
+			t.Fatal("Start ran while the stopping agent still held the endpoint")
+		}
+		h.assertKey(vaultA, key)
+	})
 }
 
 func TestPutReportsStartFailure(t *testing.T) {

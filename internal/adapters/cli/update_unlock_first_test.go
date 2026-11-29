@@ -11,6 +11,8 @@ import (
 // password: each failure costs only the master password, no entry prompt, no
 // second stdin line and no randomness.
 func TestUpdateNewPasswordFailsAfterOnlyTheMasterPassword(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		vault   string // "github", or "missing" for no vault file
@@ -119,6 +121,8 @@ func TestUpdateNewPasswordFailsAfterOnlyTheMasterPassword(t *testing.T) {
 }
 
 func TestUpdateNewPasswordLoadsOnceAndSavesOnce(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		secrets []string

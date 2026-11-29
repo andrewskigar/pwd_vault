@@ -67,6 +67,8 @@ func (r untouchedStdin) Read([]byte) (int, error) {
 }
 
 func TestUnlockPromptedPutsTheVaultKeyWithDefaultTimeouts(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword)
@@ -90,6 +92,8 @@ func TestUnlockPromptedPutsTheVaultKeyWithDefaultTimeouts(t *testing.T) {
 }
 
 func TestUnlockWithPasswordStdinReadsLineOne(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nnot the password\n")
 
@@ -107,6 +111,8 @@ func TestUnlockWithPasswordStdinReadsLineOne(t *testing.T) {
 }
 
 func TestUnlockTimeoutFlagsReachTheAgentAndTheSuccessLine(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		args      []string
 		idle, max time.Duration
@@ -135,6 +141,8 @@ func TestUnlockTimeoutFlagsReachTheAgentAndTheSuccessLine(t *testing.T) {
 }
 
 func TestUnlockAndLockUsageErrorsComeBeforeAnyPromptOrAgentCall(t *testing.T) {
+	t.Parallel()
+
 	const (
 		idleRange = "--idle must be greater than 0 and at most 8h"
 		maxRange  = "--max must be greater than 0 and at most 24h"
@@ -179,6 +187,8 @@ func TestUnlockAndLockUsageErrorsComeBeforeAnyPromptOrAgentCall(t *testing.T) {
 }
 
 func TestUnlockWithAnUnparsableDurationIsAUsageError(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t)
 
@@ -193,6 +203,8 @@ func TestUnlockWithAnUnparsableDurationIsAUsageError(t *testing.T) {
 }
 
 func TestUnlockUpgradesAFormat1VaultAndSaysSo(t *testing.T) {
+	t.Parallel()
+
 	path := v1FixtureVault(t)
 	if v := formatVersion(t, path); v != 1 {
 		t.Fatalf("fixture format = %d, want 1", v)
@@ -221,6 +233,8 @@ func TestUnlockUpgradesAFormat1VaultAndSaysSo(t *testing.T) {
 }
 
 func TestUnlockFailuresSendNothingToTheAgent(t *testing.T) {
+	t.Parallel()
+
 	t.Run("wrong password", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newVaultHarness(t, "wrong master pw")
@@ -249,6 +263,8 @@ func TestUnlockFailuresSendNothingToTheAgent(t *testing.T) {
 }
 
 func TestUnlockReportsAnAgentPutFailure(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 	h.agent.errs[opPut] = errors.New("pipe busy")
@@ -266,6 +282,8 @@ func TestUnlockReportsAnAgentPutFailure(t *testing.T) {
 }
 
 func TestUnlockPrintsTheExposureWarningAsGetDoesBeforeTheSuccessLine(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	get := newVaultHarness(t, masterPassword)
 	get.reportExposure()
@@ -292,6 +310,8 @@ func TestUnlockPrintsTheExposureWarningAsGetDoesBeforeTheSuccessLine(t *testing.
 }
 
 func TestLockLocksEveryVault(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t)
 	h.agent.hold("some vault", randomKey(t))
 
@@ -311,6 +331,8 @@ func TestLockLocksEveryVault(t *testing.T) {
 }
 
 func TestLockReportsAnAgentFailure(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t)
 	h.agent.errs[opLock] = errors.New("the unlock agent endpoint belongs to another user")
 
@@ -326,6 +348,8 @@ func TestLockReportsAnAgentFailure(t *testing.T) {
 }
 
 func TestHiddenAgentSubcommandRunsServeAgent(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		err    error
@@ -365,6 +389,8 @@ func TestHiddenAgentSubcommandRunsServeAgent(t *testing.T) {
 }
 
 func TestRootHelpListsUnlockLockAndNoAgentButNotTheAgentSubcommand(t *testing.T) {
+	t.Parallel()
+
 	h := newVaultHarness(t)
 
 	code := h.run(t, "--help")

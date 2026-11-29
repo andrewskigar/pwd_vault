@@ -34,6 +34,8 @@ func assertExit(t *testing.T, h vaultHarness, code, want int) {
 }
 
 func TestAddNotesStdinReadsTheLineAfterTheEntryPassword(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nentry-pw\nPIN 1234\n")
 
@@ -57,6 +59,8 @@ func TestAddNotesStdinReadsTheLineAfterTheEntryPassword(t *testing.T) {
 }
 
 func TestAddGenerateNotesStdinReadsTheSecondLine(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nrecovery: abcd-efgh\n")
 
@@ -72,6 +76,8 @@ func TestAddGenerateNotesStdinReadsTheSecondLine(t *testing.T) {
 }
 
 func TestAddNotesStdinWithMissingNotesLineStoresEmptyNotes(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		stdin string
@@ -97,6 +103,8 @@ func TestAddNotesStdinWithMissingNotesLineStoresEmptyNotes(t *testing.T) {
 }
 
 func TestUpdateNotesStdinReadsTheSecondLine(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nPIN 1234\n")
 
@@ -113,6 +121,8 @@ func TestUpdateNotesStdinReadsTheSecondLine(t *testing.T) {
 }
 
 func TestUpdateChangePasswordNotesStdinReadsPasswordThenNotes(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nnew-entry-pw\nPIN 1234\n")
 
@@ -129,6 +139,8 @@ func TestUpdateChangePasswordNotesStdinReadsPasswordThenNotes(t *testing.T) {
 }
 
 func TestUpdateNotesStdinWithEmptyOrMissingLineClearsNotes(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		stdin string
@@ -156,6 +168,8 @@ func TestUpdateNotesStdinWithEmptyOrMissingLineClearsNotes(t *testing.T) {
 }
 
 func TestPromptedAddNotesStdinAsksForNotesLastAndWipesThem(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	h := newVaultHarness(t, masterPassword, entryPassword, entryPassword, "PIN 1234")
 	calls := h.countStoreCalls()
@@ -172,6 +186,8 @@ func TestPromptedAddNotesStdinAsksForNotesLastAndWipesThem(t *testing.T) {
 }
 
 func TestPromptedUpdateNotesStdinAsksMasterThenNotesAndWipesThem(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword, "PIN 1234")
 
@@ -190,6 +206,8 @@ func TestPromptedUpdateNotesStdinAsksMasterThenNotesAndWipesThem(t *testing.T) {
 }
 
 func TestNotesWithNotesStdinIsAUsageErrorBeforeAnyAccess(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -223,6 +241,8 @@ func TestNotesWithNotesStdinIsAUsageErrorBeforeAnyAccess(t *testing.T) {
 }
 
 func TestNotesStdinFailsBeforeNotesOnWrongMasterOrMissingEntry(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -255,6 +275,8 @@ func TestNotesStdinFailsBeforeNotesOnWrongMasterOrMissingEntry(t *testing.T) {
 }
 
 func TestNotesStdinWithWrongMasterFromStdinGivesOnlyTheUnlockError(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -280,6 +302,8 @@ func TestNotesStdinWithWrongMasterFromStdinGivesOnlyTheUnlockError(t *testing.T)
 }
 
 func TestNotesPromptFailuresSaveNothing(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		args    []string
@@ -330,6 +354,8 @@ func TestNotesPromptFailuresSaveNothing(t *testing.T) {
 }
 
 func TestEntryHelpWarnsWhichFlagsAreVisibleInTheProcessList(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		command string
 		golden  string

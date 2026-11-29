@@ -50,6 +50,8 @@ func assertNoTempFiles(t *testing.T, dir string) {
 }
 
 func TestSaveThroughSymlinkUpdatesTargetAndKeepsLink(t *testing.T) {
+	t.Parallel()
+
 	target := filepath.Join(t.TempDir(), "real.db")
 	if err := newStore(target).Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
 		t.Fatalf("Create: %v", err)
@@ -80,6 +82,8 @@ func TestSaveThroughSymlinkUpdatesTargetAndKeepsLink(t *testing.T) {
 }
 
 func TestLoadThroughDanglingSymlinkIsVaultNotFound(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	link := filepath.Join(dir, "link.db")
 	symlink(t, filepath.Join(dir, "missing.db"), link)
@@ -92,6 +96,8 @@ func TestLoadThroughDanglingSymlinkIsVaultNotFound(t *testing.T) {
 }
 
 func TestCreateOnDanglingSymlinkIsVaultExistsAndKeepsLink(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "missing.db")
 	link := filepath.Join(dir, "link.db")

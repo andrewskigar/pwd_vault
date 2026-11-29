@@ -77,6 +77,8 @@ func assertContainsEach(t *testing.T, s string, sets ...string) {
 }
 
 func TestGenerateDefaultPrintsTwentyCharacterPassword(t *testing.T) {
+	t.Parallel()
+
 	h := newHarness(rand.Reader)
 
 	code := h.run(t, "generate")
@@ -96,6 +98,8 @@ func TestGenerateDefaultPrintsTwentyCharacterPassword(t *testing.T) {
 }
 
 func TestGenerateWithoutSymbolsAndAmbiguousCharacters(t *testing.T) {
+	t.Parallel()
+
 	h := newHarness(rand.Reader)
 
 	code := h.run(t, "generate", "--length", "32", "--no-symbols", "--no-ambiguous")
@@ -118,6 +122,8 @@ func TestGenerateWithoutSymbolsAndAmbiguousCharacters(t *testing.T) {
 }
 
 func TestGenerateWeakLengthWarnsOnStderr(t *testing.T) {
+	t.Parallel()
+
 	h := newHarness(rand.Reader)
 
 	code := h.run(t, "generate", "--length", "10")
@@ -138,6 +144,8 @@ func TestGenerateWeakLengthWarnsOnStderr(t *testing.T) {
 }
 
 func TestUsageErrorsExitTwo(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -174,6 +182,8 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 }
 
 func TestHelpPrintsUsageToStdout(t *testing.T) {
+	t.Parallel()
+
 	for _, args := range [][]string{{"--help"}, {"generate", "--help"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			h := newHarness(rand.Reader)
@@ -194,6 +204,8 @@ func TestHelpPrintsUsageToStdout(t *testing.T) {
 }
 
 func TestVersionPrintsInjectedVersion(t *testing.T) {
+	t.Parallel()
+
 	h := newHarness(rand.Reader)
 
 	code := h.run(t, "--version")
@@ -207,6 +219,8 @@ func TestVersionPrintsInjectedVersion(t *testing.T) {
 }
 
 func TestGenerateFailingRandomnessExitsOne(t *testing.T) {
+	t.Parallel()
+
 	h := newHarness(failingReader{})
 
 	code := h.run(t, "generate")

@@ -41,6 +41,8 @@ func showGithub(t *testing.T, path string) string {
 }
 
 func TestUpdateChangesGivenFieldsAndBumpsUpdatedTime(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword) // an entry password prompt fails the test
 	h.deps.Clock = func() time.Time { return time.Date(2026, 11, 21, 9, 30, 0, 0, time.UTC) }
@@ -67,6 +69,8 @@ func TestUpdateChangesGivenFieldsAndBumpsUpdatedTime(t *testing.T) {
 }
 
 func TestUpdateChangePasswordPrompted(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword, "new-entry-pw", "new-entry-pw")
 
@@ -89,6 +93,8 @@ func TestUpdateChangePasswordPrompted(t *testing.T) {
 }
 
 func TestUpdateChangePasswordFromStdinSecondLine(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nnewpw\n")
 
@@ -104,6 +110,8 @@ func TestUpdateChangePasswordFromStdinSecondLine(t *testing.T) {
 }
 
 func TestUpdateGenerateStoresNewPasswordWithoutPrintingIt(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 
@@ -139,6 +147,8 @@ func TestUpdateGenerateStoresNewPasswordWithoutPrintingIt(t *testing.T) {
 }
 
 func TestUpdateUsageErrorsBeforeAnyPrompt(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -173,6 +183,8 @@ func TestUpdateUsageErrorsBeforeAnyPrompt(t *testing.T) {
 }
 
 func TestUpdateMissingEntryLeavesVaultUnchanged(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword)
@@ -184,6 +196,8 @@ func TestUpdateMissingEntryLeavesVaultUnchanged(t *testing.T) {
 }
 
 func TestUpdateMatchesNameCaseInsensitivelyAndKeepsStoredCase(t *testing.T) {
+	t.Parallel()
+
 	path := vaultWithGithub(t)
 	h := newVaultHarness(t, masterPassword)
 

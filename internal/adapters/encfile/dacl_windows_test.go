@@ -47,6 +47,8 @@ func exposureACL(t *testing.T, entries ...windows.EXPLICIT_ACCESS) *windows.ACL 
 }
 
 func TestDACLExposes(t *testing.T) {
+	t.Parallel()
+
 	user := exposureUser(t)
 	system := exposureSID(t, windows.WinLocalSystemSid)
 	admins := exposureSID(t, windows.WinBuiltinAdministratorsSid)

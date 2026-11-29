@@ -13,6 +13,8 @@ import (
 // is tested directly with fake readers; the TTY wrapper is verified by hand.
 
 func TestReadSecretLineReturnsTheBytesBeforeTheLineEnd(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		input string
@@ -46,6 +48,8 @@ func TestReadSecretLineReturnsTheBytesBeforeTheLineEnd(t *testing.T) {
 }
 
 func TestReadSecretLineStopsAtTheLineEnd(t *testing.T) {
+	t.Parallel()
+
 	r := strings.NewReader("first\rsecond\r")
 
 	if _, err := readSecretLine(r, nil); err != nil {
@@ -59,6 +63,8 @@ func TestReadSecretLineStopsAtTheLineEnd(t *testing.T) {
 }
 
 func TestReadSecretLineInterruptWipesTheBuffer(t *testing.T) {
+	t.Parallel()
+
 	buf := make([]byte, 0, 16)
 
 	got, err := readSecretLine(strings.NewReader("ab\x03cd\r"), buf)
@@ -75,6 +81,8 @@ func TestReadSecretLineInterruptWipesTheBuffer(t *testing.T) {
 }
 
 func TestReadSecretLineWipesOutgrownAndDeletedBytes(t *testing.T) {
+	t.Parallel()
+
 	buf := make([]byte, 0, 4)
 
 	got, err := readSecretLine(strings.NewReader("abcdx\x7fefgh\r"), buf)
@@ -91,6 +99,8 @@ func TestReadSecretLineWipesOutgrownAndDeletedBytes(t *testing.T) {
 }
 
 func TestReadSecretLineEndOfInputIsEOF(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		input string
@@ -119,6 +129,8 @@ func TestReadSecretLineEndOfInputIsEOF(t *testing.T) {
 }
 
 func TestReadSecretLineReadErrorWipesTheBuffer(t *testing.T) {
+	t.Parallel()
+
 	injected := errors.New("injected read failure")
 	buf := make([]byte, 0, 16)
 	r := io.MultiReader(strings.NewReader("secret"), iotest.ErrReader(injected))

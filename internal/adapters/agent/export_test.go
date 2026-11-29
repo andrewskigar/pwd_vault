@@ -18,3 +18,10 @@ func HeldKeys(s *Server) map[string][]byte {
 	}
 	return held
 }
+
+// StartWait and RedialEvery are how long Put waits for a freshly started
+// agent and how often it re-dials meanwhile.
+const (
+	StartWait   = startWait
+	RedialEvery = redialEvery
+)

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -80,19 +81,23 @@ func TestWatchTerminationCleansUpThenExits(t *testing.T) {
 }
 
 func TestWatchTerminationIgnoresSignalsAfterStop(t *testing.T) {
-	log := newEventLog()
-	sigs := make(chan os.Signal, 1)
-	stop := watchTermination(sigs, log.cleanup, log.exit)
+	synctest.Test(t, func(t *testing.T) {
+		log := newEventLog()
+		sigs := make(chan os.Signal, 1)
+		stop := watchTermination(sigs, log.cleanup, log.exit)
 
-	stop()
-	sigs <- syscall.SIGTERM
+		stop()
+		sigs <- syscall.SIGTERM
 
-	// stop waits for the watcher to finish, so nothing can be listening any
-	// more; the pause only gives a broken watcher time to show up.
-	time.Sleep(50 * time.Millisecond)
-	if got := log.snapshot(); len(got) != 0 {
-		t.Fatalf("events after stop = %v, want none", got)
-	}
+		// stop waits for the watcher to finish, so nothing can be listening
+		// any more. Wait returns once every goroutine in the bubble is
+		// blocked, so a broken watcher that still runs has handled the
+		// signal by then, with no guessed pause.
+		synctest.Wait()
+		if got := log.snapshot(); len(got) != 0 {
+			t.Fatalf("events after stop = %v, want none", got)
+		}
+	})
 }
 
 func TestSignalExitCode(t *testing.T) {

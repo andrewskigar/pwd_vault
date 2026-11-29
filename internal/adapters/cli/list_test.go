@@ -32,6 +32,8 @@ func vaultForListing(t *testing.T) string {
 }
 
 func TestListShowsTableSortedByNameWithoutPasswords(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		args   []string
@@ -66,6 +68,8 @@ func TestListShowsTableSortedByNameWithoutPasswords(t *testing.T) {
 }
 
 func TestListWithNothingToShowReportsNoEntriesOnStderr(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		vault func(t *testing.T) string
@@ -96,6 +100,8 @@ func TestListWithNothingToShowReportsNoEntriesOnStderr(t *testing.T) {
 }
 
 func TestListDoesNotModifyVaultFile(t *testing.T) {
+	t.Parallel()
+
 	path := vaultForListing(t)
 	before := readFile(t, path)
 	infoBefore, err := os.Stat(path)

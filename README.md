@@ -166,6 +166,22 @@ In short:
 
 ## Install
 
+Release binaries for Linux, macOS, Windows and FreeBSD (amd64 and arm64)
+are on the GitHub releases page. Before you trust one with your passwords,
+check it:
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+gh attestation verify save_pwd_v1.2.3_linux_amd64 --repo andrewskigar/pwd_vault
+```
+
+The attestation proves the file was built by this repository's release
+workflow from the tagged commit. The builds are also reproducible: from a
+clean checkout of the tag, `scripts/build-release.sh v1.2.3 dist` with the
+toolchain `go.mod` names gives byte-identical files, so `dist/SHA256SUMS`
+matches the published one. Each release also carries a CycloneDX SBOM
+(`save_pwd_<version>.cdx.json`).
+
 From a clone of this repository:
 
 ```sh

@@ -39,6 +39,8 @@ func assertInvalidText(t *testing.T, h vaultHarness, code int, wantInStderr stri
 }
 
 func TestAddRejectsAnInvalidUTF8EntryPasswordFromStdin(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t).withStdin(masterPassword + "\n" + invalidText("\xff\xfe") + "\n")
@@ -50,6 +52,8 @@ func TestAddRejectsAnInvalidUTF8EntryPasswordFromStdin(t *testing.T) {
 }
 
 func TestAddRejectsAnInvalidUTF8PromptedEntryPasswordAndWipesIt(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword, invalidText("\xff"), invalidText("\xff"))
@@ -62,6 +66,8 @@ func TestAddRejectsAnInvalidUTF8PromptedEntryPasswordAndWipesIt(t *testing.T) {
 }
 
 func TestAddRejectsInvalidUTF8NotesFromStdin(t *testing.T) {
+	t.Parallel()
+
 	path := newVault(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t).withStdin(masterPassword + "\nentry-pw\n" + invalidText("\xc3") + "\n")
@@ -73,6 +79,8 @@ func TestAddRejectsInvalidUTF8NotesFromStdin(t *testing.T) {
 }
 
 func TestInvalidUTF8TextFlagsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		args []string
@@ -106,6 +114,8 @@ func TestInvalidUTF8TextFlagsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
 }
 
 func TestUpdateRejectsInvalidUTF8PasswordOrNotesFromStdin(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		stdin string
@@ -146,6 +156,8 @@ func TestUpdateRejectsInvalidUTF8PasswordOrNotesFromStdin(t *testing.T) {
 }
 
 func TestNULBytesInPasswordAndNotesAreStoredExactly(t *testing.T) {
+	t.Parallel()
+
 	t.Run("add", func(t *testing.T) {
 		path := newVault(t)
 		h := newVaultHarness(t).withStdin(masterPassword + "\nab\x00cd\nn\x00n\n")
@@ -178,6 +190,8 @@ func TestNULBytesInPasswordAndNotesAreStoredExactly(t *testing.T) {
 }
 
 func TestNonASCIITextFieldsAreStoredUnchanged(t *testing.T) {
+	t.Parallel()
+
 	const (
 		password = "pässwörd-日本"
 		username = "ålice-日本"
@@ -209,6 +223,8 @@ func TestNonASCIITextFieldsAreStoredUnchanged(t *testing.T) {
 // TestVaultStoredByTheOldBehaviourStillOpens writes, through the real store,
 // what the bug left in vaults: U+FFFD where the invalid bytes were.
 func TestVaultStoredByTheOldBehaviourStillOpens(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "v.db")
 	name, err := domain.NewName("bank")
 	if err != nil {

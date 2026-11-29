@@ -58,6 +58,8 @@ func coreImportViolation(path string) string {
 }
 
 func TestCoreImportRule(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		path string
 		want bool
@@ -88,6 +90,8 @@ func TestCoreImportRule(t *testing.T) {
 }
 
 func TestCorePackagesRespectImportRule(t *testing.T) {
+	t.Parallel()
+
 	for _, file := range goFiles(t, internalRoot) {
 		if isUnderAdapters(file) {
 			continue
@@ -107,6 +111,8 @@ func TestCorePackagesRespectImportRule(t *testing.T) {
 
 // Dependencies are wired explicitly in main, so no package may rely on init().
 func TestNoInitFunctions(t *testing.T) {
+	t.Parallel()
+
 	for _, file := range goFiles(t, repoRootDir) {
 		f := parseFile(t, file, parser.SkipObjectResolution)
 		for _, decl := range f.Decls {
