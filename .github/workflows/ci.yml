@@ -1,0 +1,172 @@
+# CI for save_pwd. Much of the code is build-tagged per OS (crash-dump
+# hardening, peer credentials, the agent transport, file ACLs, clipboard), so
+# every supported OS runs the real tests, and the rest are at least
+# type-checked. Tool versions match ADR-0003 and are built with the module's
+# own toolchain, because prebuilt linters cannot read go1.27 export data.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * *" # nightly long fuzz run
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: "Time per fuzz target (Go duration)"
+        default: "10m"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.10.0
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            race: true
+          - os: macos-latest
+            race: true
+          # The race detector needs cgo; keep the Windows job toolchain-only.
+          - os: windows-latest
+            race: false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: build
+        run: go build -trimpath ./...
+      - name: vet
+        run: go vet ./...
+      - name: test
+        if: ${{ !matrix.race }}
+        run: go test -count=1 ./...
+      - name: test (race)
+        if: ${{ matrix.race }}
+        run: go test -count=1 -race ./...
+
+  freebsd:
+    name: test (freebsd)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          prepare: pkg install -y go
+          # The packaged go only bootstraps: GOTOOLCHAIN=auto fetches the
+          # toolchain go.mod names.
+          run: |
+            export GOTOOLCHAIN=auto
+            go version
+            go vet ./...
+            go test -count=1 ./...
+
+  cross:
+    name: typecheck (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Stub agent: no unlock agent on these.
+          - { goos: openbsd, goarch: amd64 }
+          - { goos: netbsd, goarch: amd64 }
+          # Other architectures of supported OSes: struct layouts and
+          # syscall argument sizes differ (Rlimit, Xucred, 32-bit ints).
+          - { goos: linux, goarch: "386" }
+          - { goos: linux, goarch: arm64 }
+          - { goos: freebsd, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+          - { goos: windows, goarch: "386" }
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go build -trimpath ./...
+      # vet type-checks the test files too, which build alone does not.
+      - run: go vet ./...
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: install golangci-lint
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
+      - name: golangci-lint (linux)
+        run: golangci-lint run
+      - name: golangci-lint (windows)
+        run: GOOS=windows golangci-lint run
+      - name: golangci-lint (darwin)
+        run: GOOS=darwin golangci-lint run
+
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}
+      # Source mode; ADR-0003 documents the binary-mode fallback for a
+      # toolchain bump that breaks it.
+      - run: govulncheck ./...
+
+  fuzz:
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pkg: ./internal/adapters/encfile, target: FuzzOpen }
+          - { pkg: ./internal/adapters/encfile, target: FuzzTamperedFileIsRefused }
+          - { pkg: ./internal/adapters/encfile, target: FuzzDecodeVault }
+          - { pkg: ./internal/adapters/agent, target: FuzzReadFrame }
+          - { pkg: ./internal/adapters/agent, target: FuzzDecodeRequest }
+          - { pkg: ./internal/adapters/agent, target: FuzzDecodeAnswer }
+          - { pkg: ./internal/adapters/cli, target: FuzzReadSecretLine }
+          - { pkg: ./internal/adapters/cli, target: FuzzShellQuote }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      # Short on every push and PR, long on the nightly schedule. The seed
+      # corpora already run in the test job.
+      - name: fuzz
+        env:
+          FUZZTIME: ${{ github.event_name == 'schedule' && '10m' || inputs.fuzztime || '30s' }}
+        run: go test -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime "$FUZZTIME" ${{ matrix.pkg }}
+      # A finding lands in the package's testdata/fuzz; commit it as a
+      # regression seed once fixed.
+      - name: upload failing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: ${{ matrix.pkg }}/testdata/fuzz/${{ matrix.target }}/

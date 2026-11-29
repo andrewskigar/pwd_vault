@@ -105,6 +105,15 @@ func TestNewEntryInvariants(t *testing.T) {
 		{name: "zero created", mutate: func(f *domain.EntryFields) { f.CreatedAt = time.Time{} }},
 		{name: "zero updated", mutate: func(f *domain.EntryFields) { f.UpdatedAt = time.Time{} }},
 		{name: "updated before created", mutate: func(f *domain.EntryFields) { f.UpdatedAt = f.CreatedAt.Add(-time.Second) }},
+		// An offset can push a year-9999 local time into UTC year 10000, which
+		// the vault's timestamps cannot store: such an entry could load but
+		// never be saved again.
+		{name: "updated after year 9999 UTC", mutate: func(f *domain.EntryFields) {
+			f.UpdatedAt = time.Date(9999, 12, 31, 23, 0, 0, 0, time.FixedZone("", -5*3600))
+		}},
+		{name: "created before year 0 UTC", mutate: func(f *domain.EntryFields) {
+			f.CreatedAt = time.Date(0, 1, 1, 0, 30, 0, 0, time.FixedZone("", 3600))
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -956,6 +956,20 @@ golangci-lint run
 govulncheck ./...
 ```
 
+- Fuzz targets cover the inputs save_pwd trusts least: the vault file
+  (`FuzzOpen`, `FuzzTamperedFileIsRefused`, `FuzzDecodeVault` in
+  `internal/adapters/encfile`), the agent protocol (`FuzzReadFrame`,
+  `FuzzDecodeRequest`, `FuzzDecodeAnswer` in `internal/adapters/agent`), the
+  raw-mode secret prompt and the shell quoting of the `view it with` hint
+  (`FuzzReadSecretLine`, `FuzzShellQuote` in `internal/adapters/cli`). Their
+  seeds run with `go test ./...`; explore with, for example,
+  `go test -run '^$' -fuzz '^FuzzOpen$' -fuzztime 1m ./internal/adapters/encfile`.
+  Commit any input it finds (under the package's `testdata/fuzz/`) with the
+  fix, as a regression seed.
+- CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on
+  Linux and macOS (with `-race`), Windows and FreeBSD, type-checks OpenBSD,
+  NetBSD and other architectures, lints for Linux, Windows and macOS, runs
+  govulncheck, and fuzzes each target for 30 s per push (10 min nightly).
 - Lint uses golangci-lint v2 with [.golangci.yml](.golangci.yml): errcheck,
   govet, ineffassign, staticcheck and unused, with gofmt as the formatter.
 - If `govulncheck ./...` cannot load packages after a toolchain bump, use the

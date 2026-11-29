@@ -51,10 +51,21 @@ func (f EntryFields) validate() error {
 		return fmt.Errorf("notes must be at most %d bytes: %w", maxNotesBytes, ErrInvalid)
 	case f.CreatedAt.IsZero() || f.UpdatedAt.IsZero():
 		return fmt.Errorf("created and updated times are required: %w", ErrInvalid)
+	case !storableTime(f.CreatedAt) || !storableTime(f.UpdatedAt):
+		return fmt.Errorf("created and updated times must fall in the years 0 to 9999 UTC: %w", ErrInvalid)
 	case f.UpdatedAt.Before(f.CreatedAt):
 		return fmt.Errorf("updated time must not precede created time: %w", ErrInvalid)
 	}
 	return CheckEntryText(f.Username, f.URL, f.Notes)
+}
+
+// storableTime reports whether t's UTC year fits an RFC 3339 timestamp, the
+// form a stored vault keeps times in. Without it an offset could push a
+// decoded time into UTC year 10000 or -1: the entry would load, but no save
+// could ever encode it again.
+func storableTime(t time.Time) bool {
+	y := t.UTC().Year()
+	return y >= 0 && y <= 9999
 }
 
 // CheckEntryText applies CheckText to an entry's free-text fields. Adapters
