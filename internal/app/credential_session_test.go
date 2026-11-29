@@ -199,40 +199,6 @@ func TestRefusedChangeMasterNeverRekeys(t *testing.T) {
 	}
 }
 
-func TestRewriteSavesOnceWithTheSessionCredentialAndKeepsTheEntries(t *testing.T) {
-	t.Parallel()
-
-	for _, o := range openers(t) {
-		t.Run(o.name, func(t *testing.T) {
-			_, sess, store := openedWith(t, o.credential)
-
-			if err := sess.Rewrite(t.Context()); err != nil {
-				t.Fatalf("Rewrite: %v", err)
-			}
-
-			assertSavedWith(t, store, o.recorded)
-			entries := store.vault.Entries()
-			if len(entries) != 1 || entries[0].Name().String() != "GitHub" || entries[0].Username() != "alice" ||
-				entries[0].Password().Reveal() != "entry pw" {
-				t.Fatalf("saved vault = %d entries, want only the unchanged GitHub entry", len(entries))
-			}
-		})
-	}
-}
-
-func TestRewriteFailureIsTheWrappedSaveError(t *testing.T) {
-	t.Parallel()
-
-	_, sess, store := openedSession(t)
-	store.saveErr = app.ErrVaultChanged
-
-	err := sess.Rewrite(t.Context())
-
-	if want := "save vault: " + app.ErrVaultChanged.Error(); !errors.Is(err, app.ErrVaultChanged) || err.Error() != want {
-		t.Fatalf("Rewrite error = %v, want %q", err, want)
-	}
-}
-
 func TestSessionListFiltersAndSortsWithoutTouchingTheStore(t *testing.T) {
 	t.Parallel()
 

@@ -70,11 +70,6 @@ func (s *Session) List(f ListFilter) []domain.Entry {
 	return matches
 }
 
-// Rewrite saves the vault unchanged, once, with the session's credential.
-func (s *Session) Rewrite(ctx context.Context) error {
-	return s.save(ctx)
-}
-
 // Find returns the entry named n, ignoring case, or domain.ErrNotFound. It
 // never touches the store.
 func (s *Session) Find(n domain.Name) (domain.Entry, error) {

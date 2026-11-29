@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,10 +12,6 @@ import (
 
 func unlockedLine(path, idle, max string) string {
 	return "Unlocked vault at " + path + "; it locks after " + idle + " idle or " + max + " at most.\n"
-}
-
-func upgradeNote(path string) string {
-	return "save_pwd: note: upgraded vault at " + path + " to format 2; older save_pwd versions cannot open it\n"
 }
 
 // putCall is the Put the CLI should make for vault.
@@ -33,28 +28,6 @@ func putKey(t *testing.T, a *fakeAgent, vault string) []byte {
 		t.Fatalf("the agent holds no key for %s (calls %+v)", vault, a.calls)
 	}
 	return key
-}
-
-// formatVersion reads the big-endian format version at offset 8.
-func formatVersion(t *testing.T, path string) int {
-	t.Helper()
-	raw := readFile(t, path)
-	return int(raw[8])<<8 | int(raw[9])
-}
-
-// v1FixtureVault copies the committed format 1 vault (base-commit code,
-// cheapParams, masterPassword, the github entry) into a temp dir.
-func v1FixtureVault(t *testing.T) string {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "v1_vault.db"))
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	path := filepath.Join(t.TempDir(), "v1.db")
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatalf("copy fixture: %v", err)
-	}
-	return path
 }
 
 // untouchedStdin fails the test on any read: usage errors must come before
@@ -200,36 +173,6 @@ func TestUnlockWithAnUnparsableDurationIsAUsageError(t *testing.T) {
 	}
 	assertPrompts(t, h)
 	assertAgentCalls(t, h.agent)
-}
-
-func TestUnlockUpgradesAFormat1VaultAndSaysSo(t *testing.T) {
-	t.Parallel()
-
-	path := v1FixtureVault(t)
-	if v := formatVersion(t, path); v != 1 {
-		t.Fatalf("fixture format = %d, want 1", v)
-	}
-	h := newVaultHarness(t, masterPassword)
-
-	code := h.run(t, "--vault", path, "unlock")
-
-	assertExit(t, h, code, 0)
-	if got, want := h.stderr.String(), upgradeNote(path); got != want {
-		t.Fatalf("stderr = %q, want %q", got, want)
-	}
-	if got, want := h.stdout.String(), unlockedLine(path, "15m", "8h"); got != want {
-		t.Fatalf("stdout = %q, want %q", got, want)
-	}
-	if v := formatVersion(t, path); v != 2 {
-		t.Fatalf("format after unlock = %d, want 2", v)
-	}
-	if err := opensWithKey(t, path, putKey(t, h.agent, path)); err != nil {
-		t.Fatalf("the put key does not open the upgraded vault: %v", err)
-	}
-	get := getGithubAs(t, path, masterPassword)
-	if !strings.Contains(get.stdout.String(), "Password: "+entryPassword+"\n") {
-		t.Fatalf("get after the upgrade = %q, want the github entry", get.stdout.String())
-	}
 }
 
 func TestUnlockFailuresSendNothingToTheAgent(t *testing.T) {

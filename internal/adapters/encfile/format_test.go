@@ -282,14 +282,6 @@ func TestKeySaveIsRefusedWithoutTheLoadedKeyOfAFormat2File(t *testing.T) {
 			}
 			return store, app.KeyCredential(someVaultKey(t))
 		}},
-		{name: "the loaded key after a format 1 load", setup: func(t *testing.T) (*Store, app.Credential) {
-			store, _ := v1Vault(t)
-			_, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
-			if err != nil {
-				t.Fatalf("Load: %v", err)
-			}
-			return store, app.KeyCredential(loaded)
-		}},
 		{name: "the vault's key on a store that never loaded", setup: func(t *testing.T) (*Store, app.Credential) {
 			path, _, key := v2Vault(t)
 			return New(path, cheapCost), keyCredential(t, key)
@@ -399,94 +391,6 @@ func TestRekeyWritesANewVaultKey(t *testing.T) {
 	assertUnlockError(t, path, app.MasterCredential(firstPassword()))
 	if !bytes.Equal(loaded.Bytes(), make([]byte, app.VaultKeySize)) {
 		t.Fatal("the key Load returned was not zeroed")
-	}
-}
-
-func TestFormat1FileOpensWithTheMasterPasswordAndIsLegacy(t *testing.T) {
-	t.Parallel()
-
-	store, _ := v1Vault(t)
-
-	v, key, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
-
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	entries := v.Entries()
-	if len(entries) != 1 || entries[0].Name().String() != "github" || entries[0].Password().Reveal() != "s3cret" {
-		t.Fatalf("loaded entries = %+v, want github with its password", entries)
-	}
-	if len(key.Bytes()) != app.VaultKeySize {
-		t.Fatalf("key is %d bytes, want %d", len(key.Bytes()), app.VaultKeySize)
-	}
-	if !store.Legacy() {
-		t.Fatal("Legacy() = false after a format 1 Load")
-	}
-}
-
-func TestFormat1FileRefusesAVaultKeyWithoutRunningTheKDF(t *testing.T) {
-	t.Parallel()
-
-	store, _ := v1Vault(t)
-	kdf := &countingKDF{}
-	store.derive = kdf.derive
-
-	_, _, err := store.Load(t.Context(), app.KeyCredential(someVaultKey(t)))
-
-	if !errors.Is(err, app.ErrUnlock) || kdf.calls != 0 {
-		t.Fatalf("Load error = %v with %d KDF runs, want app.ErrUnlock and none", err, kdf.calls)
-	}
-}
-
-func TestMasterSaveAfterAFormat1LoadWritesFormat2(t *testing.T) {
-	t.Parallel()
-
-	store, _ := v1Vault(t)
-	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	key := bytes.Clone(loaded.Bytes())
-
-	if err := store.Save(t.Context(), app.MasterCredential(firstPassword()), v); err != nil {
-		t.Fatalf("Save: %v", err)
-	}
-
-	raw := mustRead(t, store.path)
-	if got := binary.BigEndian.Uint16(raw[8:10]); got != 2 || len(raw) < 134+16 {
-		t.Fatalf("saved format %d in %d bytes, want format 2 in at least 150", got, len(raw))
-	}
-	if store.Legacy() {
-		t.Error("Legacy() = true after the upgrade")
-	}
-	assertLoads(t, store.path, keyCredential(t, key))
-	assertLoads(t, store.path, app.MasterCredential(firstPassword()))
-}
-
-func TestLegacyIsTrueOnlyAfterASuccessfulFormat1Load(t *testing.T) {
-	t.Parallel()
-
-	store, _ := v1Vault(t)
-	if store.Legacy() {
-		t.Fatal("Legacy() = true before any Load")
-	}
-	if _, _, err := store.Load(t.Context(), app.MasterCredential(firstPassword())); err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if _, _, err := store.Load(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("wrong")))); !errors.Is(err, app.ErrUnlock) {
-		t.Fatalf("wrong-password Load error = %v, want app.ErrUnlock", err)
-	}
-	if store.Legacy() {
-		t.Fatal("Legacy() = true after a failed Load")
-	}
-
-	path, _, _ := v2Vault(t)
-	modern := New(path, cheapCost)
-	if _, _, err := modern.Load(t.Context(), app.MasterCredential(firstPassword())); err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if modern.Legacy() {
-		t.Fatal("Legacy() = true after a format 2 Load")
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"save_pwd/internal/app"
+	"save_pwd/internal/domain"
 )
 
 // errNoPromptInCompletion stops Unlock from asking: completion runs inside
@@ -40,7 +41,7 @@ func entryNameCompletion(d Deps, locator vaultLocator, secrets *secretSource) co
 			return nil, directive
 		}
 		defer sess.Wipe()
-		prefix := strings.ToLower(toComplete)
+		prefix := domain.Fold(toComplete)
 		var names []cobra.Completion
 		for _, e := range sess.List(app.ListFilter{}) {
 			if strings.HasPrefix(e.Name().Key(), prefix) {

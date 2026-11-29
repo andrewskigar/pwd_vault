@@ -119,9 +119,9 @@ func (f ListFilter) matches(e domain.Entry) bool {
 	if f.Query == "" {
 		return true
 	}
-	q := strings.ToLower(f.Query)
+	q := domain.Fold(f.Query)
 	for _, field := range []string{e.Name().Key(), e.Username(), e.URL()} {
-		if strings.Contains(strings.ToLower(field), q) {
+		if strings.Contains(domain.Fold(field), q) {
 			return true
 		}
 	}

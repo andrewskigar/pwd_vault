@@ -11,3 +11,11 @@ go.sum    text eol=lf
 .gitignore text eol=lf
 **/testdata/** text eol=lf
 *.db      binary
+
+# The AI Software Factory tooling, installed once per agent harness. GitHub
+# collapses these in diffs; scripts/check-agent-tooling.sh keeps the copies
+# in sync.
+.agents/** linguist-generated=true
+.claude/agents/** linguist-generated=true
+.claude/skills/** linguist-generated=true
+.pi/** linguist-generated=true

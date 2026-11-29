@@ -7,17 +7,15 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
-// File format, big-endian (ADR-0002, ADR-0005). Format 1 has a 62-byte header
-// and encrypts the payload under the key derived from the master password,
-// with the whole header as associated data; it is read, never written.
-// Format 2 has a 134-byte header and encrypts the payload under a random
-// vault key, which the derived key wraps: the wrap's associated data is
-// bytes [0,62), the payload's the whole header.
+// File format, big-endian (ADR-0002, ADR-0005): a 134-byte header, then the
+// payload encrypted under a random vault key, which a key derived from the
+// master password wraps. The wrap's associated data is bytes [0,62) of the
+// header, the payload's the whole header. This is the only format: a file
+// with any other version is the uniform unlock error.
 const (
 	magic = "SAVE_PWD"
 
-	formatV1       uint16 = 1
-	formatV2       uint16 = 2
+	formatVersion  uint16 = 2
 	unlockPassword byte   = 1
 	kdfArgon2id    byte   = 1
 	aeadXChaCha    byte   = 1
@@ -39,12 +37,9 @@ const (
 	offWrappedKey   = 62
 	offPayloadNonce = 110
 
-	headerSizeV1 = 62
-	headerSize   = 134
-
-	minFileSizeV1 = headerSizeV1 + chacha20poly1305.Overhead
-	minFileSize   = headerSize + chacha20poly1305.Overhead
-	maxFileSize   = 64 << 20
+	headerSize  = 134
+	minFileSize = headerSize + chacha20poly1305.Overhead
+	maxFileSize = 64 << 20
 )
 
 // Bounds on header params accepted for decryption, so a forged header cannot
@@ -56,11 +51,9 @@ const (
 	minThreads, maxThreads     = 1, 16
 )
 
-// header is a decoded file header. nonce, at offset 38, seals the payload in
-// format 1 and the wrapped vault key in format 2; wrappedKey and payloadNonce
-// exist only in format 2.
+// header is a decoded file header. nonce, at offset 38, seals the wrapped
+// vault key; payloadNonce seals the payload.
 type header struct {
-	version      uint16
 	params       Params
 	salt         [saltSize]byte
 	nonce        [nonceSize]byte
@@ -68,12 +61,11 @@ type header struct {
 	payloadNonce [nonceSize]byte
 }
 
-// encode writes h as a format 2 header, whatever version it was decoded
-// from: format 1 is never written.
+// encode writes h as a header.
 func (h header) encode() []byte {
 	b := make([]byte, headerSize)
 	copy(b, magic)
-	binary.BigEndian.PutUint16(b[offVersion:], formatV2)
+	binary.BigEndian.PutUint16(b[offVersion:], formatVersion)
 	b[offUnlock] = unlockPassword
 	b[offKDF] = kdfArgon2id
 	binary.BigEndian.PutUint32(b[offTime:], h.params.Time)
@@ -90,30 +82,23 @@ func (h header) encode() []byte {
 // decodeHeader reports false for anything this version cannot open, before
 // any KDF runs; callers turn that into the generic unlock error.
 func decodeHeader(b []byte) (header, bool) {
-	if len(b) < headerSizeV1 || !bytes.Equal(b[:len(magic)], []byte(magic)) {
+	if len(b) < headerSize || !bytes.Equal(b[:len(magic)], []byte(magic)) {
 		return header{}, false
 	}
-	h := header{version: binary.BigEndian.Uint16(b[offVersion:])}
-	if (h.version != formatV1 && h.version != formatV2) ||
+	if binary.BigEndian.Uint16(b[offVersion:]) != formatVersion ||
 		b[offUnlock] != unlockPassword || b[offKDF] != kdfArgon2id || b[offAEAD] != aeadXChaCha {
 		return header{}, false
 	}
-	h.params = Params{
+	h := header{params: Params{
 		Time:      binary.BigEndian.Uint32(b[offTime:]),
 		MemoryKiB: binary.BigEndian.Uint32(b[offMemory:]),
 		Threads:   b[offThreads],
-	}
+	}}
 	if !h.params.withinBounds() {
 		return header{}, false
 	}
 	copy(h.salt[:], b[offSalt:offSalt+saltSize])
 	copy(h.nonce[:], b[offNonce:offNonce+nonceSize])
-	if h.version == formatV1 {
-		return h, true
-	}
-	if len(b) < headerSize {
-		return header{}, false
-	}
 	copy(h.wrappedKey[:], b[offWrappedKey:offPayloadNonce])
 	copy(h.payloadNonce[:], b[offPayloadNonce:headerSize])
 	return h, true

@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -20,11 +19,6 @@ const (
 	defaultIdle = 15 * time.Minute
 	defaultMax  = 8 * time.Hour
 )
-
-// legacyReporter is the optional store capability unlock asks after opening:
-// Legacy is true only after a successful Load of a format 1 vault, which a
-// vault key cannot open until it is saved once as format 2.
-type legacyReporter interface{ Legacy() bool }
 
 type unlockOptions struct {
 	idle time.Duration
@@ -78,19 +72,14 @@ func (o unlockOptions) check() error {
 	return nil
 }
 
-// runUnlock opens the vault with mp, upgrades a format 1 file so the key can
-// open it, and hands the vault key to the agent. The session key is wiped
-// when it returns; the agent keeps its own copy.
+// runUnlock opens the vault with mp and hands the vault key to the agent. The
+// session key is wiped when it returns; the agent keeps its own copy.
 func runUnlock(ctx context.Context, d Deps, path string, mp app.MasterPassword, opts unlockOptions) error {
-	store := d.NewStore(path)
-	sess, err := warnedService(d, store, path).Open(ctx, app.MasterCredential(mp))
+	sess, err := vaultService(d, path).Open(ctx, app.MasterCredential(mp))
 	if err != nil {
 		return vaultFailure(err, path)
 	}
 	defer sess.Wipe()
-	if err := upgradeLegacy(ctx, d.Streams.Err, store, sess, path); err != nil {
-		return err
-	}
 	index, err := agentPath(path)
 	if err != nil {
 		return fmt.Errorf("resolve vault path: %w", err)
@@ -100,21 +89,6 @@ func runUnlock(ctx context.Context, d Deps, path string, mp app.MasterPassword, 
 	}
 	return printResult(d.Streams.Out, "Unlocked vault at %s; it locks after %s idle or %s at most.\n",
 		path, shortDuration(opts.idle), shortDuration(opts.max))
-}
-
-// upgradeLegacy rewrites a format 1 vault as format 2 and says so on w. A
-// format 1 file has no vault key, so the key unlock hands over could never
-// open it otherwise. The upgrade stays in place even if the agent then fails.
-func upgradeLegacy(ctx context.Context, w io.Writer, store app.VaultStore, sess *app.Session, path string) error {
-	reporter, ok := store.(legacyReporter)
-	if !ok || !reporter.Legacy() {
-		return nil
-	}
-	if err := sess.Rewrite(ctx); err != nil {
-		return vaultFailure(err, path)
-	}
-	fmt.Fprintf(w, "%s: note: upgraded vault at %s to format 2; older save_pwd versions cannot open it\n", programName, path)
-	return nil
 }
 
 // shortDuration prints d without zero units: 15m, 8h, 1h30m, 45s, where

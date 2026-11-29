@@ -58,13 +58,10 @@ type Store struct {
 	// keeps and encrypts every save under; nil until then. Wiping the handed
 	// out buffer wipes this one, which ends the store's saves.
 	key []byte
-	// envelope is the format 2 header of the last file this store loaded or
-	// saved, whose params, salt and wrapped key a key save keeps byte for
-	// byte; nil until then and after a format 1 Load.
+	// envelope is the header of the last file this store loaded or saved,
+	// whose params, salt and wrapped key a key save keeps byte for byte; nil
+	// until then.
 	envelope *header
-	// legacy records that the last Load opened a format 1 file no save has
-	// upgraded since.
-	legacy bool
 }
 
 // New returns a store for path that encrypts with p.
@@ -131,9 +128,9 @@ func (s *Store) makeDir() error {
 // payload nonce, and atomically replaces the vault file:
 //   - with a master password it re-wraps that key under a fresh salt and wrap
 //     nonce and the store's params, drawing a new key when the store never
-//     loaded; this also upgrades a format 1 file;
-//   - with a vault key, which must be the loaded key of a format 2 file, it
-//     keeps the stored envelope byte for byte and runs no KDF.
+//     loaded;
+//   - with a vault key, which must be the loaded key, it keeps the stored
+//     envelope byte for byte and runs no KDF.
 //
 // Any other credential, or a key this store wiped, is app.ErrUnlock with
 // nothing written. After a Load it fails with app.ErrVaultChanged, writing
@@ -203,7 +200,6 @@ func (s *Store) writeWrapped(ctx context.Context, mp app.MasterPassword, key []b
 		return err
 	}
 	s.envelope = &envelope
-	s.legacy = false
 	return nil
 }
 
@@ -254,12 +250,10 @@ func (s *Store) abandon(cause error) error {
 
 // Load decrypts the vault with c. Every problem with the file's content yields
 // the same app.ErrUnlock, so a wrong password, a wrong key and tampering look
-// alike. A vault key opens only a format 2 file, and runs no KDF. On success
-// it keeps and returns the vault key later saves encrypt under: the file's
-// own, or for a format 1 file a new random key its first save will wrap.
+// alike. A vault key runs no KDF. On success it keeps and returns the file's
+// vault key, which later saves encrypt under.
 func (s *Store) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
 	s.exposed = false
-	s.legacy = false
 	if err := ctx.Err(); err != nil {
 		return domain.Vault{}, app.VaultKey{}, err
 	}
@@ -279,17 +273,11 @@ func (s *Store) Load(ctx context.Context, c app.Credential) (domain.Vault, app.V
 		clear(o.key)
 		return domain.Vault{}, app.VaultKey{}, app.ErrUnlock
 	}
-	if o.key == nil {
-		if o.key, err = newVaultKey(); err != nil {
-			return domain.Vault{}, app.VaultKey{}, err
-		}
-	}
 	key, err := s.retain(o.key)
 	if err != nil {
 		return domain.Vault{}, app.VaultKey{}, err
 	}
 	s.envelope = o.envelope
-	s.legacy = o.envelope == nil
 	// Hashing the bytes just decrypted, not a second read, leaves no window
 	// in which the version and the loaded vault could disagree.
 	sum := sha256.Sum256(raw)
@@ -300,13 +288,8 @@ func (s *Store) Load(ctx context.Context, c app.Credential) (domain.Vault, app.V
 	return v, key, nil
 }
 
-// Legacy reports whether the last Load opened a format 1 file that no save
-// has upgraded since. It is false before a successful Load, after a failed
-// one, and after any successful save.
-func (s *Store) Legacy() bool { return s.legacy }
-
-// opened is a decrypted file: its plaintext and, for format 2, its vault key
-// in a store-owned buffer and its envelope. Format 1 has neither.
+// opened is a decrypted file: its plaintext, its vault key in a store-owned
+// buffer, and its envelope.
 type opened struct {
 	plain    []byte
 	key      []byte
@@ -368,34 +351,11 @@ func (s *Store) open(c app.Credential, raw []byte) (opened, bool) {
 	if len(raw) > maxFileSize {
 		return opened{}, false
 	}
+	if len(raw) < minFileSize {
+		return opened{}, false
+	}
 	h, ok := decodeHeader(raw)
 	if !ok {
-		return opened{}, false
-	}
-	if h.version == formatV1 {
-		return s.openV1(c, h, raw)
-	}
-	return s.openV2(c, h, raw)
-}
-
-// openV1 decrypts a format 1 file, whose payload is sealed under the key
-// derived from the master password. It has no vault key, so any other
-// credential fails before the KDF runs.
-func (s *Store) openV1(c app.Credential, h header, raw []byte) (opened, bool) {
-	mp, ok := c.Master()
-	if !ok || len(raw) < minFileSizeV1 {
-		return opened{}, false
-	}
-	wrapping := s.derive(mp, h)
-	defer clear(wrapping)
-	plain, ok := openSealed(wrapping, h.nonce, raw[headerSizeV1:], raw[:headerSizeV1])
-	return opened{plain: plain}, ok
-}
-
-// openV2 decrypts a format 2 file with its vault key, which c either is or
-// unwraps.
-func (s *Store) openV2(c app.Credential, h header, raw []byte) (opened, bool) {
-	if len(raw) < minFileSize {
 		return opened{}, false
 	}
 	key, ok := s.vaultKey(c, h, raw)
@@ -440,7 +400,7 @@ func openSealed(key []byte, nonce [nonceSize]byte, sealed, additional []byte) ([
 	return plain, true
 }
 
-// seal encrypts p under key behind a new format 2 envelope that wraps key
+// seal encrypts p under key behind a new envelope that wraps key
 // under mp with the store's params and a fresh salt and wrap nonce. It
 // returns the whole file and that envelope.
 func (s *Store) seal(mp app.MasterPassword, key []byte, p payload) ([]byte, header, error) {
@@ -458,7 +418,7 @@ func (s *Store) seal(mp app.MasterPassword, key []byte, p payload) ([]byte, head
 // wrap seals key under the key mp derives with the store's params over a
 // fresh salt, with a fresh wrap nonce; bytes [0,62) are authenticated.
 func (s *Store) wrap(mp app.MasterPassword, key []byte) (header, error) {
-	h := header{version: formatV2, params: s.params}
+	h := header{params: s.params}
 	if _, err := rand.Read(h.salt[:]); err != nil {
 		return header{}, fmt.Errorf("generate salt: %w", err)
 	}

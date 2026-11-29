@@ -97,3 +97,12 @@ func TestListQueryMatchesNameUsernameOrURLIgnoringCase(t *testing.T) {
 		})
 	}
 }
+
+func TestListQueryFoldsLikeNames(t *testing.T) {
+	t.Parallel()
+
+	sess := sessionWith(t, "strasse")
+	if got := len(sess.List(app.ListFilter{Query: "Straße"})); got != 1 {
+		t.Fatalf("List(Straße) found %d, want the strasse entry", got)
+	}
+}

@@ -31,15 +31,10 @@ func (s warningStore) Load(ctx context.Context, c app.Credential) (domain.Vault,
 	return v, key, err
 }
 
-// vaultService is the service every command that unlocks the vault uses.
+// vaultService is the service every command that unlocks the vault uses: the
+// store at path behind the exposure warning.
 func vaultService(d Deps, path string) *app.Service {
-	return warnedService(d, d.NewStore(path), path)
-}
-
-// warnedService serves store, which is at path, behind the exposure warning;
-// unlock passes its own store so it can still ask it for capabilities.
-func warnedService(d Deps, store app.VaultStore, path string) *app.Service {
-	return app.NewService(warningStore{VaultStore: store, warn: d.Streams.Err, path: path}, d.Clock)
+	return app.NewService(warningStore{VaultStore: d.NewStore(path), warn: d.Streams.Err, path: path}, d.Clock)
 }
 
 // warnIfExposed prints the platform's exposure warning for path to w when

@@ -123,6 +123,23 @@ jobs:
       - name: golangci-lint (darwin)
         run: GOOS=darwin golangci-lint run
 
+  tooling:
+    name: agent tooling in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sh scripts/check-agent-tooling.sh
+
+  docs:
+    name: doc links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go run ./scripts/linkcheck README.md SECURITY.md CONTEXT.md docs/*.md docs/adr/*.md
+
   vuln:
     runs-on: ubuntu-latest
     steps:

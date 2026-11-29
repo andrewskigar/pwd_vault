@@ -42,7 +42,7 @@ func fuzzStore(t *testing.T) *Store {
 // sealed under fuzzKey. The wrapped key is left zero: opening with the vault
 // key never looks at it.
 func sealV2ForFuzz(plain []byte) []byte {
-	h := header{version: formatV2, params: fuzzParams}
+	h := header{params: fuzzParams}
 	hdr := h.encode()
 	aead, err := chacha20poly1305.NewX(fuzzKey)
 	if err != nil {
@@ -58,9 +58,10 @@ func FuzzOpen(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte(magic))
 	f.Add(sealV2ForFuzz([]byte(`{"entries":[]}`)))
-	v1 := make([]byte, minFileSizeV1)
+	// A version 1 header, a format this save_pwd no longer opens.
+	v1 := make([]byte, minFileSize)
 	copy(v1, magic)
-	v1[offVersion+1] = byte(formatV1)
+	v1[offVersion+1] = 1
 	f.Add(v1)
 	big := sealV2ForFuzz([]byte(`{"entries":[]}`))
 	big[offMemory] = 0xff // memory far above the cap
@@ -89,8 +90,8 @@ func FuzzOpen(f *testing.F) {
 			if !hok {
 				t.Fatalf("open succeeded on a header decodeHeader rejects")
 			}
-			if h.version == formatV2 && !bytes.Equal(h.encode(), raw[:headerSize]) {
-				t.Fatalf("open succeeded on a format 2 header that does not round-trip")
+			if !bytes.Equal(h.encode(), raw[:headerSize]) {
+				t.Fatalf("open succeeded on a header that does not round-trip")
 			}
 			_, _ = decodeVault(o.plain)
 		}

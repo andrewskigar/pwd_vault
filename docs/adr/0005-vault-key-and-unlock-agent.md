@@ -16,6 +16,7 @@ Status: accepted (implemented)
 - Save with the vault key only: copies salt, params, wrap nonce and wrapped key unchanged and draws a fresh payload nonce. No Argon2id run, so `add`, `update` and `delete` get faster. Random 24-byte nonces under one key are safe for far more saves than any vault will see.
 - Save with the master password (`passwd`, or any save that was unlocked with a prompt): also draws a fresh salt and wrap nonce and re-wraps under the store's current params, so a param upgrade still happens on ordinary saves, as in ADR-0002.
 - `passwd` generates a **new vault key** as well as a new salt. A leaked vault key, and every copy held by the agent, stops working on the current file. As before, older copies of the file (backups, sync versions) keep the old password and the old key.
+- Superseded (2026-11-29): format 1 support, `Store.Legacy()` and the upgrade on `unlock` were removed; there were no format 1 vaults in use. The two bullets about v1 below are history.
 - v1 files still open with the master password. Any save of a v1 vault writes v2. Binaries that only know v1 reject a v2 file with the usual unlock error, since `decodeHeader` checks the version; there is no downgrade.
 - The version token (ADR-0002, "Concurrent changes") is unchanged: the payload nonce is fresh on every save, so the file bytes still change on every commit.
 - Bounds, the 64 MiB file cap and the uniform `ErrUnlock` (a wrong password, a wrong vault key and a tampered header look the same) carry over from ADR-0002.

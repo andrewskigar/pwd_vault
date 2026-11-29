@@ -39,6 +39,17 @@ func isStdlib(path string) bool {
 	return !strings.Contains(first, ".")
 }
 
+// allowedThirdParty are the only non-stdlib packages the core may import: pure
+// Unicode tables for matching entry names (ADR-0001), with no I/O and no
+// state, maintained by the Go team.
+func allowedThirdParty(path string) bool {
+	switch path {
+	case "golang.org/x/text/unicode/norm", "golang.org/x/text/cases":
+		return true
+	}
+	return false
+}
+
 // coreImportViolation explains why a core package may not import path, or
 // returns "" when the import is allowed.
 func coreImportViolation(path string) string {
@@ -49,6 +60,8 @@ func coreImportViolation(path string) string {
 		return ""
 	case path == modulePath || strings.HasPrefix(path, modulePath+"/"):
 		return "core may only import other core packages of this module"
+	case allowedThirdParty(path):
+		return ""
 	case !isStdlib(path):
 		return "core must not import a non-stdlib module"
 	case forbiddenStdlib(path):
@@ -76,6 +89,9 @@ func TestCoreImportRule(t *testing.T) {
 		{path: "unsafe", want: false},
 		{path: "github.com/spf13/cobra", want: false},
 		{path: "golang.org/x/crypto/argon2", want: false},
+		{path: "golang.org/x/text/unicode/norm", want: true},
+		{path: "golang.org/x/text/cases", want: true},
+		{path: "golang.org/x/text/language", want: false},
 		{path: "save_pwd/internal/adapters/cli", want: false},
 		{path: "save_pwd/cmd/save_pwd", want: false},
 	}
