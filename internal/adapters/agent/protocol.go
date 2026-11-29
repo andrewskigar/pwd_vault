@@ -18,10 +18,6 @@ const (
 	maxFrame        = 4096
 	pathLenSize     = 2
 	durationSize    = 8
-
-	// Bounds on a put's durations, as the CLI's unlock flags enforce them.
-	maxIdle     = 8 * time.Hour
-	maxLifetime = 24 * time.Hour
 )
 
 // op is the first byte of a request body.
@@ -173,7 +169,7 @@ func decodePut(b []byte) (request, error) {
 }
 
 func validDurations(idle, max time.Duration) bool {
-	return idle > 0 && idle <= maxIdle && max > 0 && max <= maxLifetime && idle <= max
+	return idle > 0 && idle <= app.MaxUnlockIdle && max > 0 && max <= app.MaxUnlockLifetime && idle <= max
 }
 
 func decodePath(b []byte) (path string, rest []byte, err error) {

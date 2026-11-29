@@ -222,7 +222,7 @@ func TestSessionListFiltersAndSortsWithoutTouchingTheStore(t *testing.T) {
 	svc := app.NewService(store, fixedClock)
 	mp := app.MasterCredential(app.NewMasterPassword([]byte(currentMaster)))
 	for _, d := range []app.EntryDraft{withKind(draft(t, "zeta"), domain.KindNote), draft(t, "Alpha"), withKind(draft(t, "beta"), domain.KindCard), draft(t, "Gamma")} {
-		if _, err := svc.Add(t.Context(), mp, d); err != nil {
+		if _, err := open(t, svc).Add(t.Context(), d); err != nil {
 			t.Fatalf("Add %s: %v", d.Name, err)
 		}
 	}
@@ -265,48 +265,6 @@ func TestSessionWipeZeroesTheKeyBuffer(t *testing.T) {
 
 			sess.Wipe()
 
-			assertZero(t, "the key Load handed out", store.keys[0])
-		})
-	}
-}
-
-func TestOneShotServiceMethodsWipeTheLoadedKey(t *testing.T) {
-	bob := "bob"
-	tests := []struct {
-		name string
-		run  func(t *testing.T, svc *app.Service, c app.Credential) error
-	}{
-		{name: "Add", run: func(t *testing.T, svc *app.Service, c app.Credential) error {
-			_, err := svc.Add(t.Context(), c, draft(t, "gitlab"))
-			return err
-		}},
-		{name: "Get", run: func(t *testing.T, svc *app.Service, c app.Credential) error {
-			_, err := svc.Get(t.Context(), c, mustName(t, "github"))
-			return err
-		}},
-		{name: "List", run: func(t *testing.T, svc *app.Service, c app.Credential) error {
-			_, err := svc.List(t.Context(), c, app.ListFilter{})
-			return err
-		}},
-		{name: "Update", run: func(t *testing.T, svc *app.Service, c app.Credential) error {
-			_, err := svc.Update(t.Context(), c, mustName(t, "github"), app.EntryChanges{Username: &bob})
-			return err
-		}},
-		{name: "Delete", run: func(t *testing.T, svc *app.Service, c app.Credential) error {
-			return svc.Delete(t.Context(), c, mustName(t, "github"))
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			svc, _, store := seededForUpdate(t)
-
-			if err := tt.run(t, svc, app.MasterCredential(app.NewMasterPassword([]byte(currentMaster)))); err != nil {
-				t.Fatalf("%s: %v", tt.name, err)
-			}
-
-			if len(store.keys) != 1 {
-				t.Fatalf("store handed out %d keys, want 1", len(store.keys))
-			}
 			assertZero(t, "the key Load handed out", store.keys[0])
 		})
 	}

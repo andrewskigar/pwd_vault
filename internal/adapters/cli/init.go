@@ -34,8 +34,8 @@ func runInit(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword) err
 	if err := svc.Init(cmd.Context(), mp); err != nil {
 		return vaultFailure(err, path)
 	}
-	if _, err := fmt.Fprintf(d.Streams.Out, "Created vault at %s\n", path); err != nil {
-		return fmt.Errorf("write result: %w", err)
+	if err := printResult(d.Streams.Out, "Created vault at %s\n", path); err != nil {
+		return err
 	}
 	warnIfWeakMaster(d.Streams.Err, mp)
 	return nil

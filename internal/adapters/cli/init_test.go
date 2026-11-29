@@ -214,9 +214,9 @@ func TestInitFailuresLeaveNoFile(t *testing.T) {
 	}{
 		{name: "mismatched confirmation", secrets: []string{masterPassword, masterPassword + "x"}, want: "do not match"},
 		{name: "master password too short", secrets: []string{"short12", "short12"}, want: app.ErrWeakMaster.Error()},
-		{name: "empty stdin", stdin: ptr(""), want: "no password provided on stdin"},
-		{name: "blank stdin line", stdin: ptr("\n"), want: "no password provided on stdin"},
-		{name: "short stdin password", stdin: ptr("short12\n"), want: app.ErrWeakMaster.Error()},
+		{name: "empty stdin", stdin: new(""), want: "no password provided on stdin"},
+		{name: "blank stdin line", stdin: new("\n"), want: "no password provided on stdin"},
+		{name: "short stdin password", stdin: new("short12\n"), want: app.ErrWeakMaster.Error()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -239,8 +239,6 @@ func TestInitFailuresLeaveNoFile(t *testing.T) {
 		})
 	}
 }
-
-func ptr(s string) *string { return &s }
 
 func TestInitRefusesToOverwriteExistingVault(t *testing.T) {
 	h := newVaultHarness(t, masterPassword, masterPassword)

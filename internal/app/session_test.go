@@ -78,7 +78,7 @@ func TestSessionAddSavesOnceWithoutReloading(t *testing.T) {
 	if store.loads != 1 || store.saves != 1 {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
-	if _, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "GitLab")); err != nil {
+	if _, err := open(t, svc).Find(mustName(t, "GitLab")); err != nil {
 		t.Fatalf("Get gitlab after Session.Add: %v", err)
 	}
 }
@@ -132,7 +132,7 @@ func TestSessionDeleteSavesOnceWithoutReloading(t *testing.T) {
 	if store.loads != 1 || store.saves != 1 {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
-	if _, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "GitHub")); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := open(t, svc).Find(mustName(t, "GitHub")); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("Get after Session.Delete error = %v, want domain.ErrNotFound", err)
 	}
 }
@@ -154,26 +154,6 @@ func TestSessionDeleteMissingEntryNeverSaves(t *testing.T) {
 	}
 	if got := store.vault.Len(); got != 1 {
 		t.Fatalf("vault holds %d entries, want GitHub kept", got)
-	}
-}
-
-func TestServiceAddAndDeleteEachLoadOnceAndSaveOnce(t *testing.T) {
-	svc, _, store := seededForUpdate(t)
-	mp := app.NewMasterPassword([]byte("master"))
-
-	if _, err := svc.Add(t.Context(), app.MasterCredential(mp), draft(t, "gitlab")); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	if store.loads != 1 || store.saves != 1 {
-		t.Fatalf("Add: loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
-	}
-	store.loads, store.saves = 0, 0
-
-	if err := svc.Delete(t.Context(), app.MasterCredential(mp), mustName(t, "gitlab")); err != nil {
-		t.Fatalf("Delete: %v", err)
-	}
-	if store.loads != 1 || store.saves != 1 {
-		t.Fatalf("Delete: loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
 }
 
@@ -206,7 +186,7 @@ func TestSessionUpdateSavesOnceWithoutReloading(t *testing.T) {
 	if store.loads != 1 || store.saves != 1 {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
-	stored, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "github"))
+	stored, err := open(t, svc).Find(mustName(t, "github"))
 	if err != nil || stored.Password().Reveal() != "brand new pw" {
 		t.Fatalf("Get after Session.Update = %v, want the new password stored", err)
 	}
@@ -242,20 +222,6 @@ func TestFailedSessionUpdateNeverSaves(t *testing.T) {
 				t.Fatalf("loads, saves = %d, %d, want 1, 0", store.loads, store.saves)
 			}
 		})
-	}
-}
-
-func TestServiceUpdateLoadsOnceAndSavesOnce(t *testing.T) {
-	svc, _, store := seededForUpdate(t)
-	bob := "bob"
-
-	if _, err := svc.Update(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))), mustName(t, "github"),
-		app.EntryChanges{Username: &bob}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	if store.loads != 1 || store.saves != 1 {
-		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
 }
 

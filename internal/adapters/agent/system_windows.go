@@ -2,9 +2,7 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"net"
-	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -43,16 +41,6 @@ func SystemClient(env Env) *Client {
 	return pipeClient(ep, detachedStart(env))
 }
 
-// unreachableClient fails every operation with err; it stands in when the
-// current user cannot be read, so no endpoint can be named.
-func unreachableClient(err error) *Client {
-	return NewClient(ClientConfig{
-		Dial:      func(context.Context) (net.Conn, error) { return nil, err },
-		CheckPeer: func(net.Conn) error { return err },
-		Start:     func(context.Context) error { return err },
-	})
-}
-
 func pipeClient(ep pipeEndpoint, start func(context.Context) error) *Client {
 	return NewClient(ClientConfig{
 		Dial:      func(ctx context.Context) (net.Conn, error) { return dialPipe(ctx, ep.name) },
@@ -72,27 +60,5 @@ func Serve(ctx context.Context, env Env) error {
 }
 
 func servePipe(ctx context.Context, ep pipeEndpoint) error {
-	if err := harden(); err != nil {
-		return err
-	}
-	lis, err := listenPipe(ep.name, ep.user)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	wipe, err := wipeEvents(ctx)
-	if err != nil {
-		_ = lis.Close()
-		return fmt.Errorf("watch for session lock and suspend: %w", err)
-	}
-	ticker := time.NewTicker(sweepEvery)
-	defer ticker.Stop()
-	return NewServer(ServerConfig{
-		Listener:  lis,
-		CheckPeer: clientRunsAs(ep.peer),
-		Now:       time.Now,
-		Tick:      ticker.C,
-		Wipe:      wipe,
-	}).Serve(ctx)
+	return serveOn(ctx, func() (net.Listener, error) { return listenPipe(ep.name, ep.user) }, clientRunsAs(ep.peer))
 }

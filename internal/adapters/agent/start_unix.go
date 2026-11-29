@@ -3,23 +3,10 @@
 package agent
 
 import (
-	"context"
 	"fmt"
 	"os/exec"
 	"syscall"
 )
-
-// detachedStart returns the Start of SystemClient: it runs `exe agent` as a
-// detached process and does not wait for it.
-func detachedStart(env Env) func(context.Context) error {
-	return func(context.Context) error {
-		exe, err := env.Executable()
-		if err != nil {
-			return fmt.Errorf("find the save_pwd executable: %w", err)
-		}
-		return startDetached(exe)
-	}
-}
 
 // startDetached runs `exe agent` as the leader of a new session, so the
 // terminal's hangup and job-control signals do not reach it. Its standard

@@ -115,6 +115,18 @@ func mustName(t *testing.T, s string) domain.Name {
 	return n
 }
 
+// open loads svc's vault into a new session with currentMaster, the way each
+// command does; the session is wiped when the test ends.
+func open(t *testing.T, svc *app.Service) *app.Session {
+	t.Helper()
+	sess, err := svc.Open(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte(currentMaster))))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(sess.Wipe)
+	return sess
+}
+
 func draft(t *testing.T, name string) app.EntryDraft {
 	t.Helper()
 	pw, err := domain.NewPassword("entry pw")
@@ -130,7 +142,7 @@ func TestAddStampsUTCSecondPrecisionTimestamps(t *testing.T) {
 	clock := func() time.Time { return time.Date(2026, 11, 20, 12, 0, 5, 987654321, plusTwo) }
 	svc := app.NewService(store, clock)
 
-	e, err := svc.Add(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))), draft(t, "github"))
+	e, err := open(t, svc).Add(t.Context(), draft(t, "github"))
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
@@ -149,14 +161,13 @@ func TestAddStampsUTCSecondPrecisionTimestamps(t *testing.T) {
 func TestDuplicateAddAndGetNeverSave(t *testing.T) {
 	store := &memStore{vault: domain.NewVault()}
 	svc := app.NewService(store, func() time.Time { return time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC) })
-	mp := app.NewMasterPassword([]byte("master"))
-	if _, err := svc.Add(t.Context(), app.MasterCredential(mp), draft(t, "github")); err != nil {
+	if _, err := open(t, svc).Add(t.Context(), draft(t, "github")); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 
-	_, dupErr := svc.Add(t.Context(), app.MasterCredential(mp), draft(t, "GitHub"))
-	got, getErr := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "GITHUB"))
-	_, missingErr := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "nope"))
+	_, dupErr := open(t, svc).Add(t.Context(), draft(t, "GitHub"))
+	got, getErr := open(t, svc).Find(mustName(t, "GITHUB"))
+	_, missingErr := open(t, svc).Find(mustName(t, "nope"))
 
 	if !errors.Is(dupErr, domain.ErrDuplicate) {
 		t.Errorf("duplicate Add error = %v, want domain.ErrDuplicate", dupErr)
@@ -169,46 +180,6 @@ func TestDuplicateAddAndGetNeverSave(t *testing.T) {
 	}
 	if store.saves != 1 {
 		t.Fatalf("saves = %d, want only the first Add to save", store.saves)
-	}
-}
-
-func TestListFiltersByKindSortsByNameAndNeverSaves(t *testing.T) {
-	store := &memStore{vault: domain.NewVault()}
-	svc := app.NewService(store, func() time.Time { return time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC) })
-	mp := app.NewMasterPassword([]byte("master"))
-	for _, d := range []app.EntryDraft{withKind(draft(t, "zeta"), domain.KindNote), draft(t, "Alpha"), withKind(draft(t, "beta"), domain.KindCard), draft(t, "Gamma")} {
-		if _, err := svc.Add(t.Context(), app.MasterCredential(mp), d); err != nil {
-			t.Fatalf("Add %s: %v", d.Name, err)
-		}
-	}
-	tests := []struct {
-		name   string
-		filter app.ListFilter
-		want   string
-	}{
-		{name: "all kinds", filter: app.ListFilter{}, want: "Alpha,beta,Gamma,zeta"},
-		{name: "site", filter: app.ListFilter{Kind: domain.KindSite}, want: "Alpha,Gamma"},
-		{name: "card", filter: app.ListFilter{Kind: domain.KindCard}, want: "beta"},
-		{name: "no matches", filter: app.ListFilter{Kind: domain.KindOther}, want: ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			entries, err := svc.List(t.Context(), app.MasterCredential(mp), tt.filter)
-			if err != nil {
-				t.Fatalf("List: %v", err)
-			}
-
-			var names []string
-			for _, e := range entries {
-				names = append(names, e.Name().String())
-			}
-			if got := strings.Join(names, ","); got != tt.want {
-				t.Fatalf("names = %q, want %q", got, tt.want)
-			}
-		})
-	}
-	if store.saves != 4 {
-		t.Fatalf("saves = %d, want only the four Adds to save", store.saves)
 	}
 }
 
@@ -234,7 +205,7 @@ func seededForUpdate(t *testing.T) (*app.Service, *time.Time, *memStore) {
 		t.Fatalf("ParseDate: %v", err)
 	}
 	d.ExpiresOn = expires
-	if _, err := svc.Add(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))), d); err != nil {
+	if _, err := open(t, svc).Add(t.Context(), d); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	store.reset()
@@ -247,13 +218,13 @@ func TestUpdateChangesOnlyGivenFieldsKeepsCreatedAndBumpsUpdated(t *testing.T) {
 	bob, empty := "bob", ""
 	noExpiry := domain.Date{}
 
-	e, err := svc.Update(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))), mustName(t, "github"),
+	e, err := open(t, svc).Update(t.Context(), mustName(t, "github"),
 		app.EntryChanges{Username: &bob, Notes: &empty, ExpiresOn: &noExpiry})
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 
-	stored, err := svc.Get(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))), mustName(t, "github"))
+	stored, err := open(t, svc).Find(mustName(t, "github"))
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -287,7 +258,7 @@ func TestUpdateReplacesPassword(t *testing.T) {
 		t.Fatalf("NewPassword: %v", err)
 	}
 
-	e, err := svc.Update(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte("master"))), mustName(t, "GITHUB"),
+	e, err := open(t, svc).Update(t.Context(), mustName(t, "GITHUB"),
 		app.EntryChanges{Password: &pw})
 
 	if err != nil {
@@ -320,9 +291,8 @@ func TestFailedUpdatesNeverSave(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, _, store := seededForUpdate(t)
-			mp := app.NewMasterPassword([]byte("master"))
 
-			_, err := svc.Update(t.Context(), app.MasterCredential(mp), mustName(t, tt.entry), tt.changes)
+			_, err := open(t, svc).Update(t.Context(), mustName(t, tt.entry), tt.changes)
 
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("error = %v, want %v", err, tt.want)
@@ -330,7 +300,7 @@ func TestFailedUpdatesNeverSave(t *testing.T) {
 			if store.saves != 0 {
 				t.Fatalf("saves = %d, want 0", store.saves)
 			}
-			stored, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "github"))
+			stored, err := open(t, svc).Find(mustName(t, "github"))
 			if err != nil {
 				t.Fatalf("Get: %v", err)
 			}
@@ -354,13 +324,12 @@ func TestEntryChangesIsEmpty(t *testing.T) {
 
 func TestDeleteRemovesEntryAndSavesOnce(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
-	mp := app.NewMasterPassword([]byte("master"))
 
-	if err := svc.Delete(t.Context(), app.MasterCredential(mp), mustName(t, "GITHUB")); err != nil {
+	if err := open(t, svc).Delete(t.Context(), mustName(t, "GITHUB")); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 
-	if _, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "github")); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := open(t, svc).Find(mustName(t, "github")); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("Get after Delete error = %v, want domain.ErrNotFound", err)
 	}
 	if store.saves != 1 {
@@ -370,9 +339,8 @@ func TestDeleteRemovesEntryAndSavesOnce(t *testing.T) {
 
 func TestDeleteMissingEntryNeverSaves(t *testing.T) {
 	svc, _, store := seededForUpdate(t)
-	mp := app.NewMasterPassword([]byte("master"))
 
-	err := svc.Delete(t.Context(), app.MasterCredential(mp), mustName(t, "nope"))
+	err := open(t, svc).Delete(t.Context(), mustName(t, "nope"))
 
 	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("error = %v, want domain.ErrNotFound", err)
@@ -380,7 +348,7 @@ func TestDeleteMissingEntryNeverSaves(t *testing.T) {
 	if store.saves != 0 {
 		t.Fatalf("saves = %d, want 0", store.saves)
 	}
-	if _, err := svc.Get(t.Context(), app.MasterCredential(mp), mustName(t, "github")); err != nil {
+	if _, err := open(t, svc).Find(mustName(t, "github")); err != nil {
 		t.Fatalf("Get github after failed Delete: %v", err)
 	}
 }

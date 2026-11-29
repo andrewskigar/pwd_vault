@@ -7,23 +7,6 @@ import (
 
 const generatedHint = "(generated password; view it with: save_pwd get bank --show)\n"
 
-// shownPassword reads the bank entry back through `get --show` and returns its
-// password, so tests see what was stored without trusting add's output.
-func shownPassword(t *testing.T, path string) string {
-	t.Helper()
-	get := newVaultHarness(t, masterPassword)
-	if code := get.run(t, "--vault", path, "get", "bank", "--show"); code != 0 {
-		t.Fatalf("get exit = %d (stderr %q)", code, get.stderr.String())
-	}
-	for _, line := range strings.Split(get.stdout.String(), "\n") {
-		if pw, ok := strings.CutPrefix(line, "Password: "); ok {
-			return pw
-		}
-	}
-	t.Fatalf("get stdout %q has no Password line", get.stdout.String())
-	return ""
-}
-
 func TestAddGenerateStoresPasswordWithoutPromptingOrPrinting(t *testing.T) {
 	path := newVault(t)
 	h := newVaultHarness(t, masterPassword) // an entry password prompt fails the test
@@ -43,7 +26,7 @@ func TestAddGenerateStoresPasswordWithoutPromptingOrPrinting(t *testing.T) {
 		t.Fatalf("stderr = %q, want empty", h.stderr.String())
 	}
 
-	pw := shownPassword(t, path)
+	pw := shownPasswordOf(t, path, "bank")
 
 	if len(pw) != 24 {
 		t.Fatalf("stored password %q has length %d, want 24", pw, len(pw))
@@ -64,7 +47,7 @@ func TestAddGenerateHonoursClassOptions(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr %q)", code, h.stderr.String())
 	}
-	pw := shownPassword(t, path)
+	pw := shownPasswordOf(t, path, "bank")
 	if len(pw) != 20 {
 		t.Fatalf("stored password %q has length %d, want the default 20", pw, len(pw))
 	}
@@ -137,7 +120,7 @@ func TestAddGenerateWeakLengthWarns(t *testing.T) {
 	if got := h.stderr.String(); got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
-	if pw := shownPassword(t, path); len(pw) != 10 {
+	if pw := shownPasswordOf(t, path, "bank"); len(pw) != 10 {
 		t.Fatalf("stored password %q has length %d, want 10", pw, len(pw))
 	}
 }
@@ -151,7 +134,7 @@ func TestAddGenerateWithPasswordStdinReadsOnlyMasterLine(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr %q)", code, h.stderr.String())
 	}
-	if pw := shownPassword(t, path); len(pw) != 20 {
+	if pw := shownPasswordOf(t, path, "bank"); len(pw) != 20 {
 		t.Fatalf("stored password %q has length %d, want 20", pw, len(pw))
 	}
 }

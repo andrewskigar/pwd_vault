@@ -50,7 +50,7 @@ func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 			return printListing(d.Streams.Out, d.Streams.Err, entries)
 		}),
 	}
-	cmd.Flags().StringVar(&opts.kind, "kind", "", "only list entries of this kind: site, card, note or other")
+	cmd.Flags().StringVar(&opts.kind, flagKind, "", "only list entries of this kind: site, card, note or other")
 	cmd.Flags().BoolVar(&opts.json, flagJSON, false,
 		"print the entries as one JSON array ([] when none), without passwords or notes")
 	return cmd

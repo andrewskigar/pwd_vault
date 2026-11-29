@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
 )
 
 // currentMaster is the password seededForUpdate's vault is opened with.
@@ -124,35 +123,4 @@ func TestFailedChangeMasterSaveKeepsTheSessionOnTheOldPassword(t *testing.T) {
 		t.Fatalf("Delete after the failed ChangeMaster: %v", err)
 	}
 	assertSavedWith(t, store, "brand new master", currentMaster)
-}
-
-func TestServiceChangeMasterOpensThenChangesOnce(t *testing.T) {
-	svc, _, store := seededForUpdate(t)
-
-	err := svc.ChangeMaster(t.Context(), app.NewMasterPassword([]byte(currentMaster)),
-		app.NewMasterPassword([]byte("brand new master")))
-
-	if err != nil {
-		t.Fatalf("Service.ChangeMaster: %v", err)
-	}
-	if store.loads != 1 {
-		t.Fatalf("loads = %d, want 1", store.loads)
-	}
-	assertSavedWith(t, store, "brand new master")
-}
-
-func TestServiceChangeMasterWithAWrongPasswordNeverSaves(t *testing.T) {
-	store := &memStore{vault: domain.NewVault(), loadErr: app.ErrUnlock}
-	svc := app.NewService(store, fixedClock)
-
-	err := svc.ChangeMaster(t.Context(), app.NewMasterPassword([]byte("wrong master")),
-		app.NewMasterPassword([]byte("brand new master")))
-
-	if !errors.Is(err, app.ErrUnlock) {
-		t.Fatalf("Service.ChangeMaster error = %v, want app.ErrUnlock", err)
-	}
-	if store.loads != 1 {
-		t.Fatalf("loads = %d, want 1", store.loads)
-	}
-	assertSavedWith(t, store)
 }

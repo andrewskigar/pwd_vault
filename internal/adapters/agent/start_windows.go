@@ -1,25 +1,12 @@
 package agent
 
 import (
-	"context"
 	"fmt"
 	"path/filepath"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
-
-// detachedStart returns the Start of SystemClient: it runs `exe agent` as a
-// detached process and does not wait for it.
-func detachedStart(env Env) func(context.Context) error {
-	return func(context.Context) error {
-		exe, err := env.Executable()
-		if err != nil {
-			return fmt.Errorf("find the save_pwd executable: %w", err)
-		}
-		return startDetached(exe)
-	}
-}
 
 // startDetached runs `exe agent` with no console and in its own process
 // group, so the terminal's Ctrl+C and closing do not reach it. It inherits

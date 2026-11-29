@@ -127,18 +127,6 @@ func openPipe(t *testing.T, name string) windows.Handle {
 	return h
 }
 
-func assertGetsKey(t *testing.T, c *agent.Client, path string, want []byte) {
-	t.Helper()
-	got, err := c.Get(context.Background(), path)
-	if err != nil {
-		t.Fatalf("Get(%q): %v, want the key", path, err)
-	}
-	defer got.Wipe()
-	if !bytes.Equal(got.Bytes(), want) {
-		t.Fatalf("Get(%q) returned a different key", path)
-	}
-}
-
 func TestPipeNameIsThePrefixAndTheUserSID(t *testing.T) {
 	got, err := agent.PipeName()
 	if err != nil {

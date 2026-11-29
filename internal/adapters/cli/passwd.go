@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -41,8 +40,8 @@ func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 				return vaultFailure(err, path)
 			}
 			forgetAfterPasswd(cmd.Context(), d.Agent, secrets, path)
-			if _, err := fmt.Fprintf(d.Streams.Out, "Master password changed for vault at %s\n", path); err != nil {
-				return fmt.Errorf("write result: %w", err)
+			if err := printResult(d.Streams.Out, "Master password changed for vault at %s\n", path); err != nil {
+				return err
 			}
 			warnIfWeakMaster(d.Streams.Err, next)
 			return nil

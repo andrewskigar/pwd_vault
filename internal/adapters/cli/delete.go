@@ -62,10 +62,7 @@ func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, n
 	if err := sess.Delete(cmd.Context(), name); err != nil {
 		return entryFailure(err, path, name)
 	}
-	if _, err := fmt.Fprintf(d.Streams.Out, "Deleted %q\n", stored); err != nil {
-		return fmt.Errorf("write result: %w", err)
-	}
-	return nil
+	return printResult(d.Streams.Out, "Deleted %q\n", stored)
 }
 
 // confirmDeletion asks on stderr, so stdout stays clean for scripts, and

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"strings"
 
@@ -73,11 +72,11 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			return nil
 		}),
 	}
-	cmd.Flags().StringVar(&opts.kind, "kind", string(domain.KindSite), "entry kind: site, card, note or other")
-	cmd.Flags().StringVar(&opts.username, "username", "", "user name or login (visible in the process list)")
-	cmd.Flags().StringVar(&opts.url, "url", "", "address of the resource (visible in the process list; put URLs with tokens in notes)")
+	cmd.Flags().StringVar(&opts.kind, flagKind, string(domain.KindSite), "entry kind: site, card, note or other")
+	cmd.Flags().StringVar(&opts.username, flagUsername, "", "user name or login (visible in the process list)")
+	cmd.Flags().StringVar(&opts.url, flagURL, "", "address of the resource (visible in the process list; put URLs with tokens in notes)")
 	opts.notes.register(cmd.Flags(), "free-form notes")
-	cmd.Flags().StringVar(&opts.expires, "expires", "", "expiry date, YYYY-MM-DD")
+	cmd.Flags().StringVar(&opts.expires, flagExpires, "", "expiry date, YYYY-MM-DD")
 	opts.generation.register(cmd.Flags())
 	return cmd
 }
@@ -115,17 +114,14 @@ func runAdd(ctx context.Context, out io.Writer, sess *app.Session, path string, 
 	if err != nil {
 		return entryFailure(err, path, draft.Name)
 	}
-	if _, err := fmt.Fprintf(out, "Added %q\n", e.Name().String()); err != nil {
-		return fmt.Errorf("write result: %w", err)
-	}
-	return nil
+	return printResult(out, "Added %q\n", e.Name().String())
 }
 
 // reportGenerated tells the user how to view a password they never saw; the
 // password itself is never printed.
 func reportGenerated(s Streams, name domain.Name, policy passgen.Policy) error {
-	if _, err := fmt.Fprintf(s.Out, "(generated password; view it with: %s)\n", showCommand(name.String())); err != nil {
-		return fmt.Errorf("write result: %w", err)
+	if err := printResult(s.Out, "(generated password; view it with: %s)\n", showCommand(name.String())); err != nil {
+		return err
 	}
 	warnIfWeak(s.Err, policy)
 	return nil

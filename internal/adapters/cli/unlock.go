@@ -19,8 +19,6 @@ const (
 
 	defaultIdle = 15 * time.Minute
 	defaultMax  = 8 * time.Hour
-	maxIdle     = 8 * time.Hour
-	maxLifetime = 24 * time.Hour
 )
 
 // legacyReporter is the optional store capability unlock asks after opening:
@@ -61,19 +59,19 @@ func newUnlockCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 		}),
 	}
 	cmd.Flags().DurationVar(&opts.idle, flagIdle, defaultIdle,
-		"lock again after this long without a command, e.g. 30m; at most 8h")
+		"lock again after this long without a command, e.g. 30m; at most "+shortDuration(app.MaxUnlockIdle))
 	cmd.Flags().DurationVar(&opts.max, flagMax, defaultMax,
-		"lock again this long after unlocking at the latest, e.g. 2h; at most 24h")
+		"lock again this long after unlocking at the latest, e.g. 2h; at most "+shortDuration(app.MaxUnlockLifetime))
 	return cmd
 }
 
 // check validates the timeouts before any prompt or file access.
 func (o unlockOptions) check() error {
 	switch {
-	case o.idle <= 0 || o.idle > maxIdle:
-		return fmt.Errorf("--%s must be greater than 0 and at most 8h", flagIdle)
-	case o.max <= 0 || o.max > maxLifetime:
-		return fmt.Errorf("--%s must be greater than 0 and at most 24h", flagMax)
+	case o.idle <= 0 || o.idle > app.MaxUnlockIdle:
+		return fmt.Errorf("--%s must be greater than 0 and at most %s", flagIdle, shortDuration(app.MaxUnlockIdle))
+	case o.max <= 0 || o.max > app.MaxUnlockLifetime:
+		return fmt.Errorf("--%s must be greater than 0 and at most %s", flagMax, shortDuration(app.MaxUnlockLifetime))
 	case o.idle > o.max:
 		return fmt.Errorf("--%s must not be greater than --%s", flagIdle, flagMax)
 	}
@@ -100,11 +98,8 @@ func runUnlock(ctx context.Context, d Deps, path string, mp app.MasterPassword, 
 	if err := d.Agent.Put(ctx, index, sess.VaultKey(), opts.idle, opts.max); err != nil {
 		return fmt.Errorf("could not start or reach the unlock agent: %w", err)
 	}
-	if _, err := fmt.Fprintf(d.Streams.Out, "Unlocked vault at %s; it locks after %s idle or %s at most.\n",
-		path, shortDuration(opts.idle), shortDuration(opts.max)); err != nil {
-		return fmt.Errorf("write result: %w", err)
-	}
-	return nil
+	return printResult(d.Streams.Out, "Unlocked vault at %s; it locks after %s idle or %s at most.\n",
+		path, shortDuration(opts.idle), shortDuration(opts.max))
 }
 
 // upgradeLegacy rewrites a format 1 vault as format 2 and says so on w. A

@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 
 	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
@@ -36,4 +37,13 @@ func entryFailure(err error, path string, name domain.Name) error {
 		return fmt.Errorf("entry %q already exists", name.String())
 	}
 	return vaultFailure(err, path)
+}
+
+// printResult writes a command's result line to w; a failed write fails the
+// command.
+func printResult(w io.Writer, format string, args ...any) error {
+	if _, err := fmt.Fprintf(w, format, args...); err != nil {
+		return fmt.Errorf("write result: %w", err)
+	}
+	return nil
 }

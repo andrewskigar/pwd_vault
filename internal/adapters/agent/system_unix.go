@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"time"
 )
 
 const (
@@ -20,10 +19,7 @@ const (
 	socketName    = "agent.sock"
 )
 
-var (
-	errNotSocket = errors.New("the connection is not a unix socket")
-	errOtherUser = errors.New("the process at the other end runs as another user")
-)
+var errNotSocket = errors.New("the connection is not a unix socket")
 
 // socketEndpoint is where an agent listens and whom each end trusts.
 type socketEndpoint struct {
@@ -70,16 +66,6 @@ func SystemClient(env Env) *Client {
 	return socketClient(ep, detachedStart(env))
 }
 
-// unreachableClient fails every operation with err; it stands in when no
-// endpoint can be named.
-func unreachableClient(err error) *Client {
-	return NewClient(ClientConfig{
-		Dial:      func(context.Context) (net.Conn, error) { return nil, err },
-		CheckPeer: func(net.Conn) error { return err },
-		Start:     func(context.Context) error { return err },
-	})
-}
-
 func socketClient(ep socketEndpoint, start func(context.Context) error) *Client {
 	return NewClient(ClientConfig{
 		Dial:      func(ctx context.Context) (net.Conn, error) { return dialSocket(ctx, ep) },
@@ -100,29 +86,7 @@ func Serve(ctx context.Context, env Env) error {
 }
 
 func serveSocket(ctx context.Context, ep socketEndpoint) error {
-	if err := harden(); err != nil {
-		return err
-	}
-	lis, err := listenSocket(ep)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	wipe, err := wipeEvents(ctx)
-	if err != nil {
-		_ = lis.Close()
-		return fmt.Errorf("watch for session lock and suspend: %w", err)
-	}
-	ticker := time.NewTicker(sweepEvery)
-	defer ticker.Stop()
-	return NewServer(ServerConfig{
-		Listener:  lis,
-		CheckPeer: peerRunsAs(ep.peerUID),
-		Now:       time.Now,
-		Tick:      ticker.C,
-		Wipe:      wipe,
-	}).Serve(ctx)
+	return serveOn(ctx, func() (net.Listener, error) { return listenSocket(ep) }, peerRunsAs(ep.peerUID))
 }
 
 // peerRunsAs is the peer check of both ends: the process at the other end

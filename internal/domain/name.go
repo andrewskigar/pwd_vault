@@ -17,8 +17,8 @@ type Name struct{ display string }
 // 1..128 runes of valid UTF-8 without control characters.
 func NewName(s string) (Name, error) {
 	s = strings.TrimSpace(s)
-	if !utf8.ValidString(s) {
-		return Name{}, fmt.Errorf("name must be valid UTF-8: %w", ErrInvalid)
+	if err := CheckText("name", s); err != nil {
+		return Name{}, err
 	}
 	if n := utf8.RuneCountInString(s); n == 0 || n > maxNameRunes {
 		return Name{}, fmt.Errorf("name must be 1 to %d characters: %w", maxNameRunes, ErrInvalid)

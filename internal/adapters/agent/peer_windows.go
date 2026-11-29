@@ -8,10 +8,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var (
-	errNotPipe   = errors.New("the connection is not a named pipe")
-	errOtherUser = errors.New("the process at the other end runs as another user")
-)
+var errNotPipe = errors.New("the connection is not a named pipe")
 
 // currentUser is the user SID of this process's token.
 func currentUser() (*windows.SID, error) {

@@ -19,10 +19,7 @@ func newLockCommand(d Deps, opts *rootOptions) *cobra.Command {
 			if err := d.Agent.Lock(cmd.Context()); err != nil {
 				return fmt.Errorf("could not reach the unlock agent: %w", err)
 			}
-			if _, err := fmt.Fprintln(d.Streams.Out, "All vaults locked."); err != nil {
-				return fmt.Errorf("write result: %w", err)
-			}
-			return nil
+			return printResult(d.Streams.Out, "All vaults locked.\n")
 		}),
 	}
 }

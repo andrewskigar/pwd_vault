@@ -1,7 +1,16 @@
 package app
 
+import "time"
+
 // VaultKeySize is the length of a vault key in bytes.
 const VaultKeySize = 32
+
+// The longest an unlocked vault key may be kept: unlock's flags and the
+// agent's put both enforce these bounds.
+const (
+	MaxUnlockIdle     = 8 * time.Hour
+	MaxUnlockLifetime = 24 * time.Hour
+)
 
 // VaultKey is the random key that encrypts a vault's entries. It never
 // formats its value; Wipe zeroes it.

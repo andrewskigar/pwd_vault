@@ -31,10 +31,10 @@ func TestInitResolvesVaultLocation(t *testing.T) {
 		want where
 	}{
 		{name: "default when neither flag nor env is set", want: atDefault},
-		{name: "env var when no flag", env: ptr("<env>"), want: atEnv},
-		{name: "flag beats env var", flag: true, env: ptr("<env>"), want: atFlag},
+		{name: "env var when no flag", env: new("<env>"), want: atEnv},
+		{name: "flag beats env var", flag: true, env: new("<env>"), want: atFlag},
 		{name: "flag without env var", flag: true, want: atFlag},
-		{name: "empty env var falls back to default", env: ptr(""), want: atDefault},
+		{name: "empty env var falls back to default", env: new(""), want: atDefault},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

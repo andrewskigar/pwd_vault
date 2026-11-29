@@ -266,7 +266,7 @@ func TestAddFailuresBeforeSavingLeaveVaultUnchanged(t *testing.T) {
 		stdin   *string
 		want    string
 	}{
-		{name: "missing stdin entry password", stdin: ptr(masterPassword + "\n"), want: "no password provided on stdin"},
+		{name: "missing stdin entry password", stdin: new(masterPassword + "\n"), want: "no password provided on stdin"},
 		{name: "mismatched entry confirmation", secrets: []string{masterPassword, entryPassword, entryPassword + "x"}, want: "entry passwords do not match"},
 	}
 	for _, tt := range tests {

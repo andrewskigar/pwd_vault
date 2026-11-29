@@ -206,8 +206,8 @@ func runUpdate(ctx context.Context, out io.Writer, sess *app.Session, path strin
 	if err != nil {
 		return domain.Name{}, entryFailure(err, path, name)
 	}
-	if _, err := fmt.Fprintf(out, "Updated %q\n", e.Name().String()); err != nil {
-		return domain.Name{}, fmt.Errorf("write result: %w", err)
+	if err := printResult(out, "Updated %q\n", e.Name().String()); err != nil {
+		return domain.Name{}, err
 	}
 	return e.Name(), nil
 }
