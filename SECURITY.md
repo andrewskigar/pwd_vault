@@ -46,9 +46,10 @@ In short:
 - **Fresh payload nonce on every save; fresh salt when saved with the master
   password.** A save made with the vault key (an unlocked vault) keeps the
   salt, parameters and wrapped key and runs no Argon2id. A save made with the
-  master password also draws a fresh salt and wrap nonce and uses the current
-  Argon2id parameters. `passwd` also makes a new vault key, so an older key, in
-  the agent or leaked, no longer opens the vault.
+  master password also draws a fresh salt and wrap nonce and uses the stronger
+  of the stored Argon2id parameters and the defaults, field by field, so the
+  cost `init` chose is never lowered. `passwd` also makes a new vault key, so
+  an older key, in the agent or leaked, no longer opens the vault.
 - **Atomic saves**: each save writes a temp file in the same directory, fsyncs
   it and renames it over the vault. A new vault is created exclusively
   (`O_EXCL`), so `init` never overwrites an existing file.
@@ -59,8 +60,9 @@ In short:
   - Only the vault's own directory, and only if save_pwd created it, gets
     owner-only rights; existing directories are left untouched.
 - **Exposure warning**: after the master password or the agent's vault key
-  unlocks the vault, `get`, `list`, `add`, `update`, `delete`, `passwd` and
-  `unlock` print one `save_pwd: warning: ...` line
+  unlocks the vault, `get`, `list`, `add`, `update`, `delete`, `rename`,
+  `import`, `export`, `passwd` and `unlock` print one `save_pwd: warning: ...`
+  line
   on stderr if other accounts can read the vault file (for example after a
   copy, a restore from backup or a sync tool):
   - Windows: the file's DACL has an allow entry for anyone other than you,
@@ -68,7 +70,8 @@ In short:
   - Elsewhere: the mode has any group or other bit set (`mode & 077`).
   - The warning is all it does: stdout, the exit code and the result are
     unchanged, and read commands never change the file. The next command that
-    saves (any `add`, `update`, `delete` or `passwd`) rewrites the file owner-only. On
+    saves (any `add`, `update`, `delete`, `rename`, `import` or `passwd`)
+    rewrites the file owner-only. On
     Unix you can also run the `chmod 600` the warning names.
   - A wrong master password shows only the usual unlock error, never the
     warning.
@@ -102,8 +105,9 @@ In short:
   (Win+V), cloud clipboard sync and clipboard monitors. Design:
   [ADR-0004](docs/adr/0004-clipboard-copy.md).
 - **Wiping**: secret byte buffers (master password, typed and generated entry
-  passwords, derived key, vault key, decrypted plaintext) are zeroed as soon as
-  they are no longer needed. See [Limitations](#limitations) for what Go cannot
+  passwords, notes read from stdin or a prompt, decrypted passwords and notes,
+  derived and per-entry keys, vault key) are zeroed as soon as they are no
+  longer needed. See [Limitations](#limitations) for what Go cannot
   wipe.
 - **Uniform unlock error**: a wrong master password, a wrong or stale vault key
   and a corrupted or tampered file give the same message.
@@ -138,6 +142,12 @@ In short:
     `LOCAL_PEERCRED` on macOS and FreeBSD), and the agent checks each client
     the same way before it reads a byte. Another account could otherwise
     create the endpoint first and collect the keys `unlock` sends.
+  - Executable pinning: the agent hands a key (answers `get`) only to a client
+    whose executable file is its own, compared by file identity
+    (`QueryFullProcessImageName` on Windows, `/proc/<pid>/exe` on Linux,
+    `kern.procargs2` on macOS); a refused client gets "no key" and prompts.
+    `put`, `forget` and `lock` are open to any of your processes. FreeBSD has
+    no such check.
   - No crash dumps: before it listens, the agent stops its memory from going
     into a crash dump. On Linux it turns off its dumpable flag
     (`PR_SET_DUMPABLE`) and sets its core file limit to 0. On macOS and
@@ -152,9 +162,10 @@ In short:
     to guess the master password against Argon2id. Other local accounts and
     remote hosts cannot reach the agent. Nothing secret is on disk beyond the
     vault file.
-  - Threat model, changed and accepted: while a vault is unlocked, any process
-    running as you can ask the agent for the key and decrypt the whole vault,
-    as with ssh-agent. Such a process could already record the master password
+  - Threat model, changed and accepted: while a vault is unlocked, a process
+    running as you can get the key and decrypt the whole vault, as with
+    ssh-agent: pinning stops it from simply reading the key, but it can run
+    save_pwd itself. Such a process could already record the master password
     as you type it; what the agent adds is the time window, which the idle
     timeout, the maximum lifetime and the Windows lock and suspend wipe bound.
   - Threat model, residual and accepted: a long-lived key in the agent's
@@ -162,13 +173,16 @@ In short:
     suspend narrows this on Windows; `mlock` and `VirtualLock` are out of
     scope.
   - Opting out: `--password-stdin` (except with `unlock`) and `--no-agent`
-    never contact the agent, and `init` and `passwd` never use its key.
+    never contact the agent, and `init`, `passwd` and `export` never use its
+    key.
 
 ## Limitations
 
 These are accepted trade-offs, documented in
-[ADR-0002](docs/adr/0002-vault-file-format-and-crypto.md) and
-[ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md):
+[ADR-0002](docs/adr/0002-vault-file-format-and-crypto.md),
+[ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md),
+[ADR-0006](docs/adr/0006-per-entry-sealing.md) and
+[ADR-0008](docs/adr/0008-argon2-calibration.md):
 
 - Names, usernames, URLs and dates are not secret: every command decrypts
   them, as immutable Go strings that cannot be wiped. Passwords and notes are
@@ -189,9 +203,13 @@ These are accepted trade-offs, documented in
   have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.
   Notes read with `--notes-stdin` stay in a wiped byte buffer until sealed.
 - Entry passwords, usernames, URLs and notes must be valid UTF-8 (exit 2
-  otherwise), because the vault stores them as JSON text. On Windows, a flag value with an unpaired UTF-16 surrogate reaches
-  save_pwd already turned into U+FFFD by the Go runtime, so it cannot be
-  detected and is stored as U+FFFD.
+  otherwise): usernames and URLs are stored as JSON text, and passwords and
+  notes must print, copy and export exactly. On Windows, a flag value with an
+  unpaired UTF-16 surrogate reaches save_pwd already turned into U+FFFD by the
+  Go runtime, so it cannot be detected and is stored as U+FFFD.
+- A vault created on a fast machine has a high Argon2id cost (up to 16 passes
+  and 256 MiB), so unlocking it with the master password on a much slower
+  machine takes longer than a second. There is no command to lower the cost.
 - `passwd` re-encrypts only the vault file at the vault path. Older copies of
   it (backups, sync-folder versions, snapshots, a copy on another machine)
   still open with the old master password, and `passwd` does not touch them.
@@ -256,8 +274,10 @@ These are accepted trade-offs, documented in
 - Vaults written with more than 256 MiB of Argon2 memory do not open (save_pwd
   never writes such vaults).
 - Concurrent changes are detected and merged, not prevented: there is no
-  file lock. Only the one entry a command changes is compared, so a concurrent
-  change to another field of the same entry is still a conflict, never merged.
+  file lock. Only the entries a command changes are compared (one for `add`,
+  `update` and `delete`, both names for `rename`, every imported name for
+  `import`), so a concurrent change to another field of the same entry is
+  still a conflict, never merged.
   A save compares the file with the one it unlocked just before replacing it, so
   another process that saves in the few microseconds between that check and
   the rename can still be overwritten. The check compares the file's bytes

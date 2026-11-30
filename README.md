@@ -53,9 +53,10 @@ before you rely on it.
 
 ## Install
 
-Release binaries for Linux, macOS, Windows and FreeBSD (amd64 and arm64)
-are on the GitHub releases page. Before you trust one with your passwords,
-check it:
+Each tagged version gets release binaries for Linux, macOS, Windows and
+FreeBSD (amd64 and arm64) on the GitHub releases page, built by the release
+workflow ([release.yml](.github/workflows/release.yml)); no version has been
+tagged yet. Before you trust a binary with your passwords, check it:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
@@ -103,11 +104,16 @@ go build -o save_pwd.exe ./cmd/save_pwd
 
 `go install ./cmd/save_pwd` puts `save_pwd.exe` in `%USERPROFILE%\go\bin`
 (or `$(go env GOPATH)\bin`); add that folder to `PATH` to run `save_pwd` from
-anywhere. A release build can also drop local paths and debug info:
+anywhere. To build exactly what a release ships, for every platform, from a
+clean checkout (in Git Bash or another POSIX shell):
 
-```powershell
-go build -trimpath -ldflags "-s -w -X main.version=1.0.0" -o save_pwd.exe ./cmd/save_pwd
+```sh
+scripts/build-release.sh v1.0.0 dist
 ```
+
+It builds with `CGO_ENABLED=0`, `-trimpath` and an empty build id and keeps
+debug info, so `govulncheck -mode=binary` can still analyse the files
+([ADR-0003](docs/adr/0003-toolchain-and-security-checks.md)).
 
 To build for another OS from Windows, set `GOOS` for that one build:
 
@@ -200,12 +206,14 @@ golangci-lint run
 govulncheck ./...
 ```
 
-- Fuzz targets cover the inputs save_pwd trusts least: the vault file
-  (`FuzzOpen`, `FuzzTamperedFileIsRefused`, `FuzzDecodeVault` in
-  `internal/adapters/encfile`), the agent protocol (`FuzzReadFrame`,
-  `FuzzDecodeRequest`, `FuzzDecodeAnswer` in `internal/adapters/agent`), the
-  raw-mode secret prompt and the shell quoting of the `view it with` hint
-  (`FuzzReadSecretLine`, `FuzzShellQuote` in `internal/adapters/cli`). Their
+- Fuzz targets cover the inputs save_pwd trusts least: the vault file and its
+  per-entry secrets (`FuzzOpen`, `FuzzTamperedFileIsRefused`,
+  `FuzzDecodeVault`, `FuzzOpenSecret` in `internal/adapters/encfile`), the
+  agent protocol (`FuzzReadFrame`, `FuzzDecodeRequest`, `FuzzDecodeAnswer` in
+  `internal/adapters/agent`), import files (`FuzzReadCSV` in
+  `internal/adapters/transfer`), the raw-mode secret prompt and the shell
+  quoting of the `view it with` hint (`FuzzReadSecretLine`, `FuzzShellQuote`
+  in `internal/adapters/cli`). Their
   seeds run with `go test ./...`; explore with, for example,
   `go test -run '^$' -fuzz '^FuzzOpen$' -fuzztime 1m ./internal/adapters/encfile`.
   Commit any input it finds (under the package's `testdata/fuzz/`) with the
@@ -213,7 +221,13 @@ govulncheck ./...
 - CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on
   Linux and macOS (with `-race`), Windows and FreeBSD, type-checks OpenBSD,
   NetBSD and other architectures, lints for Linux, Windows and macOS, runs
-  govulncheck, and fuzzes each target for 30 s per push (10 min nightly).
+  govulncheck, fuzzes each target for 30 s per push (10 min nightly), checks
+  every Markdown link and anchor (`go run ./scripts/linkcheck ...`) and checks
+  that the agent tooling copies under `.claude`, `.agents` and `.pi` have not
+  drifted (`scripts/check-agent-tooling.sh`).
+- Tests run in parallel (`t.Parallel`) except those that change process-wide
+  state, and timing logic runs in `testing/synctest` bubbles
+  ([ADR-0003](docs/adr/0003-toolchain-and-security-checks.md)).
 - Lint uses golangci-lint v2 with [.golangci.yml](.golangci.yml): errcheck,
   govet, ineffassign, staticcheck and unused, with gofmt as the formatter.
 - If `govulncheck ./...` cannot load packages after a toolchain bump, use the
@@ -231,8 +245,8 @@ The code follows a hexagonal layout
 
 | Package                     | Role |
 |-----------------------------|------|
-| `internal/domain`           | core: entries, names, kinds, dates, passwords |
-| `internal/app`              | core: use cases, the `Credential` and `VaultKey` types, and the `VaultStore` and `Clock` ports |
+| `internal/domain`           | core: entries and their ids, names, kinds, dates, plaintext secrets (`Secret`) and sealed ones (`Sealed`) |
+| `internal/app`              | core: use cases (unlock, add, update, rename, delete, import, master-password change, conflict replay), the `Credential` and `VaultKey` types, and the `VaultStore`, `KeyCache` and `Clock` ports |
 | `internal/passgen`          | core: password generation from an injected randomness source |
 | `internal/adapters/cli`     | driving adapter: the cobra command tree and exit codes |
 | `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
@@ -240,10 +254,14 @@ The code follows a hexagonal layout
 | `internal/adapters/agent`   | driven adapter: the unlock agent and its client (implements `cli.Agent`): a named pipe on Windows, a Unix socket on Linux, macOS and FreeBSD, a stub elsewhere |
 | `internal/adapters/transfer` | adapter: reads the CSV exports of other password managers for `import` and writes the `export` CSV; bytes and strings only, so every entry still goes through the domain |
 | `cmd/save_pwd`              | composition root wiring real resources into the CLI |
+| `scripts/`                  | `build-release.sh` (reproducible release builds), `linkcheck` (doc links) and `check-agent-tooling.sh` |
 
 `internal/architecture_test.go` enforces the import rules: it fails if a core
-package imports an adapter, a third-party module, `os`, `net`, `math/rand` or
-`unsafe`. Terms are defined in [CONTEXT.md](CONTEXT.md).
+package imports an adapter, `os`, `net`, `math/rand`, `unsafe` or a module
+outside the standard library, except `golang.org/x/text/unicode/norm` and
+`golang.org/x/text/cases` for matching names
+([ADR-0001](docs/adr/0001-hexagonal-layout.md)). Terms are defined in
+[CONTEXT.md](CONTEXT.md).
 
 ## License
 

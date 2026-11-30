@@ -52,5 +52,5 @@ The countdown uses the context `main` gets from `cli.NotifyTermination`, which t
 - The read-back and the clear are two steps: text copied in the milliseconds between them is cleared instead. Closing that gap (possible only on Windows, inside one `OpenClipboard` session) was left out.
 - Clipboard managers and history on macOS and Linux are not told to skip the copy and may keep it, and some restore the previous item after the clear. Only Windows history, cloud sync and monitors are excluded.
 - Linux and the BSDs need a graphical session and `wl-clipboard`, `xclip` or `xsel`.
-- Secret handling (ADR-0002): the master password is wiped before the copy; the read-back is an unwipeable Go string; Windows frees the clipboard block without zeroing it.
+- Secret handling (ADR-0002): the master password is wiped before the copy; the read-back is an unwipeable Go string; Windows frees the clipboard block without zeroing it. Since ADR-0006 the password is opened from its sealed form only for the copy, and `Clipboard.Set` receives it as one string copy, which cannot be wiped either.
 - The Windows real-clipboard test runs only with `SAVE_PWD_TEST_CLIPBOARD=1`, and the exec backend's tests run on Unix (Docker on the dev host) with fake tools on `PATH`; macOS is vet-only.

@@ -9,7 +9,7 @@ Status: accepted
 
 ## Decision
 - `go.mod` declares `go 1.27` and `toolchain go1.27.4`.
-- `golang.org/x/crypto` v0.59.0, `golang.org/x/term` v0.48.0 and `golang.org/x/sys` v0.50.0.
+- `golang.org/x/crypto` v0.59.0, `golang.org/x/term` v0.48.0 and `golang.org/x/sys` v0.50.0; since 2026-11-29 also `golang.org/x/text` v0.44.0 (the version x/crypto requires), for name matching in the core (ADR-0001).
 - golangci-lint v2 (`version: "2"`) with errcheck, govet, ineffassign, staticcheck and unused, gofmt as a formatter, and the `std-error-handling` exclusion preset. Without that preset v2 reports 8 errcheck findings on `fmt.Fprint*` and `defer Close` that v1 suppressed by default.
 
 ## Security checks

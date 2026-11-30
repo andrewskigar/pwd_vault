@@ -13,6 +13,8 @@ Status: accepted and built (2026-11-30). The open questions were decided as reco
 - Entries are identified by name, so two copies of a vault (a sync conflict) cannot be merged: a delete and a rename look alike.
 
 ## Proposal
+As decided on 2026-11-29. Where the build differs (the associated data, `domain.Secret` and `domain.Sealed` in place of `SecretRef`, and `passwd` re-sealing rather than only rewrapping), "Implementation" below is current.
+
 Seal each entry's secrets separately, so a command decrypts only the secrets it uses.
 
 - **Layout.** The format 2 header and wrapped vault key stay. The payload becomes an index of entries whose metadata (id, name, kind, username, URL, times, expiry) is sealed together as today, plus two sealed secret blobs per entry, its password and its notes (decision 1). Notes are sealed because `--notes-stdin` made them secret.
@@ -22,11 +24,11 @@ Seal each entry's secrets separately, so a command decrypts only the secrets it 
 - **Migration.** None (decision 3).
 
 ## Also in format 3
-Each of these adds payload fields. An older save_pwd that loads a payload with unknown JSON fields ignores them and drops them on its next save, so new fields need a format version older binaries refuse. There are no older binaries in use (decision 3), but they still ship with format 3, so the format changes once:
-- **Entry ids and delete tombstones**, for `rename` by id and a later merge of two copies of a vault.
-- **TOTP secrets** as a sealed field of their own, with `get --totp` printing the current code (RFC 6238, standard library only). Until then, `import` keeps them in the notes (ADR-0007).
-- **Password history**: the previous passwords of an entry, sealed like the current one, so a mistaken `update --change-password` can be undone.
-- **Custom fields**: named extra secrets per entry (security answers, card PIN, recovery codes), which `import` currently ignores and reports.
+Each of these adds payload fields. An older save_pwd that loads a payload with unknown JSON fields ignores them and drops them on its next save, so new fields need a format version older binaries refuse. The plan was to ship them all with format 3, so the format changes once. As built (2026-11-30), only entry ids shipped; the rest are still to come and will need the next format version (or, while there are no users, can extend format 3; decision 3):
+- **Entry ids** (shipped) and **delete tombstones** (not yet), for `rename` by id and a later merge of two copies of a vault.
+- **TOTP secrets** (not yet) as a sealed field of their own, with `get --totp` printing the current code (RFC 6238, standard library only). Until then, `import` keeps them in the notes (ADR-0007).
+- **Password history** (not yet): the previous passwords of an entry, sealed like the current one, so a mistaken `update --change-password` can be undone.
+- **Custom fields** (not yet): named extra secrets per entry (security answers, card PIN, recovery codes), which `import` currently ignores and reports.
 
 ## Implementation (2026-11-30)
 - Header version 3; the header layout and key wrap are ADR-0005's. The payload JSON lists each entry's metadata and its sealed blobs as base64 (`password`, and `notes` only when present); it holds no plaintext secret.

@@ -82,8 +82,9 @@ Added "bank"
 ```
 
 A generated password is never printed by `add`; use the hint to view it. Adding
-a name that already exists (in any case) fails with
-`save_pwd: entry "Bank" already exists`.
+a name that already exists fails with `save_pwd: entry "Bank" already exists`.
+Names match ignoring case and how accents are encoded: `bank` and `Bank`,
+`Straße` and `STRASSE`, or `café` typed either way are the same entry.
 
 The entry password, username, URL and notes must be valid UTF-8, whether they
 come from a flag, a stdin line or a prompt. Anything else is a usage error
@@ -286,8 +287,7 @@ stamped. A change of case alone (`github` to `GitHub`) is a rename. Renaming
 onto another entry's name fails (exit 1) and saves nothing.
 
 ```console
-$ printf '%s
-' correct-horse-demo | save_pwd rename github "GitHub Work" --password-stdin
+$ printf '%s\n' correct-horse-demo | save_pwd rename github "GitHub Work" --password-stdin
 Renamed "github" to "GitHub Work"
 ```
 
@@ -318,8 +318,7 @@ KeePassXC, 1Password and LastPass work as they are, and so does a
   [concurrent-change rule](../SECURITY.md#security-model) as other commands.
 
 ```console
-$ printf '%s
-' correct-horse-demo | save_pwd import chrome.csv --password-stdin
+$ printf '%s\n' correct-horse-demo | save_pwd import chrome.csv --password-stdin
 Imported 2 entries into /home/me/.config/save_pwd/vault.db.
   "github" added as "github (2)"
 save_pwd: warning: chrome.csv holds your passwords in plain text; delete it when you are done
@@ -362,9 +361,11 @@ lock you out.
 
 The vault is unlocked first, so a wrong current password or a missing vault
 fails before the new password is asked for (or line 2 is read). The whole vault
-is then saved under the new password in one atomic save, with a new vault key,
-a fresh salt and nonces and the current Argon2id parameters. If the command
-fails or is interrupted, nothing is saved and the old password still works.
+is then saved under the new password in one atomic save, with a new vault key
+(every entry's password and notes are re-encrypted for it), a fresh salt and
+nonces, and the stronger of the stored Argon2id cost and the defaults. If the
+command fails or is interrupted, nothing is saved and the old password still
+works.
 
 The old vault key no longer opens the vault, so after a successful change
 `passwd` tells the unlock agent to forget the vault; run `unlock` again to go
@@ -396,8 +397,9 @@ see [Limitations](../SECURITY.md#limitations).
 `save_pwd unlock [flags]`: unlock the vault for a while. `unlock` asks for the
 master password once and hands the vault key to the unlock agent, a background
 save_pwd process that it starts when none is running. Until the vault locks
-again, `get`, `list`, `add`, `update` and `delete` run with no master-password
-prompt. No arguments.
+again, `get`, `list`, `add`, `update`, `delete`, `rename` and `import` run
+with no master-password prompt, and shell completion offers entry names.
+`passwd` and `export` always ask for the master password. No arguments.
 
 | Flag              | Default | Meaning                                         |
 |-------------------|---------|-------------------------------------------------|
@@ -442,7 +444,8 @@ Unlocked vault at /tmp/demo/vault.db; it locks after 30m idle or 1h30m at most.
 
 With the vault unlocked:
 
-- `get`, `list`, `add`, `update` and `delete` ask the agent for the key first.
+- `get`, `list`, `add`, `update`, `delete`, `rename` and `import` ask the agent
+  for the key first.
   When it opens the vault they skip the master-password prompt; output, exit
   codes and warnings are the same as with the prompt. `add` and `update` still
   ask for an entry password when they need one, and `delete` still asks `y/N`
@@ -455,8 +458,11 @@ With the vault unlocked:
   `save_pwd: no vault at <path>; run "save_pwd init" first` without prompting.
 - With no agent running, no key for this vault, or an agent that cannot be
   reached, the command asks for the master password and prints nothing extra.
-- `init` and `passwd` never use the key, and no command run with
+- `init`, `passwd` and `export` never use the key, and no command run with
   `--password-stdin` or `--no-agent` contacts the agent.
+- The agent hands the key only to the save_pwd executable file it was started
+  from (not on FreeBSD). Another save_pwd build gets no key and asks for the
+  master password; run `lock`, then `unlock` with that build, to switch.
 
 ### lock
 
@@ -552,8 +558,9 @@ this order:
   without `--password-stdin`, the confirmation answer is read from stdin.)
   The same holds for `--notes-stdin`, which then asks once at a hidden
   `Notes: ` prompt after the passwords, with no confirmation. With the vault
-  unlocked, no master password is read at all, and the command fails this way
-  only if it still needs another secret.
+  unlocked, no master password is read at all (except by `passwd` and
+  `export`, which always ask), and the command fails this way only if it still
+  needs another secret.
 
 Example:
 
@@ -599,8 +606,8 @@ newline, for `jq` and other tools:
 - `list --json` prints an array sorted by name, like the table. Each element
   has `name`, `kind`, `username`, `url`, `created`, `updated` and `expires`.
   It never contains passwords or notes (notes can be secret, see
-  `--notes-stdin`). `--kind` still filters. No matches print `[]` (exit 0),
-  with no `No entries.` notice.
+  `--notes-stdin`). `--kind` and a query still filter. No matches print `[]`
+  (exit 0), with no `No entries.` notice.
 - `created` and `updated` are RFC 3339 in UTC; `expires` is `YYYY-MM-DD`, or
   `""` when unset.
 - The password is `"********"` unless you add `--show`. For the bare password,
@@ -620,8 +627,8 @@ printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].nam
 | Code | Meaning |
 |------|---------|
 | `0`  | success |
-| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`), I/O error |
-| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle` or `--max`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin or a prompt), `--no-agent` with `unlock` or `lock`, conflicting or missing flags |
+| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`), an import name clash under `--on-duplicate fail`, an import file that cannot be opened, an export file that already exists, I/O error |
+| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle`, `--max` or `--on-duplicate`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin, a prompt or an import row), an unreadable or invalid import file (naming the row), `rename` to the name the entry already has, `--no-agent` with `unlock` or `lock`, conflicting or missing flags |
 | `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
@@ -633,7 +640,9 @@ Errors are printed to stderr as `save_pwd: <message>`; usage errors add
 save_pwd: cannot unlock vault: wrong master password or corrupted file
 save_pwd: no vault at /tmp/demo/vault.db; run "save_pwd init" first
 save_pwd: entry "nope" not found
+save_pwd: entry "githb" not found; did you mean "github"?
 save_pwd: vault changed since it was unlocked; nothing was saved; run the command again
+save_pwd: out.csv already exists; export never overwrites a file
 save_pwd: copy to clipboard: no clipboard tool found; install wl-clipboard, xclip or xsel
 save_pwd: could not clear clipboard: <reason>
 save_pwd: could not start or reach the unlock agent: <reason>
