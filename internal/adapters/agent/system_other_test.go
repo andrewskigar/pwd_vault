@@ -3,7 +3,6 @@
 package agent_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"testing"
@@ -15,7 +14,7 @@ import (
 func TestSystemAgentIsUnsupportedHere(t *testing.T) {
 	env := agent.Env{Executable: os.Executable, LookupEnv: os.LookupEnv, ConfigDir: os.UserConfigDir}
 	c := agent.SystemClient(env)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := c.Put(ctx, vaultA, newKey(t, 0x11), time.Minute, time.Hour); !errors.Is(err, agent.ErrUnsupported) {
 		t.Fatalf("Put = %v, want ErrUnsupported", err)

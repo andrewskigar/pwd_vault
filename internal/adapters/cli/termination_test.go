@@ -36,7 +36,7 @@ func TestTerminationCauseSetsTheExitCode(t *testing.T) {
 				path := vaultWithGithub(t)
 				before := readFile(t, path)
 				h := newVaultHarness(t).withStdin(masterPassword + "\n")
-				ctx, cancel := context.WithCancelCause(context.Background())
+				ctx, cancel := context.WithCancelCause(t.Context())
 				cancel(c.cause)
 
 				args := append([]string{"--password-stdin", "--vault", path}, cmd.args...)
@@ -66,7 +66,7 @@ func TestSignalErrorNamesTheSignal(t *testing.T) {
 }
 
 func TestNotifyTerminationStopCancelsWithoutASignalCause(t *testing.T) {
-	ctx, stop := cli.NotifyTermination(context.Background())
+	ctx, stop := cli.NotifyTermination(t.Context())
 
 	stop()
 
@@ -75,15 +75,14 @@ func TestNotifyTerminationStopCancelsWithoutASignalCause(t *testing.T) {
 	default:
 		t.Fatal("ctx is not done after stop")
 	}
-	var se cli.SignalError
-	if errors.As(context.Cause(ctx), &se) {
+	if _, ok := errors.AsType[cli.SignalError](context.Cause(ctx)); ok {
 		t.Fatalf("cause = %v, want no SignalError", context.Cause(ctx))
 	}
 	stop() // a second stop is harmless
 }
 
 func TestNotifyTerminationEndsWithItsParent(t *testing.T) {
-	parent, cancel := context.WithCancel(context.Background())
+	parent, cancel := context.WithCancel(t.Context())
 	ctx, stop := cli.NotifyTermination(parent)
 	defer stop()
 

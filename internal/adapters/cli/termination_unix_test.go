@@ -14,7 +14,7 @@ import (
 )
 
 func TestNotifyTerminationCancelsOnSIGTERM(t *testing.T) {
-	ctx, stop := cli.NotifyTermination(context.Background())
+	ctx, stop := cli.NotifyTermination(t.Context())
 	defer stop()
 
 	// Exactly one signal: NotifyTermination releases its handler after the
@@ -28,8 +28,7 @@ func TestNotifyTerminationCancelsOnSIGTERM(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("ctx was not cancelled within 5s of SIGTERM")
 	}
-	var se cli.SignalError
-	if !errors.As(context.Cause(ctx), &se) || se.Signal != syscall.SIGTERM {
+	if se, ok := errors.AsType[cli.SignalError](context.Cause(ctx)); !ok || se.Signal != syscall.SIGTERM {
 		t.Fatalf("cause = %v, want SignalError{SIGTERM}", context.Cause(ctx))
 	}
 }

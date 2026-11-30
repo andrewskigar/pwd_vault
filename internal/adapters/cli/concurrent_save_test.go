@@ -1,7 +1,6 @@
 package cli_test
 
 import (
-	"context"
 	"crypto/rand"
 	"strings"
 	"testing"
@@ -38,7 +37,7 @@ func (p *hookedPrompter) ReadSecret(prompt string) ([]byte, error) {
 // that commit wrote.
 func commitChange(t *testing.T, path string, change func(t *testing.T, store app.VaultStore, v *domain.Vault)) []byte {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	mp := app.NewMasterPassword([]byte(masterPassword))
 	store := encfile.New(path, cheapParams)
 	v, _, err := store.Load(ctx, app.MasterCredential(mp))
@@ -100,7 +99,7 @@ func commitAsOtherWriter(t *testing.T, path string) []byte {
 // loadEntries opens the vault at path as a later command would.
 func loadEntries(t *testing.T, path string) domain.Vault {
 	t.Helper()
-	v, key, err := encfile.New(path, cheapParams).Load(context.Background(), app.MasterCredential(app.NewMasterPassword([]byte(masterPassword))))
+	v, key, err := encfile.New(path, cheapParams).Load(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte(masterPassword))))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

@@ -78,11 +78,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	connCtx, cancelConns := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	acceptErr := make(chan error, 1)
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		s.acceptLoop(connCtx, &wg, acceptErr)
-	}()
+	})
 
 	err := s.run(ctx, start, acceptErr)
 
@@ -142,11 +140,9 @@ func (s *Server) acceptLoop(ctx context.Context, wg *sync.WaitGroup, acceptErr c
 			acceptErr <- err
 			return
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			s.serveConn(ctx, conn)
-		}()
+		})
 	}
 }
 

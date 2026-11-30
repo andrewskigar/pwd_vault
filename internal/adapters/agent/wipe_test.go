@@ -1,7 +1,6 @@
 package agent_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -72,7 +71,7 @@ func TestKeyBuffersAreZeroedWhenDropped(t *testing.T) {
 		h.put(vaultB, newKey(t, 0x22), 8*time.Hour, 8*time.Hour)
 		a := heldKey(t, h, vaultA)
 
-		if err := h.client.Forget(context.Background(), vaultA); err != nil {
+		if err := h.client.Forget(t.Context(), vaultA); err != nil {
 			t.Fatalf("Forget: %v", err)
 		}
 
@@ -95,7 +94,7 @@ func TestKeyBuffersAreZeroedWhenDropped(t *testing.T) {
 		stop func(t *testing.T, h *harness)
 	}{
 		{name: "lock", stop: func(t *testing.T, h *harness) {
-			if err := h.client.Lock(context.Background()); err != nil {
+			if err := h.client.Lock(t.Context()); err != nil {
 				t.Fatalf("Lock: %v", err)
 			}
 		}},

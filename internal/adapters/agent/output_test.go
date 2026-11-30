@@ -2,7 +2,6 @@ package agent_test
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"log"
 	"os"
@@ -44,7 +43,7 @@ func TestPackageWritesNoOutputAndNoKeyInErrors(t *testing.T) {
 
 	out := captureOutput(t, func() {
 		h := newHarness(t, withReadTimeout(100*time.Millisecond))
-		ctx := context.Background()
+		ctx := t.Context()
 		h.put(anchor, newKey(t, 0xA0), 8*time.Hour, 24*time.Hour)
 		h.put(vaultA, key, 15*time.Minute, 8*time.Hour)
 		got, err := h.client.Get(ctx, vaultA)

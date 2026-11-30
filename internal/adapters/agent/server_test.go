@@ -25,7 +25,7 @@ func TestRoundTrip(t *testing.T) {
 
 	h.put(vaultA, key, 15*time.Minute, 8*time.Hour)
 
-	got, err := h.client.Get(context.Background(), vaultA)
+	got, err := h.client.Get(t.Context(), vaultA)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestRoundTrip(t *testing.T) {
 	h.put(vaultA, replacement, 15*time.Minute, 8*time.Hour)
 	h.assertKey(vaultA, replacement)
 
-	if err := h.client.Forget(context.Background(), vaultA); err != nil {
+	if err := h.client.Forget(t.Context(), vaultA); err != nil {
 		t.Fatalf("Forget: %v", err)
 	}
 	h.assertNoKey(vaultA)
@@ -56,7 +56,7 @@ func TestForgetWithoutKeySucceeds(t *testing.T) {
 	h := newHarness(t)
 	h.put(anchor, newKey(t, 0xA0), 8*time.Hour, 24*time.Hour)
 
-	if err := h.client.Forget(context.Background(), vaultB); err != nil {
+	if err := h.client.Forget(t.Context(), vaultB); err != nil {
 		t.Fatalf("Forget of a vault with no key: %v", err)
 	}
 	h.assertServing()
@@ -145,7 +145,7 @@ func TestServeStops(t *testing.T) {
 			name:      "last key is forgotten",
 			singleKey: true,
 			stop: func(t *testing.T, h *harness) {
-				if err := h.client.Forget(context.Background(), vaultA); err != nil {
+				if err := h.client.Forget(t.Context(), vaultA); err != nil {
 					t.Fatalf("Forget: %v", err)
 				}
 			},
@@ -153,7 +153,7 @@ func TestServeStops(t *testing.T) {
 		{
 			name: "lock",
 			stop: func(t *testing.T, h *harness) {
-				if err := h.client.Lock(context.Background()); err != nil {
+				if err := h.client.Lock(t.Context()); err != nil {
 					t.Fatalf("Lock: %v", err)
 				}
 			},
@@ -173,7 +173,7 @@ func TestServeStops(t *testing.T) {
 			h.put(vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
 			h.put(vaultB, newKey(t, 0x22), 8*time.Hour, 8*time.Hour)
 			if tt.singleKey {
-				if err := h.client.Forget(context.Background(), vaultB); err != nil {
+				if err := h.client.Forget(t.Context(), vaultB); err != nil {
 					t.Fatalf("Forget(%q): %v", vaultB, err)
 				}
 			}
@@ -184,7 +184,7 @@ func TestServeStops(t *testing.T) {
 				t.Fatalf("Serve = %v, want nil", err)
 			}
 			// Nothing listens any more, so a get finds no agent.
-			if _, err := h.client.Get(context.Background(), vaultB); !errors.Is(err, agent.ErrNotRunning) {
+			if _, err := h.client.Get(t.Context(), vaultB); !errors.Is(err, agent.ErrNotRunning) {
 				t.Fatalf("Get after stop = %v, want ErrNotRunning", err)
 			}
 		})
@@ -193,7 +193,7 @@ func TestServeStops(t *testing.T) {
 
 func TestLockWithNoKeysStops(t *testing.T) {
 	h := newHarness(t)
-	if err := h.client.Lock(context.Background()); err != nil {
+	if err := h.client.Lock(t.Context()); err != nil {
 		t.Fatalf("Lock: %v", err)
 	}
 	if err := h.waitServe(); err != nil {
@@ -244,7 +244,7 @@ func TestServeReturnsListenerError(t *testing.T) {
 		Now:       func() time.Time { return t0 },
 		Tick:      make(chan time.Time),
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
 
 	if err := s.Serve(ctx); !errors.Is(err, errAccept) {
@@ -277,7 +277,7 @@ func TestOnlyGetIsPinnedToTheExecutable(t *testing.T) {
 	// send them: lock must work from another save_pwd build too.
 	h.put(vaultA, key, 15*time.Minute, 8*time.Hour)
 	h.put(vaultB, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
-	if err := h.client.Forget(context.Background(), vaultB); err != nil {
+	if err := h.client.Forget(t.Context(), vaultB); err != nil {
 		t.Fatalf("Forget: %v", err)
 	}
 	h.readerFails.Store(false)
@@ -285,7 +285,7 @@ func TestOnlyGetIsPinnedToTheExecutable(t *testing.T) {
 	h.assertNoKey(vaultB)
 
 	h.readerFails.Store(true)
-	if err := h.client.Lock(context.Background()); err != nil {
+	if err := h.client.Lock(t.Context()); err != nil {
 		t.Fatalf("Lock: %v", err)
 	}
 	if err := h.waitServe(); err != nil {

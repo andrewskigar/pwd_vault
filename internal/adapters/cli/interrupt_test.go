@@ -157,7 +157,7 @@ func TestCancelledContextExits130(t *testing.T) {
 			path := vaultWithGithub(t)
 			before := readFile(t, path)
 			h := newVaultHarness(t, masterPassword)
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 
 			code := cli.Execute(ctx, append([]string{"--vault", path}, tt.args...), h.deps)
@@ -178,7 +178,7 @@ func TestDeleteCancelledAfterTheYesAnswerLeavesTheVaultUnchanged(t *testing.T) {
 	path := vaultWithGithub(t)
 	before := readFile(t, path)
 	h := newVaultHarness(t, masterPassword)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	// The first Ctrl+C lands while the user types the answer; cooked mode still
 	// delivers the "y" once Enter is pressed.

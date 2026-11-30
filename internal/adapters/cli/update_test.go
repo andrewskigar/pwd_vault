@@ -129,7 +129,7 @@ func TestUpdateGenerateStoresNewPasswordWithoutPrintingIt(t *testing.T) {
 	}
 	shown := showGithub(t, path)
 	var pw string
-	for _, line := range strings.Split(shown, "\n") {
+	for line := range strings.SplitSeq(shown, "\n") {
 		if v, ok := strings.CutPrefix(line, "Password: "); ok {
 			pw = v
 		}

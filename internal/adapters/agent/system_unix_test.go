@@ -115,7 +115,7 @@ func (ss *servedSocket) waitListening(env agent.Env) {
 			ss.t.Fatalf("Serve returned %v before it listened", err)
 		default:
 		}
-		key, err := probe.Get(context.Background(), "/probe.db")
+		key, err := probe.Get(ss.t.Context(), "/probe.db")
 		key.Wipe()
 		if !errors.Is(err, agent.ErrNotRunning) {
 			return
@@ -242,10 +242,10 @@ func TestServeAndClientMeetAtTheSelectedPath(t *testing.T) {
 				t.Fatalf("no socket at %s while serving (lstat = %v)", sock, err)
 			}
 			c := agent.SystemClient(env)
-			if _, err := c.Get(context.Background(), vaultA); !errors.Is(err, agent.ErrNoKey) {
+			if _, err := c.Get(t.Context(), vaultA); !errors.Is(err, agent.ErrNoKey) {
 				t.Fatalf("SystemClient Get = %v, want ErrNoKey from the running agent", err)
 			}
-			if err := c.Lock(context.Background()); err != nil {
+			if err := c.Lock(t.Context()); err != nil {
 				t.Fatalf("Lock: %v", err)
 			}
 			if err := ss.wait(); err != nil {
@@ -282,7 +282,7 @@ func TestServeAndClientRefuseAnExposedDirectory(t *testing.T) {
 			if err := os.Chmod(dir, mode); err != nil {
 				t.Fatal(err)
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 			defer cancel()
 
 			if err := agent.Serve(ctx, env); err == nil {
@@ -320,7 +320,7 @@ func TestClientDoesNotDialASocketInAnExposedDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := ownClient(t, env).Get(context.Background(), vaultA); err == nil {
+	if _, err := ownClient(t, env).Get(t.Context(), vaultA); err == nil {
 		t.Fatal("Get through an exposed directory returned no error")
 	}
 	// Get has returned, so a connection it made would already be queued.
@@ -344,7 +344,7 @@ func TestServeAndClientRefuseADirectoryOfAnotherOwner(t *testing.T) {
 	if err := os.Chown(dir, 4242, 4242); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
 	if err := agent.Serve(ctx, env); err == nil {
@@ -363,7 +363,7 @@ func TestServeReplacesAStaleSocket(t *testing.T) {
 	serveInBackground(t, env, serveEnv(env))
 
 	c := ownClient(t, env)
-	if err := c.Put(context.Background(), vaultA, newKey(t, 0x22), time.Minute, time.Hour); err != nil {
+	if err := c.Put(t.Context(), vaultA, newKey(t, 0x22), time.Minute, time.Hour); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 	assertGetsKey(t, c, vaultA, bytes.Repeat([]byte{0x22}, 32))
@@ -372,7 +372,7 @@ func TestServeReplacesAStaleSocket(t *testing.T) {
 func TestSecondServeFailsAndTheFirstKeepsServing(t *testing.T) {
 	env, _, sock := runtimeDirEnv(t)
 	first := serveInBackground(t, env, serveEnv(env))
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
 	if err := agent.Serve(ctx, env); err == nil {
@@ -387,7 +387,7 @@ func TestSecondServeFailsAndTheFirstKeepsServing(t *testing.T) {
 		t.Fatalf("the first agent's socket is gone: %v", err)
 	}
 	c := ownClient(t, env)
-	if err := c.Put(context.Background(), vaultA, newKey(t, 0x33), time.Minute, time.Hour); err != nil {
+	if err := c.Put(t.Context(), vaultA, newKey(t, 0x33), time.Minute, time.Hour); err != nil {
 		t.Fatalf("Put to the first agent: %v", err)
 	}
 	assertGetsKey(t, c, vaultA, bytes.Repeat([]byte{0x33}, 32))
@@ -397,7 +397,7 @@ func TestSocketRoundTrip(t *testing.T) {
 	env, _, sock := runtimeDirEnv(t)
 	ss := serveInBackground(t, env, serveEnv(env))
 	c := ownClient(t, env)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := c.Put(ctx, vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour); err != nil {
 		t.Fatalf("Put(A): %v", err)
@@ -428,7 +428,7 @@ func TestSocketClientRefusesAServerOfAnotherUser(t *testing.T) {
 	ss := serveInBackground(t, env, serveEnv(env))
 	good := ownClient(t, env)
 	bad := agent.ClientAs(t, env, os.Getuid()+1, refuseStart(t))
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := good.Put(ctx, vaultA, newKey(t, 0x44), time.Minute, time.Hour); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
@@ -458,7 +458,7 @@ func TestSocketServerClosesAClientOfAnotherUserUnanswered(t *testing.T) {
 		return agent.ServeAs(ctx, env, os.Getuid()+1)
 	})
 
-	got, err := ownClient(t, env).Get(context.Background(), vaultA)
+	got, err := ownClient(t, env).Get(t.Context(), vaultA)
 	if err == nil || errors.Is(err, agent.ErrNoKey) || len(got.Bytes()) != 0 {
 		t.Fatalf("Get = (%d bytes, %v), want a transport error and no key", len(got.Bytes()), err)
 	}
@@ -483,7 +483,7 @@ func TestSocketClientWithNoListener(t *testing.T) {
 			env, dir, sock := runtimeDirEnv(t)
 			tt.setup(t, dir, sock)
 			c := agent.SystemClient(env)
-			ctx := context.Background()
+			ctx := t.Context()
 
 			if _, err := c.Get(ctx, vaultA); !errors.Is(err, agent.ErrNotRunning) {
 				t.Fatalf("Get = %v, want ErrNotRunning", err)
@@ -580,7 +580,7 @@ func TestAgentHandsKeysOnlyToItsOwnExecutable(t *testing.T) {
 			env.Executable = tt.exe
 			serveInBackground(t, env, serveEnv(env))
 			c := ownClient(t, env)
-			ctx := context.Background()
+			ctx := t.Context()
 			key := newKey(t, 0x5a)
 			if err := c.Put(ctx, vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
 				t.Fatalf("Put: %v", err)

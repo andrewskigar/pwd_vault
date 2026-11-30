@@ -2,7 +2,6 @@ package cli_test
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"errors"
 	"io"
@@ -43,7 +42,7 @@ func newHarness(random io.Reader) harness {
 
 func (h harness) run(t *testing.T, args ...string) int {
 	t.Helper()
-	return cli.Execute(context.Background(), args, h.deps)
+	return cli.Execute(t.Context(), args, h.deps)
 }
 
 type failingReader struct{}

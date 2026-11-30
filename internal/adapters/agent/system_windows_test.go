@@ -88,7 +88,7 @@ func (sp *servedPipe) waitListening(name string) {
 			sp.t.Fatalf("ServePipe returned %v before it listened", err)
 		default:
 		}
-		key, err := probe.Get(context.Background(), `C:\probe.db`)
+		key, err := probe.Get(sp.t.Context(), `C:\probe.db`)
 		key.Wipe()
 		if !errors.Is(err, agent.ErrNotRunning) {
 			return
@@ -148,7 +148,7 @@ func TestPipeRoundTrip(t *testing.T) {
 	name := testPipeName()
 	sp := startServe(t, name, "")
 	c := agent.PipeClient(t, name, "", noStart(t))
-	ctx := context.Background()
+	ctx := t.Context()
 	keyA, keyB := newKey(t, 0x11), newKey(t, 0x22)
 
 	if err := c.Put(ctx, vaultA, keyA, 15*time.Minute, 8*time.Hour); err != nil {
@@ -176,7 +176,7 @@ func TestPipeRoundTrip(t *testing.T) {
 func TestSecondServeOnTheSameNameFails(t *testing.T) {
 	name := testPipeName()
 	first := startServe(t, name, "")
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
 	if err := agent.ServePipe(ctx, name, ""); err == nil {
@@ -188,7 +188,7 @@ func TestSecondServeOnTheSameNameFails(t *testing.T) {
 
 	first.assertServing()
 	c := agent.PipeClient(t, name, "", noStart(t))
-	if err := c.Put(context.Background(), vaultA, newKey(t, 0x33), time.Minute, time.Hour); err != nil {
+	if err := c.Put(t.Context(), vaultA, newKey(t, 0x33), time.Minute, time.Hour); err != nil {
 		t.Fatalf("Put to the first agent: %v", err)
 	}
 	assertGetsKey(t, c, vaultA, bytes.Repeat([]byte{0x33}, 32))
@@ -239,7 +239,7 @@ func TestPipeClientRefusesAServerOfAnotherUser(t *testing.T) {
 	sp := startServe(t, name, "")
 	good := agent.PipeClient(t, name, "", noStart(t))
 	bad := agent.PipeClient(t, name, localSystem, noStart(t))
-	ctx := context.Background()
+	ctx := t.Context()
 	key := bytes.Repeat([]byte{0x44}, 32)
 	if err := good.Put(ctx, vaultA, newKey(t, 0x44), time.Minute, time.Hour); err != nil {
 		t.Fatalf("Put: %v", err)
@@ -269,7 +269,7 @@ func TestPipeServerClosesAClientOfAnotherUserUnanswered(t *testing.T) {
 	sp := startServe(t, name, localSystem)
 	c := agent.PipeClient(t, name, "", noStart(t))
 
-	got, err := c.Get(context.Background(), vaultA)
+	got, err := c.Get(t.Context(), vaultA)
 	if err == nil || errors.Is(err, agent.ErrNoKey) || len(got.Bytes()) != 0 {
 		t.Fatalf("Get = (%d bytes, %v), want a transport error and no key", len(got.Bytes()), err)
 	}
@@ -278,7 +278,7 @@ func TestPipeServerClosesAClientOfAnotherUserUnanswered(t *testing.T) {
 
 func TestPipeClientWithNoListener(t *testing.T) {
 	c := agent.PipeClient(t, testPipeName(), "", noStart(t))
-	ctx := context.Background()
+	ctx := t.Context()
 
 	began := time.Now()
 	if _, err := c.Get(ctx, vaultA); !errors.Is(err, agent.ErrNotRunning) {
@@ -323,7 +323,7 @@ func TestDialRetriesABusyPipe(t *testing.T) {
 		accepted <- conn
 	}()
 
-	conn, err := agent.DialPipe(context.Background(), name)
+	conn, err := agent.DialPipe(t.Context(), name)
 	if err != nil {
 		t.Fatalf("DialPipe = %v, want a connection once an instance frees up", err)
 	}
@@ -337,7 +337,7 @@ func TestDialGivesUpOnAPipeThatStaysBusy(t *testing.T) {
 	name, _ := busyPipe(t)
 
 	began := time.Now()
-	conn, err := agent.DialPipe(context.Background(), name)
+	conn, err := agent.DialPipe(t.Context(), name)
 	if err == nil {
 		_ = conn.Close()
 		t.Fatal("DialPipe connected to a pipe with no free instance")
@@ -431,7 +431,7 @@ func TestPipeAgentHandsKeysOnlyToItsOwnExecutable(t *testing.T) {
 			name := testPipeName()
 			startServeFunc(t, name, func(ctx context.Context) error { return agent.ServePipePinnedTo(ctx, name, tt.pinned) })
 			c := agent.PipeClient(t, name, "", noStart(t))
-			ctx := context.Background()
+			ctx := t.Context()
 			key := newKey(t, 0x5a)
 			if err := c.Put(ctx, vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
 				t.Fatalf("Put: %v", err)

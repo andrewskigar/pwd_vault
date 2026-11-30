@@ -127,12 +127,10 @@ func exitCode(err error) int {
 	if errors.Is(err, ErrInterrupted) || errors.Is(err, context.Canceled) {
 		return exitInterrupted
 	}
-	var usage usageError
-	if errors.As(err, &usage) {
+	if _, ok := errors.AsType[usageError](err); ok {
 		return exitUsage
 	}
-	var run runError
-	if errors.As(err, &run) {
+	if _, ok := errors.AsType[runError](err); ok {
 		return exitFailure
 	}
 	return exitUsage
@@ -141,8 +139,7 @@ func exitCode(err error) int {
 // interruptedExitCode reports which signal stopped the command, so a shell or
 // supervisor can tell SIGTERM (143) and SIGHUP (129) from Ctrl+C (130).
 func interruptedExitCode(ctx context.Context) int {
-	var se SignalError
-	if errors.As(context.Cause(ctx), &se) {
+	if se, ok := errors.AsType[SignalError](context.Cause(ctx)); ok {
 		return signalExitCode(se.Signal)
 	}
 	return exitInterrupted
@@ -203,8 +200,7 @@ func action(body func(cmd *cobra.Command, args []string) error) func(*cobra.Comm
 		if err == nil {
 			return nil
 		}
-		var usage usageError
-		if errors.As(err, &usage) {
+		if _, ok := errors.AsType[usageError](err); ok {
 			return err
 		}
 		if errors.Is(err, domain.ErrInvalid) {

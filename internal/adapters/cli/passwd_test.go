@@ -414,7 +414,7 @@ func TestPasswdTerminatedWhileTypingTheNewPasswordSavesNothing(t *testing.T) {
 			path := vaultWithGithub(t)
 			before := readFile(t, path)
 			h := newVaultHarness(t, masterPassword, newMasterPassword, newMasterPassword)
-			ctx, cancel := context.WithCancelCause(context.Background())
+			ctx, cancel := context.WithCancelCause(t.Context())
 			defer cancel(nil)
 			h.deps.Prompter = &hookedPrompter{inner: h.prompter, before: promptNewMaster, hook: func() { cancel(c.cause) }}
 

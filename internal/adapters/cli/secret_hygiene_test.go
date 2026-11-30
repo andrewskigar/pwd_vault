@@ -14,7 +14,7 @@ func shownPasswordOf(t *testing.T, path, name string) string {
 	if code := get.run(t, "--vault", path, "get", "--show", "--", name); code != 0 {
 		t.Fatalf("get %q exit = %d (stderr %q)", name, code, get.stderr.String())
 	}
-	for _, line := range strings.Split(get.stdout.String(), "\n") {
+	for line := range strings.SplitSeq(get.stdout.String(), "\n") {
 		if pw, ok := strings.CutPrefix(line, "Password: "); ok {
 			return pw
 		}

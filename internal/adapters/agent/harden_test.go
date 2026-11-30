@@ -28,14 +28,14 @@ func TestServeHardensBeforeItListens(t *testing.T) {
 	seenByHardening := make(chan error, 1)
 	agent.SetHardening(t, func() error {
 		if calls.Add(1) == 1 {
-			_, err := ta.client.Get(context.Background(), vaultA)
+			_, err := ta.client.Get(t.Context(), vaultA)
 			seenByHardening <- err
 		}
 		return nil
 	})
 
 	ta.start()
-	if err := ta.client.Put(context.Background(), vaultA, newKey(t, 0x77), time.Minute, time.Hour); err != nil {
+	if err := ta.client.Put(t.Context(), vaultA, newKey(t, 0x77), time.Minute, time.Hour); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 	assertGetsKey(t, ta.client, vaultA, bytes.Repeat([]byte{0x77}, 32))
@@ -52,7 +52,7 @@ func TestServeFailsClosedWhenHardeningFails(t *testing.T) {
 	ta := newTestAgent(t)
 	errHarden := errors.New("this test refuses to harden")
 	agent.SetHardening(t, func() error { return errHarden })
-	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
 
 	if err := ta.serve(ctx); !errors.Is(err, errHarden) {
@@ -61,14 +61,14 @@ func TestServeFailsClosedWhenHardeningFails(t *testing.T) {
 	if ctx.Err() != nil {
 		t.Fatal("Serve ran until its deadline instead of failing")
 	}
-	if _, err := ta.client.Get(context.Background(), vaultA); !errors.Is(err, agent.ErrNotRunning) {
+	if _, err := ta.client.Get(t.Context(), vaultA); !errors.Is(err, agent.ErrNotRunning) {
 		t.Fatalf("Get after the failed Serve = %v, want ErrNotRunning", err)
 	}
 }
 
 func assertGetsKey(t *testing.T, c *agent.Client, path string, want []byte) {
 	t.Helper()
-	got, err := c.Get(context.Background(), path)
+	got, err := c.Get(t.Context(), path)
 	if err != nil {
 		t.Fatalf("Get(%q): %v, want the key", path, err)
 	}

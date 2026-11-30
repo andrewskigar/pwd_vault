@@ -22,14 +22,14 @@ func TestClientPeerCheckFailureWritesNothing(t *testing.T) {
 		call func(c *agent.Client) error
 	}{
 		{name: "Put", call: func(c *agent.Client) error {
-			return c.Put(context.Background(), vaultA, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
+			return c.Put(t.Context(), vaultA, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
 		}},
 		{name: "Get", call: func(c *agent.Client) error {
-			_, err := c.Get(context.Background(), vaultA)
+			_, err := c.Get(t.Context(), vaultA)
 			return err
 		}},
-		{name: "Forget", call: func(c *agent.Client) error { return c.Forget(context.Background(), vaultA) }},
-		{name: "Lock", call: func(c *agent.Client) error { return c.Lock(context.Background()) }},
+		{name: "Forget", call: func(c *agent.Client) error { return c.Forget(t.Context(), vaultA) }},
+		{name: "Lock", call: func(c *agent.Client) error { return c.Lock(t.Context()) }},
 	}
 	for _, op := range ops {
 		t.Run(op.name, func(t *testing.T) {
@@ -112,7 +112,7 @@ func TestPutStartsAgentWhenNoneRuns(t *testing.T) {
 		key := newKey(t, 0x11)
 
 		began := time.Now()
-		if err := d.client().Put(context.Background(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
+		if err := d.client().Put(t.Context(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
 			t.Fatalf("Put: %v", err)
 		}
 		if n := d.started.Load(); n != 1 {
@@ -134,7 +134,7 @@ func TestPutGivesUpAtTheClientDeadline(t *testing.T) {
 		d := &startingDialer{lis: newPipeListener(), failsAfterStart: 1 << 30}
 		// Between two re-dials, so the deadline never ties with a tick.
 		deadline := 5*agent.RedialEvery + agent.RedialEvery/2
-		ctx, cancel := context.WithTimeout(context.Background(), deadline)
+		ctx, cancel := context.WithTimeout(t.Context(), deadline)
 		defer cancel()
 
 		began := time.Now()
@@ -161,7 +161,7 @@ func TestPutGivesUpWhenAStartedAgentNeverAnswers(t *testing.T) {
 		d := &startingDialer{lis: newPipeListener(), failsAfterStart: 1 << 30}
 
 		began := time.Now()
-		err := d.client().Put(context.Background(), vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
+		err := d.client().Put(t.Context(), vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
 
 		if !errors.Is(err, agent.ErrNotRunning) {
 			t.Fatalf("Put = %v, want ErrNotRunning", err)
@@ -223,7 +223,7 @@ func TestPutWaitsOutAStoppingAgentAndStartsANewOne(t *testing.T) {
 		})
 		key := newKey(t, 0x11)
 
-		if err := c.Put(context.Background(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
+		if err := c.Put(t.Context(), vaultA, key, 15*time.Minute, 8*time.Hour); err != nil {
 			t.Fatalf("Put: %v", err)
 		}
 		if n := d.started.Load(); n != 1 {
@@ -243,7 +243,7 @@ func TestPutReportsStartFailure(t *testing.T) {
 		CheckPeer: func(net.Conn) error { return nil },
 		Start:     func(context.Context) error { return errStart },
 	})
-	err := c.Put(context.Background(), vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
+	err := c.Put(t.Context(), vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
 	if !errors.Is(err, errStart) {
 		t.Fatalf("Put = %v, want the start error", err)
 	}
@@ -259,7 +259,7 @@ func TestOtherOperationsNeverStartAnAgent(t *testing.T) {
 			return nil
 		},
 	})
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if _, err := c.Get(ctx, vaultA); !errors.Is(err, agent.ErrNotRunning) {
 		t.Fatalf("Get = %v, want ErrNotRunning", err)
@@ -286,7 +286,7 @@ func TestClientRejectsAnInvalidKeyWithoutDialing(t *testing.T) {
 		Start:     func(context.Context) error { return nil },
 	})
 	var zero app.VaultKey
-	if err := c.Put(context.Background(), vaultA, zero, time.Minute, time.Hour); err == nil {
+	if err := c.Put(t.Context(), vaultA, zero, time.Minute, time.Hour); err == nil {
 		t.Fatal("Put of the zero key succeeded")
 	}
 	if n := dials.Load(); n != 0 {
@@ -335,7 +335,7 @@ func TestClientRejectsGarbledAnswers(t *testing.T) {
 				CheckPeer: func(net.Conn) error { return nil },
 				Start:     func(context.Context) error { return nil },
 			})
-			got, err := c.Get(context.Background(), vaultA)
+			got, err := c.Get(t.Context(), vaultA)
 			if err == nil || errors.Is(err, agent.ErrNoKey) {
 				t.Fatalf("Get = (%d bytes, %v), want a protocol error", len(got.Bytes()), err)
 			}
@@ -348,7 +348,7 @@ func TestClientRejectsGarbledAnswers(t *testing.T) {
 			CheckPeer: func(net.Conn) error { return nil },
 			Start:     func(context.Context) error { return nil },
 		})
-		if err := c.Put(context.Background(), vaultA, newKey(t, 0x11), time.Minute, time.Hour); err == nil {
+		if err := c.Put(t.Context(), vaultA, newKey(t, 0x11), time.Minute, time.Hour); err == nil {
 			t.Fatal("Put answered with no-key succeeded")
 		}
 	})

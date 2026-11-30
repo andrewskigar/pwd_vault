@@ -55,13 +55,10 @@ func watchTermination(sigs <-chan os.Signal, cleanup func(), exit func(code int)
 		case <-stopped:
 		}
 	}()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			close(stopped)
-			<-finished
-		})
-	}
+	return sync.OnceFunc(func() {
+		close(stopped)
+		<-finished
+	})
 }
 
 // signalExitCode follows the shell convention for a process stopped by a

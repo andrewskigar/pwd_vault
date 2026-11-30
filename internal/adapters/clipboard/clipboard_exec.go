@@ -104,8 +104,7 @@ func runFailure(ctx context.Context, tool string, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return fmt.Errorf("%s did not finish: %w", tool, ctxErr)
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		return fmt.Errorf("%s failed: %s", tool, exitErr.ProcessState)
 	}
 	return fmt.Errorf("run %s: %w", tool, err)

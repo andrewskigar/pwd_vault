@@ -133,7 +133,7 @@ func agentIndex(t *testing.T, vault string) string {
 // and returns a copy of its vault key.
 func vaultKeyOf(t *testing.T, vault string) []byte {
 	t.Helper()
-	_, key, err := encfile.New(vault, cheapParams).Load(context.Background(), app.MasterCredential(app.NewMasterPassword([]byte(masterPassword))))
+	_, key, err := encfile.New(vault, cheapParams).Load(t.Context(), app.MasterCredential(app.NewMasterPassword([]byte(masterPassword))))
 	if err != nil {
 		t.Fatalf("load %s with the master password: %v", vault, err)
 	}
@@ -149,7 +149,7 @@ func opensWithKey(t *testing.T, vault string, key []byte) error {
 	if err != nil {
 		t.Fatalf("vault key: %v", err)
 	}
-	_, loaded, err := encfile.New(vault, cheapParams).Load(context.Background(), app.KeyCredential(k))
+	_, loaded, err := encfile.New(vault, cheapParams).Load(t.Context(), app.KeyCredential(k))
 	if err == nil {
 		loaded.Wipe()
 	}

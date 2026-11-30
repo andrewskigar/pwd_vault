@@ -69,16 +69,21 @@ func (pipeAddr) String() string  { return "in-memory" }
 // by Dial. It keeps the server end of every connection, so tests can see how
 // many bytes the server read.
 type pipeListener struct {
-	conns  chan net.Conn
-	closed chan struct{}
-	once   sync.Once
+	conns     chan net.Conn
+	closed    chan struct{}
+	closeOnce func()
 
 	mu       sync.Mutex
 	accepted []*countingConn
 }
 
 func newPipeListener() *pipeListener {
-	return &pipeListener{conns: make(chan net.Conn), closed: make(chan struct{})}
+	closed := make(chan struct{})
+	return &pipeListener{
+		conns:     make(chan net.Conn),
+		closed:    closed,
+		closeOnce: sync.OnceFunc(func() { close(closed) }),
+	}
 }
 
 func (l *pipeListener) Accept() (net.Conn, error) {
@@ -91,7 +96,7 @@ func (l *pipeListener) Accept() (net.Conn, error) {
 }
 
 func (l *pipeListener) Close() error {
-	l.once.Do(func() { close(l.closed) })
+	l.closeOnce()
 	return nil
 }
 
@@ -255,7 +260,7 @@ func (h *harness) assertServing() {
 
 func (h *harness) put(path string, key app.VaultKey, idle, max time.Duration) {
 	h.t.Helper()
-	if err := h.client.Put(context.Background(), path, key, idle, max); err != nil {
+	if err := h.client.Put(h.t.Context(), path, key, idle, max); err != nil {
 		h.t.Fatalf("Put(%q): %v", path, err)
 	}
 }
@@ -263,7 +268,7 @@ func (h *harness) put(path string, key app.VaultKey, idle, max time.Duration) {
 // assertKey checks that Get(path) returns a key equal to want.
 func (h *harness) assertKey(path string, want app.VaultKey) {
 	h.t.Helper()
-	got, err := h.client.Get(context.Background(), path)
+	got, err := h.client.Get(h.t.Context(), path)
 	if err != nil {
 		h.t.Fatalf("Get(%q): %v, want the key", path, err)
 	}
@@ -274,7 +279,7 @@ func (h *harness) assertKey(path string, want app.VaultKey) {
 
 func (h *harness) assertNoKey(path string) {
 	h.t.Helper()
-	got, err := h.client.Get(context.Background(), path)
+	got, err := h.client.Get(h.t.Context(), path)
 	if !errors.Is(err, agent.ErrNoKey) {
 		h.t.Fatalf("Get(%q) = (%d bytes, %v), want ErrNoKey", path, len(got.Bytes()), err)
 	}

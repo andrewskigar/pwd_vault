@@ -1,7 +1,6 @@
 package agent_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -13,7 +12,7 @@ func TestSessionLockStopsTheAgent(t *testing.T) {
 	name := testPipeName()
 	sp := startServe(t, name, "")
 	c := agent.PipeClient(t, name, "", noStart(t))
-	ctx := context.Background()
+	ctx := t.Context()
 	// Put is answered by Serve itself, so its session watch is running.
 	if err := c.Put(ctx, vaultA, newKey(t, 0x77), time.Minute, time.Hour); err != nil {
 		t.Fatalf("Put: %v", err)

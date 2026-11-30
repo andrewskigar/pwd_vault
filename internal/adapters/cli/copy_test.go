@@ -364,7 +364,7 @@ func TestATerminationSignalDuringTheCountdownClearsAtOnce(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newCopyHarness(t, masterPassword)
-			ctx, cancel := context.WithCancelCause(context.Background())
+			ctx, cancel := context.WithCancelCause(t.Context())
 			defer cancel(nil)
 			h.after.never = true
 			h.after.hook = func() { cancel(tt.cause) }
@@ -422,7 +422,7 @@ func TestCopyNeverTouchesTheClipboardBeforeTheEntryIsInHand(t *testing.T) {
 	t.Run("ctx cancelled before the command", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newCopyHarness(t, masterPassword)
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
 		code := h.runCtx(ctx, "--vault", path, "get", "github", "--copy")
@@ -433,7 +433,7 @@ func TestCopyNeverTouchesTheClipboardBeforeTheEntryIsInHand(t *testing.T) {
 	t.Run("ctx cancelled right after the unlock", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newCopyHarness(t, masterPassword)
-		ctx, cancel := context.WithCancelCause(context.Background())
+		ctx, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
 		h.hookLoad(func(*domain.Vault) { cancel(cli.SignalError{Signal: os.Interrupt}) })
 
@@ -487,7 +487,7 @@ func TestCopyFailureToClearExitsOne(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newCopyHarness(t, masterPassword)
 		h.clip.setErrs = []error{nil, errors.New("access denied")}
-		ctx, cancel := context.WithCancelCause(context.Background())
+		ctx, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
 		h.after.never = true
 		h.after.hook = func() { cancel(cli.SignalError{Signal: syscall.SIGTERM}) }

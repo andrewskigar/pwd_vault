@@ -2,7 +2,6 @@ package agent_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -61,7 +60,7 @@ func TestWireFormatMatchesSpec(t *testing.T) {
 // server answers before it closes the connection.
 func exchangeRaw(t *testing.T, h *harness, raw []byte) []byte {
 	t.Helper()
-	conn, err := h.lis.Dial(context.Background())
+	conn, err := h.lis.Dial(t.Context())
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
@@ -138,7 +137,7 @@ func TestPutAcceptsBoundaryDurations(t *testing.T) {
 			key := newKey(t, 0x33)
 			h.put(anchor, newKey(t, 0xA0), 8*time.Hour, 24*time.Hour)
 
-			if err := h.client.Put(context.Background(), vaultA, key, tt.idle, tt.max); err != nil {
+			if err := h.client.Put(t.Context(), vaultA, key, tt.idle, tt.max); err != nil {
 				t.Fatalf("Put: %v", err)
 			}
 		})
@@ -151,14 +150,14 @@ func TestServerPeerCheckFailureReadsNothing(t *testing.T) {
 	h.put(vaultA, key, 15*time.Minute, 8*time.Hour)
 
 	h.serverPeerFails.Store(true)
-	err := h.client.Put(context.Background(), vaultA, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
+	err := h.client.Put(t.Context(), vaultA, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
 	if err == nil {
 		t.Fatal("Put to a server that refused the peer succeeded")
 	}
 	if n := h.lis.lastAccepted(t).read.Load(); n != 0 {
 		t.Fatalf("server read %d bytes from a refused peer, want 0", n)
 	}
-	if _, err := h.client.Get(context.Background(), vaultA); err == nil || errors.Is(err, agent.ErrNoKey) {
+	if _, err := h.client.Get(t.Context(), vaultA); err == nil || errors.Is(err, agent.ErrNoKey) {
 		t.Fatalf("Get from a server that refused the peer = %v, want a transport error", err)
 	}
 
