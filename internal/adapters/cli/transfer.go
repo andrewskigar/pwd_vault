@@ -61,6 +61,7 @@ func newImportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if err != nil {
 				return err
 			}
+			defer wipeItems(items)
 			path, err := locator.resolve()
 			if err != nil {
 				return err
@@ -115,6 +116,7 @@ func importItems(records []transfer.Record) ([]app.ImportItem, error) {
 		origin := "row " + strconv.Itoa(r.Row)
 		draft, err := draftOf(r)
 		if err != nil {
+			wipeItems(items)
 			return nil, usageError{err: fmt.Errorf("%s: %w", origin, err)}
 		}
 		items = append(items, app.ImportItem{Draft: draft, Origin: origin})
@@ -131,15 +133,22 @@ func draftOf(r transfer.Record) (app.EntryDraft, error) {
 	if err != nil {
 		return app.EntryDraft{}, err
 	}
-	pw, err := domain.NewPassword(r.Password)
-	if err != nil {
-		return app.EntryDraft{}, err
-	}
 	expires, err := domain.ParseDate(r.Expires)
 	if err != nil {
 		return app.EntryDraft{}, err
 	}
-	return app.EntryDraft{Name: name, Kind: kind, Username: r.Username, Password: pw, URL: r.URL, Notes: r.Notes, ExpiresOn: expires}, nil
+	// The CSV reader made strings already; these Secrets are copies the
+	// command wipes once the import is saved.
+	pw, err := domain.NewPassword([]byte(r.Password))
+	if err != nil {
+		return app.EntryDraft{}, err
+	}
+	notes, err := domain.NewNotes([]byte(r.Notes))
+	if err != nil {
+		pw.Wipe()
+		return app.EntryDraft{}, err
+	}
+	return app.EntryDraft{Name: name, Kind: kind, Username: r.Username, Password: pw, URL: r.URL, Notes: notes, ExpiresOn: expires}, nil
 }
 
 // entryFailureFromImport keeps PlanImport's row prefix; a clash under
@@ -235,7 +244,11 @@ func newExportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			entries := sess.List(app.ListFilter{})
 			var buf bytes.Buffer
 			defer func() { clear(buf.Bytes()[:buf.Cap()]) }()
-			if err := transfer.WriteCSV(&buf, exportRecords(entries)); err != nil {
+			records, err := exportRecords(sess, entries)
+			if err != nil {
+				return vaultFailure(err, path)
+			}
+			if err := transfer.WriteCSV(&buf, records); err != nil {
 				return fmt.Errorf("encode export: %w", err)
 			}
 			if err := d.WritePrivate(args[0], buf.Bytes()); err != nil {
@@ -253,13 +266,34 @@ func newExportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 	}
 }
 
-func exportRecords(entries []domain.Entry) []transfer.Record {
+// exportRecords opens every entry's secrets, the one command that does by
+// design: the export is a plain-text copy of everything.
+func exportRecords(sess *app.Session, entries []domain.Entry) ([]transfer.Record, error) {
 	records := make([]transfer.Record, len(entries))
 	for i, e := range entries {
+		pw, err := sess.Reveal(e, domain.FieldPassword)
+		if err != nil {
+			return nil, err
+		}
+		notes, err := sess.Reveal(e, domain.FieldNotes)
+		if err != nil {
+			pw.Wipe()
+			return nil, err
+		}
 		records[i] = transfer.Record{
 			Name: e.Name().String(), Kind: string(e.Kind()), Username: e.Username(),
-			Password: e.Password().Reveal(), URL: e.URL(), Notes: e.Notes(), Expires: e.ExpiresOn().String(),
+			Password: string(pw.Bytes()), URL: e.URL(), Notes: string(notes.Bytes()), Expires: e.ExpiresOn().String(),
 		}
+		pw.Wipe()
+		notes.Wipe()
 	}
-	return records
+	return records, nil
+}
+
+// wipeItems wipes every import item's secrets.
+func wipeItems(items []app.ImportItem) {
+	for _, it := range items {
+		it.Draft.Password.Wipe()
+		it.Draft.Notes.Wipe()
+	}
 }

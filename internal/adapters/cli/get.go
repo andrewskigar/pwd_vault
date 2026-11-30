@@ -86,21 +86,23 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			if err != nil {
 				return err
 			}
-			e, err := fetchEntry(cmd, d, path, secrets, name)
+			wantPassword, wantNotes := opts.needs(mode, field)
+			e, r, err := fetchEntry(cmd, d, path, secrets, name, wantPassword, wantNotes)
 			if err != nil {
 				return err
 			}
+			defer r.Wipe()
 			switch mode {
 			case modeBlock:
-				if err := writeEntry(d.Streams.Out, e, opts.passwordText(e.Password())); err != nil {
+				if err := writeEntry(d.Streams.Out, e, r, opts.show); err != nil {
 					return fmt.Errorf("write entry: %w", err)
 				}
 			case modeField:
-				return writeField(d.Streams.Out, e, field)
+				return writeField(d.Streams.Out, e, r, field)
 			case modeJSON:
-				return writeEntryJSON(d.Streams.Out, e, opts.passwordText(e.Password()))
+				return writeEntryJSON(d.Streams.Out, e, r, opts.show)
 			case modeCopy:
-				return newPasswordCopy(d).run(cmd.Context(), e, opts.clearAfter)
+				return newPasswordCopy(d).run(cmd.Context(), e, r, opts.clearAfter)
 			}
 			return nil
 		}),
@@ -156,16 +158,57 @@ func mutuallyExclusive(a, b string) error {
 	return fmt.Errorf("--%s and --%s are mutually exclusive", a, b)
 }
 
-// fetchEntry unlocks the vault and finds name. The master password, the
-// agent's key and the session key are wiped when it returns, so nothing the
-// caller prints or copies can precede the wipe.
-func fetchEntry(cmd *cobra.Command, d Deps, path string, secrets *secretSource, name domain.Name) (domain.Entry, error) {
+// revealed holds the secrets a get prints or copies, opened while the session
+// was open. A secret the mode does not print stays zero: it was never
+// opened. The caller wipes it once the output is written.
+type revealed struct{ password, notes domain.Secret }
+
+func (r revealed) Wipe() {
+	r.password.Wipe()
+	r.notes.Wipe()
+}
+
+// needs reports which secrets mode prints (ADR-0006: a command opens exactly
+// what it outputs). The block and --json show notes and, with --show, the
+// password; --copy copies the password and shows the masked block with notes;
+// --field opens only the field it prints.
+func (o getOptions) needs(mode getMode, field entryField) (password, notes bool) {
+	switch mode {
+	case modeCopy:
+		return true, true
+	case modeField:
+		return field == fieldPassword, field == fieldNotes
+	}
+	return o.show, true
+}
+
+// fetchEntry unlocks the vault, finds name and opens the secrets asked for.
+// The master password, the agent's key and the session key are wiped when it
+// returns, so nothing the caller prints or copies can precede the wipe; the
+// caller wipes what it returns.
+func fetchEntry(cmd *cobra.Command, d Deps, path string, secrets *secretSource, name domain.Name, password, notes bool) (domain.Entry, revealed, error) {
 	sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
 	if err != nil {
-		return domain.Entry{}, err
+		return domain.Entry{}, revealed{}, err
 	}
 	defer wipe()
-	return findEntry(sess, path, name)
+	e, err := findEntry(sess, path, name)
+	if err != nil {
+		return domain.Entry{}, revealed{}, err
+	}
+	var r revealed
+	if password {
+		if r.password, err = sess.Reveal(e, domain.FieldPassword); err != nil {
+			return domain.Entry{}, revealed{}, vaultFailure(err, path)
+		}
+	}
+	if notes {
+		if r.notes, err = sess.Reveal(e, domain.FieldNotes); err != nil {
+			r.Wipe()
+			return domain.Entry{}, revealed{}, vaultFailure(err, path)
+		}
+	}
+	return e, r, nil
 }
 
 func parseEntryField(s string) (entryField, error) {
@@ -188,9 +231,9 @@ func fieldNames() string {
 
 // writeField prints one bare value and a newline; an empty value is just the
 // newline, and multi-line notes are printed raw.
-func writeField(w io.Writer, e domain.Entry, f entryField) error {
+func writeField(w io.Writer, e domain.Entry, r revealed, f entryField) error {
 	// Two writes, so the value is never copied into a concatenated string.
-	if _, err := io.WriteString(w, f.value(e)); err != nil {
+	if _, err := w.Write(f.bytes(e, r)); err != nil {
 		return fmt.Errorf("write field: %w", err)
 	}
 	if _, err := io.WriteString(w, "\n"); err != nil {
@@ -199,20 +242,28 @@ func writeField(w io.Writer, e domain.Entry, f entryField) error {
 	return nil
 }
 
-// value is the one place an entry attribute is formatted as text: the block,
-// --field and both JSON shapes all take it from here. Only the password field
-// reveals a secret. f is always one of entryFields, which parseEntryField
-// enforces.
-func (f entryField) value(e domain.Entry) string {
+// bytes is f's value for printing: a secret straight from its opened buffer,
+// never through a string; any other field as text.
+func (f entryField) bytes(e domain.Entry, r revealed) []byte {
 	switch f {
 	case fieldPassword:
-		return e.Password().Reveal()
+		return r.password.Bytes()
+	case fieldNotes:
+		return r.notes.Bytes()
+	}
+	return []byte(f.value(e))
+}
+
+// value is the one place a non-secret entry attribute is formatted as text:
+// the block, --field and both JSON shapes all take it from here. Secrets are
+// never strings here; see bytes. f is one of entryFields other than password
+// and notes.
+func (f entryField) value(e domain.Entry) string {
+	switch f {
 	case fieldUsername:
 		return e.Username()
 	case fieldURL:
 		return e.URL()
-	case fieldNotes:
-		return e.Notes()
 	case fieldKind:
 		return string(e.Kind())
 	case fieldName:
@@ -227,30 +278,45 @@ func (f entryField) value(e domain.Entry) string {
 	panic("unknown entry field " + string(f))
 }
 
-// passwordText is the Password line's value: the mask unless --show.
-func (o getOptions) passwordText(pw domain.Password) string {
-	if o.show {
-		return pw.Reveal()
+// passwordMask stands for the password wherever it is not shown; its fixed
+// width never reveals the length.
+const passwordMask = "********"
+
+// passwordBytes is the Password line's value: the opened password with
+// --show, else the mask.
+func passwordBytes(r revealed, show bool) []byte {
+	if show {
+		return r.password.Bytes()
 	}
-	return pw.String()
+	return []byte(passwordMask)
 }
 
 // writeEntry prints the spec's key/value block with labels padded to 10
-// columns and timestamps in RFC 3339 UTC.
-func writeEntry(w io.Writer, e domain.Entry, password string) error {
-	rows := [][2]string{
-		{"Name:", fieldName.value(e)},
-		{"Kind:", fieldKind.value(e)},
-		{"Username:", fieldUsername.value(e)},
-		{"Password:", password},
-		{"URL:", fieldURL.value(e)},
-		{"Notes:", fieldNotes.value(e)},
-		{"Created:", fieldCreated.value(e)},
-		{"Updated:", fieldUpdated.value(e)},
-		{"Expires:", fieldExpires.value(e)},
+// columns and timestamps in RFC 3339 UTC. Secret rows are written from their
+// buffers, not formatted into strings.
+func writeEntry(w io.Writer, e domain.Entry, r revealed, show bool) error {
+	rows := []struct {
+		label string
+		value []byte
+	}{
+		{"Name:", []byte(fieldName.value(e))},
+		{"Kind:", []byte(fieldKind.value(e))},
+		{"Username:", []byte(fieldUsername.value(e))},
+		{"Password:", passwordBytes(r, show)},
+		{"URL:", []byte(fieldURL.value(e))},
+		{"Notes:", r.notes.Bytes()},
+		{"Created:", []byte(fieldCreated.value(e))},
+		{"Updated:", []byte(fieldUpdated.value(e))},
+		{"Expires:", []byte(fieldExpires.value(e))},
 	}
-	for _, r := range rows {
-		if _, err := fmt.Fprintf(w, "%-10s%s\n", r[0], r[1]); err != nil {
+	for _, row := range rows {
+		if _, err := fmt.Fprintf(w, "%-10s", row.label); err != nil {
+			return err
+		}
+		if _, err := w.Write(row.value); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "\n"); err != nil {
 			return err
 		}
 	}

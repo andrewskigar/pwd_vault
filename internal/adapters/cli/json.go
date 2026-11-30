@@ -34,16 +34,18 @@ type entrySummaryJSON struct {
 	Expires  string `json:"expires"`
 }
 
-// writeEntryJSON prints e as one compact line. password is what the block
-// would show: the mask unless --show.
-func writeEntryJSON(w io.Writer, e domain.Entry, password string) error {
+// writeEntryJSON prints e as one compact line, with the password as the block
+// would show it: the mask unless --show. encoding/json needs strings, so the
+// printed secrets are copied into strings here, which cannot be wiped (a
+// residual SECURITY.md lists).
+func writeEntryJSON(w io.Writer, e domain.Entry, r revealed, show bool) error {
 	return encodeJSON(w, entryJSON{
 		Name:     fieldName.value(e),
 		Kind:     fieldKind.value(e),
 		Username: fieldUsername.value(e),
-		Password: password,
+		Password: string(passwordBytes(r, show)),
 		URL:      fieldURL.value(e),
-		Notes:    fieldNotes.value(e),
+		Notes:    string(r.notes.Bytes()),
 		Created:  fieldCreated.value(e),
 		Updated:  fieldUpdated.value(e),
 		Expires:  fieldExpires.value(e),

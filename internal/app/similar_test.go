@@ -58,10 +58,11 @@ func TestListQueryMatchesNameUsernameOrURLIgnoringCase(t *testing.T) {
 
 	store := &writerStore{stored: domain.NewVault()}
 	add := func(name, user, url, notes string) {
-		pw, _ := domain.NewPassword("pw")
+		id := domain.NewEntryID()
 		e, err := domain.NewEntry(domain.EntryFields{
-			Name: mustName(t, name), Kind: domain.KindSite, Username: user, Password: pw,
-			URL: url, Notes: notes, CreatedAt: stamp, UpdatedAt: stamp,
+			ID: id, Name: mustName(t, name), Kind: domain.KindSite, Username: user,
+			Password: sealedFor(t, id, domain.FieldPassword, "pw"), URL: url,
+			Notes: sealedFor(t, id, domain.FieldNotes, notes), CreatedAt: stamp, UpdatedAt: stamp,
 		})
 		if err != nil {
 			t.Fatal(err)

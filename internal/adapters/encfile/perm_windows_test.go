@@ -130,7 +130,7 @@ func TestCreateGivesVaultOwnerOnlyDACL(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "v.db")
 
-	if err := cheapStore(path).Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
+	if err := cheapStore(path).Create(t.Context(), testMaster()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
@@ -142,7 +142,7 @@ func TestSaveGivesExistingVaultOwnerOnlyDACL(t *testing.T) {
 
 	dir := t.TempDir()
 	made := filepath.Join(dir, "made.db")
-	if err := cheapStore(made).Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
+	if err := cheapStore(made).Create(t.Context(), testMaster()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	raw, err := os.ReadFile(made)
@@ -168,7 +168,7 @@ func TestTempFileHasOwnerOnlyDACLBeforeRename(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := cheapStore(path)
-	if err := store.Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), testMaster()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	inspected := 0
@@ -193,7 +193,7 @@ func TestCreatedDirectoryGetsInheritableOwnerOnlyDACL(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "vault")
 	path := filepath.Join(dir, "v.db")
 
-	if err := cheapStore(path).Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
+	if err := cheapStore(path).Create(t.Context(), testMaster()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
@@ -207,7 +207,7 @@ func TestCreateLeavesExistingDirectoryDACLUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	before := daclSDDL(t, dir)
 
-	if err := cheapStore(filepath.Join(dir, "v.db")).Create(t.Context(), testMaster(), domain.NewVault()); err != nil {
+	if err := cheapStore(filepath.Join(dir, "v.db")).Create(t.Context(), testMaster()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 

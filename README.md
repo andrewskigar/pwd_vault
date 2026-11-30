@@ -31,6 +31,9 @@ More documentation:
 
 - One file, encrypted with XChaCha20-Poly1305 under a random vault key that
   a key derived from your master password with Argon2id (64 MiB) wraps.
+  Inside it, every password and note is encrypted again on its own, and a
+  command decrypts only what it prints: `list` none, a masked `get` no
+  password.
   Tampering and a wrong password give the same error.
 - The master password and entry passwords are never read from arguments or
   environment variables, only from a hidden prompt or stdin, and secret

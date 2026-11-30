@@ -31,15 +31,14 @@ func New(r io.Reader) *Generator {
 
 // Generate picks one character from each enabled class, fills the rest from
 // their union, then shuffles, so every enabled class is guaranteed to appear.
-// The byte buffer is wiped after the single conversion and on every error.
-func (g *Generator) Generate(p Policy) (domain.Password, error) {
+// The password is never a string: the returned Secret owns the buffer it was
+// built in, and the caller wipes it; on any error the buffer is wiped here.
+func (g *Generator) Generate(p Policy) (domain.Secret, error) {
 	out, err := g.draw(p)
 	if err != nil {
-		return domain.Password{}, err
+		return domain.Secret{}, err
 	}
-	pw, err := domain.NewPassword(string(out))
-	clear(out)
-	return pw, err
+	return domain.NewPassword(out)
 }
 
 // draw fills and shuffles the password bytes; on error it wipes what it drew.

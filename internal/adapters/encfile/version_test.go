@@ -90,7 +90,7 @@ func TestVersionCheckRunsNoKDFAndIsNeverTheUnlockError(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "v.db")
 	mp := app.NewMasterPassword([]byte("first password"))
-	if err := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Create(t.Context(), mp, domain.NewVault()); err != nil {
+	if err := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Create(t.Context(), mp); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	store := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
@@ -121,7 +121,7 @@ func TestFailedRenameAfterLoadIsTheRenameErrorAndKeepsTheVersion(t *testing.T) {
 	path := filepath.Join(dir, "v.db")
 	mp := app.NewMasterPassword([]byte("first password"))
 	store := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
-	if err := store.Create(t.Context(), mp, domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), mp); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	mustLoad(t, store)

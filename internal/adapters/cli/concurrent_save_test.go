@@ -36,7 +36,7 @@ func (p *hookedPrompter) ReadSecret(prompt string) ([]byte, error) {
 // commitChange is a second save_pwd process committing in between: its own
 // store loads the vault, applies change and saves. It returns the file bytes
 // that commit wrote.
-func commitChange(t *testing.T, path string, change func(t *testing.T, v *domain.Vault)) []byte {
+func commitChange(t *testing.T, path string, change func(t *testing.T, store app.VaultStore, v *domain.Vault)) []byte {
 	t.Helper()
 	ctx := context.Background()
 	mp := app.NewMasterPassword([]byte(masterPassword))
@@ -45,42 +45,48 @@ func commitChange(t *testing.T, path string, change func(t *testing.T, v *domain
 	if err != nil {
 		t.Fatalf("other writer Load: %v", err)
 	}
-	change(t, &v)
+	change(t, store, &v)
 	if err := store.Save(ctx, app.MasterCredential(mp), v); err != nil {
 		t.Fatalf("other writer Save: %v", err)
 	}
 	return readFile(t, path)
 }
 
-// otherEntry is an entry named name, as another process would add it.
-func otherEntry(t *testing.T, name, username string) domain.Entry {
+// otherEntry is an entry named name, as another process would add it: its
+// password sealed by that process's store, which has loaded the vault.
+func otherEntry(t *testing.T, store app.VaultStore, name, username string) domain.Entry {
 	t.Helper()
 	n, err := domain.NewName(name)
 	if err != nil {
 		t.Fatalf("NewName: %v", err)
 	}
-	pw, err := domain.NewPassword("other-pw")
+	pw, err := domain.NewPassword([]byte("other-pw"))
 	if err != nil {
 		t.Fatalf("NewPassword: %v", err)
 	}
+	id := domain.NewEntryID()
+	sealed, err := store.Seal(id, domain.FieldPassword, pw)
+	if err != nil {
+		t.Fatalf("Seal: %v", err)
+	}
 	stamp := time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC)
-	e, err := domain.NewEntry(domain.EntryFields{Name: n, Kind: domain.KindSite, Username: username, Password: pw, CreatedAt: stamp, UpdatedAt: stamp})
+	e, err := domain.NewEntry(domain.EntryFields{ID: id, Name: n, Kind: domain.KindSite, Username: username, Password: sealed, CreatedAt: stamp, UpdatedAt: stamp})
 	if err != nil {
 		t.Fatalf("NewEntry: %v", err)
 	}
 	return e
 }
 
-func addsEntry(name string) func(t *testing.T, v *domain.Vault) {
-	return func(t *testing.T, v *domain.Vault) {
-		if err := v.Add(otherEntry(t, name, "theirs")); err != nil {
+func addsEntry(name string) func(t *testing.T, store app.VaultStore, v *domain.Vault) {
+	return func(t *testing.T, store app.VaultStore, v *domain.Vault) {
+		if err := v.Add(otherEntry(t, store, name, "theirs")); err != nil {
 			t.Fatalf("Add: %v", err)
 		}
 	}
 }
 
-func changesGithub(t *testing.T, v *domain.Vault) {
-	if err := v.Replace(otherEntry(t, "github", "carol")); err != nil {
+func changesGithub(t *testing.T, store app.VaultStore, v *domain.Vault) {
+	if err := v.Replace(otherEntry(t, store, "github", "carol")); err != nil {
 		t.Fatalf("Replace: %v", err)
 	}
 }

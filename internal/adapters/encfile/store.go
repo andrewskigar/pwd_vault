@@ -70,10 +70,10 @@ func New(path string, p Params) *Store {
 }
 
 // Create reserves the path with O_EXCL, so an existing vault is never
-// overwritten even by a concurrent init, then writes the vault atomically
+// overwritten even by a concurrent init, then writes an empty vault atomically
 // under a new random vault key wrapped by mp. The store does not keep that
 // key: it is wiped after the write.
-func (s *Store) Create(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
+func (s *Store) Create(ctx context.Context, mp app.MasterPassword) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -98,7 +98,7 @@ func (s *Store) Create(ctx context.Context, mp app.MasterPassword, v domain.Vaul
 		return s.abandon(err)
 	}
 	defer clear(key)
-	data, _, err := s.seal(mp, key, toPayload(v))
+	data, _, err := s.seal(mp, key, toPayload(domain.NewVault()))
 	if err != nil {
 		return s.abandon(err)
 	}
@@ -204,23 +204,116 @@ func (s *Store) writeWrapped(ctx context.Context, mp app.MasterPassword, key []b
 }
 
 // Rekey writes v under a new random vault key wrapped by next, with a fresh
-// salt, wrap nonce and payload nonce and the store's params, then keeps and
-// returns that key; the old key's buffer is wiped. A failed Rekey,
-// app.ErrVaultChanged included, keeps the old key.
-func (s *Store) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+// salt, wrap nonce and payload nonce and the store's params, every entry
+// secret re-sealed for the new key (each plaintext wiped as soon as it is
+// re-sealed), then keeps and returns that key and the re-sealed vault; the old
+// key's buffer is wiped. A failed Rekey, app.ErrVaultChanged included, keeps
+// the old key and writes nothing. Without a loaded key it is app.ErrUnlock.
+func (s *Store) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (domain.Vault, app.VaultKey, error) {
 	if err := ctx.Err(); err != nil {
-		return app.VaultKey{}, err
+		return domain.Vault{}, app.VaultKey{}, err
+	}
+	if isWiped(s.key) {
+		return domain.Vault{}, app.VaultKey{}, app.ErrUnlock
 	}
 	// Drawn before the write, so a failure here leaves the file untouched.
 	fresh, err := newVaultKey()
 	if err != nil {
-		return app.VaultKey{}, err
+		return domain.Vault{}, app.VaultKey{}, err
 	}
-	if err := s.writeWrapped(ctx, next, fresh, v); err != nil {
+	resealed, err := s.reseal(v, fresh)
+	if err != nil {
 		clear(fresh)
-		return app.VaultKey{}, err
+		return domain.Vault{}, app.VaultKey{}, err
 	}
-	return s.retain(fresh)
+	if err := s.writeWrapped(ctx, next, fresh, resealed); err != nil {
+		clear(fresh)
+		return domain.Vault{}, app.VaultKey{}, err
+	}
+	key, err := s.retain(fresh)
+	if err != nil {
+		return domain.Vault{}, app.VaultKey{}, err
+	}
+	return resealed, key, nil
+}
+
+// reseal returns v with every secret opened under the store's key and sealed
+// again under next.
+func (s *Store) reseal(v domain.Vault, next []byte) (domain.Vault, error) {
+	out := domain.NewVault()
+	for _, e := range v.Entries() {
+		f := e.Fields()
+		var err error
+		if f.Password, err = s.resealOne(f.ID, domain.FieldPassword, f.Password, next); err != nil {
+			return domain.Vault{}, err
+		}
+		if !f.Notes.IsZero() {
+			if f.Notes, err = s.resealOne(f.ID, domain.FieldNotes, f.Notes, next); err != nil {
+				return domain.Vault{}, err
+			}
+		}
+		resealed, err := domain.NewEntry(f)
+		if err != nil {
+			return domain.Vault{}, err
+		}
+		if err := out.Add(resealed); err != nil {
+			return domain.Vault{}, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) resealOne(id domain.EntryID, field domain.SecretField, sealed domain.Sealed, next []byte) (domain.Sealed, error) {
+	plain, ok := openSecret(s.key, id, field, sealed.Bytes())
+	if !ok {
+		return domain.Sealed{}, app.ErrUnlock
+	}
+	defer clear(plain)
+	blob, err := sealSecret(next, id, field, plain)
+	if err != nil {
+		return domain.Sealed{}, err
+	}
+	return domain.NewSealed(blob), nil
+}
+
+// Seal seals plain as the field secret of entry id under the vault key of the
+// last Load or Rekey: app.ErrUnlock when there is none or it was wiped.
+func (s *Store) Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	if isWiped(s.key) {
+		return domain.Sealed{}, app.ErrUnlock
+	}
+	blob, err := sealSecret(s.key, id, field, plain.Bytes())
+	if err != nil {
+		return domain.Sealed{}, err
+	}
+	return domain.NewSealed(blob), nil
+}
+
+// Open opens a secret Seal made, into a new buffer the caller wipes:
+// app.ErrUnlock for no key, another entry or field, or a tampered blob.
+func (s *Store) Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error) {
+	if isWiped(s.key) {
+		return domain.Secret{}, app.ErrUnlock
+	}
+	plain, ok := openSecret(s.key, id, field, sealed.Bytes())
+	if !ok {
+		return domain.Secret{}, app.ErrUnlock
+	}
+	var (
+		secret domain.Secret
+		err    error
+	)
+	if field == domain.FieldNotes {
+		secret, err = domain.NewNotes(plain)
+	} else {
+		secret, err = domain.NewPassword(plain)
+	}
+	if err != nil {
+		// Only the vault key's holder can seal; a valid seal of invalid
+		// text is a damaged vault like any other.
+		return domain.Secret{}, app.ErrUnlock
+	}
+	return secret, nil
 }
 
 // newVaultKey draws a random vault key.

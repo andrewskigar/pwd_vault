@@ -97,7 +97,13 @@ func runGenerate(d Deps, policy passgen.Policy) error {
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(d.Streams.Out, pw.Reveal()); err != nil {
+	defer pw.Wipe()
+	// Written from its buffer, then the newline: the password is never a
+	// string, nor copied into a longer buffer nobody wipes.
+	if _, err := d.Streams.Out.Write(pw.Bytes()); err != nil {
+		return fmt.Errorf("write password: %w", err)
+	}
+	if _, err := io.WriteString(d.Streams.Out, "\n"); err != nil {
 		return fmt.Errorf("write password: %w", err)
 	}
 	warnIfWeak(d.Streams.Err, policy)

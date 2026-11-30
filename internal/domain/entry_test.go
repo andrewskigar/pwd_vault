@@ -89,12 +89,11 @@ func validFields(t *testing.T) domain.EntryFields {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pw, err := domain.NewPassword("pw")
-	if err != nil {
-		t.Fatal(err)
-	}
 	at := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
-	return domain.EntryFields{Name: n, Kind: domain.KindSite, Password: pw, CreatedAt: at, UpdatedAt: at}
+	return domain.EntryFields{
+		ID: domain.NewEntryID(), Name: n, Kind: domain.KindSite,
+		Password: domain.NewSealed([]byte("sealed pw")), CreatedAt: at, UpdatedAt: at,
+	}
 }
 
 func TestNewEntryInvariants(t *testing.T) {
@@ -106,10 +105,10 @@ func TestNewEntryInvariants(t *testing.T) {
 	}{
 		{name: "zero name", mutate: func(f *domain.EntryFields) { f.Name = domain.Name{} }},
 		{name: "unknown kind", mutate: func(f *domain.EntryFields) { f.Kind = "bogus" }},
-		{name: "zero password", mutate: func(f *domain.EntryFields) { f.Password = domain.Password{} }},
+		{name: "zero id", mutate: func(f *domain.EntryFields) { f.ID = domain.EntryID{} }},
+		{name: "zero password", mutate: func(f *domain.EntryFields) { f.Password = domain.Sealed{} }},
 		{name: "username over 256 bytes", mutate: func(f *domain.EntryFields) { f.Username = strings.Repeat("u", 257) }},
 		{name: "URL over 2048 bytes", mutate: func(f *domain.EntryFields) { f.URL = strings.Repeat("u", 2049) }},
-		{name: "notes over 8192 bytes", mutate: func(f *domain.EntryFields) { f.Notes = strings.Repeat("n", 8193) }},
 		{name: "zero created", mutate: func(f *domain.EntryFields) { f.CreatedAt = time.Time{} }},
 		{name: "zero updated", mutate: func(f *domain.EntryFields) { f.UpdatedAt = time.Time{} }},
 		{name: "updated before created", mutate: func(f *domain.EntryFields) { f.UpdatedAt = f.CreatedAt.Add(-time.Second) }},
@@ -136,7 +135,7 @@ func TestNewEntryInvariants(t *testing.T) {
 
 	t.Run("limits are inclusive", func(t *testing.T) {
 		f := validFields(t)
-		f.Username, f.URL, f.Notes = strings.Repeat("u", 256), strings.Repeat("u", 2048), strings.Repeat("n", 8192)
+		f.Username, f.URL = strings.Repeat("u", 256), strings.Repeat("u", 2048)
 		if _, err := domain.NewEntry(f); err != nil {
 			t.Fatalf("NewEntry: %v", err)
 		}
@@ -153,7 +152,6 @@ func TestNewEntryRejectsInvalidUTF8TextFields(t *testing.T) {
 	}{
 		{name: "username", mutate: func(f *domain.EntryFields) { f.Username = "al\xffice" }, wantMsg: "username must be valid UTF-8: invalid input"},
 		{name: "URL", mutate: func(f *domain.EntryFields) { f.URL = "http://x/\xc3" }, wantMsg: "URL must be valid UTF-8: invalid input"},
-		{name: "notes", mutate: func(f *domain.EntryFields) { f.Notes = "notes\xc3(" }, wantMsg: "notes must be valid UTF-8: invalid input"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -186,15 +184,15 @@ func TestNewEntryKeepsValidUTF8TextFieldsExactly(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := validFields(t)
-			f.Username, f.URL, f.Notes = tt.value, tt.value, tt.value
+			f.Username, f.URL = tt.value, tt.value
 
 			e, err := domain.NewEntry(f)
 
 			if err != nil {
 				t.Fatalf("NewEntry: %v", err)
 			}
-			if e.Username() != tt.value || e.URL() != tt.value || e.Notes() != tt.value {
-				t.Fatalf("username, URL, notes = %q, %q, %q; want %q each", e.Username(), e.URL(), e.Notes(), tt.value)
+			if e.Username() != tt.value || e.URL() != tt.value {
+				t.Fatalf("username, URL = %q, %q; want %q each", e.Username(), e.URL(), tt.value)
 			}
 		})
 	}
@@ -330,10 +328,6 @@ func TestEntryEqualComparesEveryField(t *testing.T) {
 		t.Fatal("entries differing only in time zone are not Equal")
 	}
 
-	otherPW, err := domain.NewPassword("other")
-	if err != nil {
-		t.Fatal(err)
-	}
 	expires, err := domain.ParseDate("2030-01-01")
 	if err != nil {
 		t.Fatal(err)
@@ -346,9 +340,10 @@ func TestEntryEqualComparesEveryField(t *testing.T) {
 		"name display": func(f *domain.EntryFields) { f.Name = renamed },
 		"kind":         func(f *domain.EntryFields) { f.Kind = domain.KindCard },
 		"username":     func(f *domain.EntryFields) { f.Username = "u" },
-		"password":     func(f *domain.EntryFields) { f.Password = otherPW },
+		"id":           func(f *domain.EntryFields) { f.ID = domain.NewEntryID() },
+		"password":     func(f *domain.EntryFields) { f.Password = domain.NewSealed([]byte("other")) },
 		"URL":          func(f *domain.EntryFields) { f.URL = "https://x" },
-		"notes":        func(f *domain.EntryFields) { f.Notes = "n" },
+		"notes":        func(f *domain.EntryFields) { f.Notes = domain.NewSealed([]byte("n")) },
 		"updated":      func(f *domain.EntryFields) { f.UpdatedAt = f.UpdatedAt.Add(time.Second) },
 		"expires":      func(f *domain.EntryFields) { f.ExpiresOn = expires },
 	}

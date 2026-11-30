@@ -29,7 +29,15 @@ type writerStore struct {
 	keys        [][]byte
 }
 
-func (s *writerStore) Create(context.Context, app.MasterPassword, domain.Vault) error {
+func (s *writerStore) Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	return fakeSeal(id, field, plain)
+}
+
+func (s *writerStore) Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error) {
+	return fakeOpen(id, field, sealed)
+}
+
+func (s *writerStore) Create(context.Context, app.MasterPassword) error {
 	return errors.New("not used")
 }
 
@@ -71,20 +79,18 @@ func (s *writerStore) Save(_ context.Context, _ app.Credential, v domain.Vault) 
 	return nil
 }
 
-func (s *writerStore) Rekey(context.Context, app.MasterPassword, domain.Vault) (app.VaultKey, error) {
-	return app.VaultKey{}, errors.New("not used")
+func (s *writerStore) Rekey(context.Context, app.MasterPassword, domain.Vault) (domain.Vault, app.VaultKey, error) {
+	return domain.Vault{}, app.VaultKey{}, errors.New("not used")
 }
 
 var stamp = time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 
 func entryNamed(t *testing.T, name, username string) domain.Entry {
 	t.Helper()
-	pw, err := domain.NewPassword("pw-" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := domain.NewEntryID()
 	e, err := domain.NewEntry(domain.EntryFields{
-		Name: mustName(t, name), Kind: domain.KindSite, Username: username, Password: pw,
+		ID: id, Name: mustName(t, name), Kind: domain.KindSite, Username: username,
+		Password:  sealedFor(t, id, domain.FieldPassword, "pw-"+name),
 		CreatedAt: stamp, UpdatedAt: stamp,
 	})
 	if err != nil {

@@ -82,7 +82,7 @@ func TestDefaultPolicyGeneratesTwentyCharactersOfEveryClass(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
-	got := pw.Reveal()
+	got := string(pw.Bytes())
 	if len(got) != 20 {
 		t.Fatalf("len = %d, want 20 (%q)", len(got), got)
 	}
@@ -116,7 +116,7 @@ func TestGenerateGuaranteesEveryEnabledClass(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Generate: %v", err)
 				}
-				got := pw.Reveal()
+				got := string(pw.Bytes())
 				if len(got) != 8 {
 					t.Fatalf("len = %d, want 8", len(got))
 				}
@@ -141,8 +141,8 @@ func TestGenerateExcludesAmbiguousCharacters(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Generate: %v", err)
 		}
-		if strings.ContainsAny(pw.Reveal(), ambiguousSet) {
-			t.Fatalf("%q contains an ambiguous character", pw.Reveal())
+		if strings.ContainsAny(string(pw.Bytes()), ambiguousSet) {
+			t.Fatalf("%q contains an ambiguous character", string(pw.Bytes()))
 		}
 	}
 }
@@ -161,7 +161,7 @@ func TestGenerateSingleClassFrequencyIsUniform(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Generate: %v", err)
 		}
-		for _, r := range pw.Reveal() {
+		for _, r := range string(pw.Bytes()) {
 			counts[r]++
 			total++
 		}

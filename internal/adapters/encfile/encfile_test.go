@@ -37,7 +37,7 @@ func TestCreateThenLoadReturnsEmptyVault(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "v.db")
 	store := newStore(path)
 
-	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	v, _, err := store.Load(t.Context(), app.MasterCredential(master("first password")))
@@ -57,7 +57,7 @@ func TestLoadWithWrongPasswordIsUnlockError(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
-	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
@@ -118,7 +118,7 @@ func TestCreateRefusesExistingFile(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	err := newStore(path).Create(t.Context(), master("first password"), domain.NewVault())
+	err := newStore(path).Create(t.Context(), master("first password"))
 
 	if !errors.Is(err, app.ErrVaultExists) {
 		t.Fatalf("Create error = %v, want app.ErrVaultExists", err)
@@ -141,7 +141,7 @@ func TestCreateUsesFreshSaltAndNonce(t *testing.T) {
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a.db"), filepath.Join(dir, "b.db")
 	for _, p := range []string{a, b} {
-		if err := newStore(p).Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+		if err := newStore(p).Create(t.Context(), master("first password")); err != nil {
 			t.Fatalf("Create %s: %v", p, err)
 		}
 	}
@@ -151,7 +151,7 @@ func TestCreateUsesFreshSaltAndNonce(t *testing.T) {
 		t.Fatalf("read: %v, %v", errA, errB)
 	}
 	// Salt is bytes 21..37, the wrap nonce 38..62 and the payload nonce
-	// 110..134 in the spec's format 2 header layout.
+	// 110..134 in the header layout.
 	if bytes.Equal(rawA[21:37], rawB[21:37]) {
 		t.Error("two vaults share a salt")
 	}
@@ -170,7 +170,7 @@ func TestCreateHonoursCancelledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := newStore(path).Create(ctx, master("first password"), domain.NewVault())
+	err := newStore(path).Create(ctx, master("first password"))
 
 	if err == nil {
 		t.Fatal("Create with a cancelled context succeeded")
@@ -180,27 +180,28 @@ func TestCreateHonoursCancelledContext(t *testing.T) {
 	}
 }
 
+// placeholderSeal is a sealed blob no key opens: for tests that store and
+// reread entries without opening their secrets.
+func placeholderSeal() domain.Sealed { return domain.NewSealed(bytes.Repeat([]byte{0xab}, 64)) }
+
 func mustEntry(t *testing.T, name string, kind domain.Kind, expires string) domain.Entry {
 	t.Helper()
 	n, err := domain.NewName(name)
 	if err != nil {
 		t.Fatalf("NewName: %v", err)
 	}
-	pw, err := domain.NewPassword("pw for " + name)
-	if err != nil {
-		t.Fatalf("NewPassword: %v", err)
-	}
 	exp, err := domain.ParseDate(expires)
 	if err != nil {
 		t.Fatalf("ParseDate: %v", err)
 	}
 	e, err := domain.NewEntry(domain.EntryFields{
+		ID:        domain.NewEntryID(),
 		Name:      n,
 		Kind:      kind,
 		Username:  "user of " + name,
-		Password:  pw,
+		Password:  placeholderSeal(),
 		URL:       "https://" + name + ".example",
-		Notes:     "notes for " + name,
+		Notes:     placeholderSeal(),
 		CreatedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC),
 		UpdatedAt: time.Date(2026, 11, 21, 8, 30, 15, 0, time.UTC),
 		ExpiresOn: exp,
@@ -213,8 +214,9 @@ func mustEntry(t *testing.T, name string, kind domain.Kind, expires string) doma
 
 func assertSameFields(t *testing.T, got, want domain.EntryFields) {
 	t.Helper()
-	if got.Name.String() != want.Name.String() || got.Kind != want.Kind ||
-		got.Username != want.Username || got.Password.Reveal() != want.Password.Reveal() ||
+	// Sealed secrets are stored as they are, byte for byte.
+	if got.ID != want.ID || got.Name.String() != want.Name.String() || got.Kind != want.Kind ||
+		got.Username != want.Username || got.Password != want.Password ||
 		got.URL != want.URL || got.Notes != want.Notes ||
 		!got.CreatedAt.Equal(want.CreatedAt) || !got.UpdatedAt.Equal(want.UpdatedAt) ||
 		got.ExpiresOn.String() != want.ExpiresOn.String() || got.ExpiresOn.IsZero() != want.ExpiresOn.IsZero() {
@@ -227,7 +229,7 @@ func TestSaveThenLoadRoundTripsEveryField(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
-	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	withExpiry := mustEntry(t, "GitHub", domain.KindSite, "2027-01-31")
@@ -267,7 +269,7 @@ func TestConsecutiveSavesUseFreshSaltAndNonce(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
-	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	v := domain.NewVault()
@@ -288,7 +290,7 @@ func TestConsecutiveSavesUseFreshSaltAndNonce(t *testing.T) {
 	}
 
 	// A master-password save re-wraps the key: salt 21..37 and wrap nonce
-	// 38..62 in the spec's format 2 header layout, and payload nonce 110..134.
+	// 38..62 in the header layout, and payload nonce 110..134.
 	if bytes.Equal(raws[0][21:37], raws[1][21:37]) {
 		t.Error("two saves share a salt")
 	}

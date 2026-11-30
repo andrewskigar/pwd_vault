@@ -23,6 +23,16 @@ In short:
   random 32-byte vault key, made by `init`. The master password does not
   encrypt the entries: a key derived from it with Argon2id (64 MiB by default)
   only wraps (encrypts) the vault key.
+- **Per-entry encryption** (format 3, [ADR-0006](docs/adr/0006-per-entry-sealing.md)):
+  inside the encrypted payload, each entry's password and notes are sealed
+  again, separately, under a key derived for that entry (HKDF-SHA256 of the
+  vault key and the entry's random id) and bound to the entry and the field.
+  A command decrypts only the secrets it prints or copies: `list` decrypts
+  none, a masked `get` decrypts the notes it shows but not the password, and
+  only `--show`, `--field password`, `--copy` and `export` decrypt passwords.
+  Decrypted secrets are kept in byte buffers that are wiped after use, never
+  in Go strings. `passwd` draws a new vault key and re-encrypts every secret,
+  so a leaked old key opens nothing in the current file.
 - **Authenticated header**: the file starts with a 134-byte header:
   KDF and AEAD ids, Argon2id parameters, salt, the wrap nonce, the wrapped
   vault key (32 bytes plus a 16-byte tag) and the payload nonce. The bytes
@@ -158,9 +168,14 @@ These are accepted trade-offs, documented in
 [ADR-0002](docs/adr/0002-vault-file-format-and-crypto.md) and
 [ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md):
 
-- Decrypted entry fields and entry passwords (`domain.Password`) are immutable
-  Go strings. They cannot be wiped and may linger in the heap, and from there
-  in swap or crash dumps, until the memory is reused.
+- Names, usernames, URLs and dates are not secret: every command decrypts
+  them, as immutable Go strings that cannot be wiped. Passwords and notes are
+  decrypted only when printed or copied, into buffers that are wiped, but a few
+  paths still make string copies: `get --json` (`encoding/json` needs
+  strings), `get --copy` (the clipboard takes text), `export` (CSV), values
+  given as flags or read from an import file, and the clipboard read-back.
+  Those copies may linger in the heap, and from there in swap or crash dumps,
+  until the memory is reused.
 - `encoding/json` intermediate copies, the `bufio` buffer holding
   `--password-stdin` lines, `math/big` values used during generation and library
   internals (Argon2 working memory, the AEAD key schedule) are not cleared.
@@ -170,8 +185,7 @@ These are accepted trade-offs, documented in
 - Values given as flags (`--username`, `--url`, `--notes`) are visible in shell
   history, in `ps` output and in the Windows process command line. Only notes
   have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.
-  Notes read with `--notes-stdin` are wiped as bytes but then kept as a Go
-  string like every other entry field.
+  Notes read with `--notes-stdin` stay in a wiped byte buffer until sealed.
 - Entry passwords, usernames, URLs and notes must be valid UTF-8 (exit 2
   otherwise), because the vault stores them as JSON text. On Windows, a flag value with an unpaired UTF-16 surrogate reaches
   save_pwd already turned into U+FFFD by the Go runtime, so it cannot be

@@ -47,8 +47,10 @@ func newPasswordCopy(d Deps) passwordCopy {
 // cancelled. It returns nil after the countdown and ctx.Err() after a
 // cancellation, so Execute reports the signal's exit code; a clear failure
 // wins over both, because the password is still on the clipboard.
-func (c passwordCopy) run(ctx context.Context, e domain.Entry, clearAfter time.Duration) error {
-	pw := e.Password().Reveal()
+func (c passwordCopy) run(ctx context.Context, e domain.Entry, r revealed, clearAfter time.Duration) error {
+	// The clipboard takes text: this string, which cannot be wiped, is the one
+	// copy of the password made for it (a residual SECURITY.md lists).
+	pw := string(r.password.Bytes())
 	if !copyable(pw) {
 		return errUncopyable
 	}
@@ -58,7 +60,7 @@ func (c passwordCopy) run(ctx context.Context, e domain.Entry, clearAfter time.D
 	if err := c.clipboard.Set(ctx, pw); err != nil && ctx.Err() == nil {
 		return fmt.Errorf("copy to clipboard: %w", err)
 	}
-	waitErr := c.showAndWait(ctx, e, clearAfter)
+	waitErr := c.showAndWait(ctx, e, r, clearAfter)
 	if err := c.clearIfOurs(ctx, pw); err != nil {
 		return err
 	}
@@ -68,11 +70,11 @@ func (c passwordCopy) run(ctx context.Context, e domain.Entry, clearAfter time.D
 // showAndWait prints the masked block and the notice, then blocks until
 // clearAfter passes or ctx is done. A cancellation that came during Set, or a
 // failed stdout write, returns at once so the clipboard is cleared now.
-func (c passwordCopy) showAndWait(ctx context.Context, e domain.Entry, clearAfter time.Duration) error {
+func (c passwordCopy) showAndWait(ctx context.Context, e domain.Entry, r revealed, clearAfter time.Duration) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := writeEntry(c.out, e, e.Password().String()); err != nil {
+	if err := writeEntry(c.out, e, r, false); err != nil {
 		return fmt.Errorf("write entry: %w", err)
 	}
 	fmt.Fprintf(c.errOut, "Password copied to the clipboard; it will be cleared in %s (Ctrl+C clears it now)\n", clearAfter)

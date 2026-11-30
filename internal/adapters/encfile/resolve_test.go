@@ -26,7 +26,7 @@ func resolvedStore(t *testing.T) (store *Store, linkPath, target string, renames
 	t.Helper()
 	target = filepath.Join(t.TempDir(), "real.db")
 	mp := app.NewMasterPassword([]byte("first password"))
-	if err := New(target, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Create(t.Context(), mp, domain.NewVault()); err != nil {
+	if err := New(target, Params{Time: 1, MemoryKiB: 64, Threads: 1}).Create(t.Context(), mp); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	linkPath = filepath.Join(t.TempDir(), "link.db")
@@ -54,13 +54,10 @@ func oneEntryVault(t *testing.T) domain.Vault {
 	if err != nil {
 		t.Fatalf("NewName: %v", err)
 	}
-	pw, err := domain.NewPassword("s3cret")
-	if err != nil {
-		t.Fatalf("NewPassword: %v", err)
-	}
 	stamp := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 	e, err := domain.NewEntry(domain.EntryFields{
-		Name: name, Kind: domain.KindSite, Password: pw, CreatedAt: stamp, UpdatedAt: stamp,
+		ID: domain.NewEntryID(), Name: name, Kind: domain.KindSite,
+		Password: domain.NewSealed(bytes.Repeat([]byte{0xab}, 64)), CreatedAt: stamp, UpdatedAt: stamp,
 	})
 	if err != nil {
 		t.Fatalf("NewEntry: %v", err)

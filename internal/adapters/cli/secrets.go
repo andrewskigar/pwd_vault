@@ -139,9 +139,9 @@ func (s *secretSource) master() (app.MasterPassword, error) {
 }
 
 // newEntryPassword reads an entry password: two matching prompts, or the next
-// stdin line. The raw bytes are wiped right after the single conversion into
-// the domain value, before validation can return early.
-func (s *secretSource) newEntryPassword() (domain.Password, error) {
+// stdin line. The returned Secret owns the bytes read, never a string copy;
+// the caller wipes it. A rejected value is wiped by domain.NewPassword.
+func (s *secretSource) newEntryPassword() (domain.Secret, error) {
 	var (
 		b   []byte
 		err error
@@ -152,20 +152,15 @@ func (s *secretSource) newEntryPassword() (domain.Password, error) {
 		b, err = s.promptConfirmed(promptEntry, promptRepeatEntry, errEntryMismatch)
 	}
 	if err != nil {
-		return domain.Password{}, err
+		return domain.Secret{}, err
 	}
-	pw, err := domain.NewPassword(string(b))
-	clear(b)
-	if err != nil {
-		return domain.Password{}, err
-	}
-	return pw, nil
+	return domain.NewPassword(b)
 }
 
 // notes reads an entry's notes: one hidden prompt with no confirmation, or the
-// next stdin line, where an empty or missing line is empty notes. The raw bytes
-// are wiped right after the single conversion into the string the entry keeps.
-func (s *secretSource) notes() (string, error) {
+// next stdin line, where an empty or missing line is empty notes. The
+// returned Secret owns the bytes read; the caller wipes it.
+func (s *secretSource) notes() (domain.Secret, error) {
 	var (
 		b   []byte
 		err error
@@ -176,11 +171,9 @@ func (s *secretSource) notes() (string, error) {
 		b, err = s.prompter.ReadSecret(promptNotes)
 	}
 	if err != nil {
-		return "", err
+		return domain.Secret{}, err
 	}
-	notes := string(b)
-	clear(b)
-	return notes, nil
+	return domain.NewNotes(b)
 }
 
 // answer reads a plain, non-secret reply from the next stdin line. Without

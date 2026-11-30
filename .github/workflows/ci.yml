@@ -163,6 +163,7 @@ jobs:
           - { pkg: ./internal/adapters/encfile, target: FuzzOpen }
           - { pkg: ./internal/adapters/encfile, target: FuzzTamperedFileIsRefused }
           - { pkg: ./internal/adapters/encfile, target: FuzzDecodeVault }
+          - { pkg: ./internal/adapters/encfile, target: FuzzOpenSecret }
           - { pkg: ./internal/adapters/agent, target: FuzzReadFrame }
           - { pkg: ./internal/adapters/agent, target: FuzzDecodeRequest }
           - { pkg: ./internal/adapters/agent, target: FuzzDecodeAnswer }

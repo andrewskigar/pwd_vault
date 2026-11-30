@@ -11,12 +11,8 @@ import (
 
 func item(t *testing.T, origin, name, username, password string) app.ImportItem {
 	t.Helper()
-	pw, err := domain.NewPassword(password)
-	if err != nil {
-		t.Fatal(err)
-	}
 	return app.ImportItem{Origin: origin, Draft: app.EntryDraft{
-		Name: mustName(t, name), Kind: domain.KindSite, Username: username, Password: pw,
+		Name: mustName(t, name), Kind: domain.KindSite, Username: username, Password: secretOf(t, domain.FieldPassword, password),
 	}}
 }
 

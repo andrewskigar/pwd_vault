@@ -19,8 +19,16 @@ type countingStore struct {
 	saves int
 }
 
-func (s *countingStore) Create(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
-	return s.store.Create(ctx, mp, v)
+func (s *countingStore) Create(ctx context.Context, mp app.MasterPassword) error {
+	return s.store.Create(ctx, mp)
+}
+
+func (s *countingStore) Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	return s.store.Seal(id, field, plain)
+}
+
+func (s *countingStore) Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error) {
+	return s.store.Open(id, field, sealed)
 }
 
 func (s *countingStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
@@ -34,7 +42,7 @@ func (s *countingStore) Save(ctx context.Context, c app.Credential, v domain.Vau
 }
 
 // Rekey counts as a Save: it is the one write passwd makes.
-func (s *countingStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+func (s *countingStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (domain.Vault, app.VaultKey, error) {
 	s.saves++
 	return s.store.Rekey(ctx, next, v)
 }

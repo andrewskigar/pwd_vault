@@ -19,7 +19,7 @@ func TestRenameKeepsEveryFieldAndStampsTheUpdate(t *testing.T) {
 		t.Fatalf("Rename: %v", err)
 	}
 
-	if e.Name().String() != "GitHub Work" || e.Username() != "alice" || e.Password().Reveal() != "pw-github" {
+	if e.Name().String() != "GitHub Work" || e.Username() != "alice" || plainOf(t, e, domain.FieldPassword) != "pw-github" {
 		t.Fatalf("renamed entry = %q user %q, want every field kept", e.Name(), e.Username())
 	}
 	if !e.CreatedAt().Equal(stamp) || !e.UpdatedAt().Equal(stamp.Add(1*60*60*1e9)) {

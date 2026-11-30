@@ -24,7 +24,7 @@ func benchVault(b *testing.B) string {
 	b.Helper()
 	path := filepath.Join(b.TempDir(), "vault.db")
 	store := encfile.New(path, encfile.DefaultParams())
-	if err := store.Create(b.Context(), benchMaster(), domain.NewVault()); err != nil {
+	if err := store.Create(b.Context(), benchMaster()); err != nil {
 		b.Fatalf("Create: %v", err)
 	}
 	return path
@@ -37,7 +37,7 @@ func benchDraft(b *testing.B) app.EntryDraft {
 	if err != nil {
 		b.Fatalf("NewName: %v", err)
 	}
-	pw, err := domain.NewPassword("bench entry password")
+	pw, err := domain.NewPassword([]byte("bench entry password"))
 	if err != nil {
 		b.Fatalf("NewPassword: %v", err)
 	}

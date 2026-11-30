@@ -104,6 +104,7 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if err != nil {
 				return err
 			}
+			defer pw.Wipe()
 			if source != keepPassword {
 				changes.Password = &pw
 			}
@@ -112,6 +113,7 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 				if err != nil {
 					return err
 				}
+				defer notes.Wipe()
 				changes.Notes = &notes
 			}
 			stored, err := runUpdate(cmd.Context(), d.Streams.Out, sess, path, name, changes)
@@ -141,7 +143,7 @@ func (o updateOptions) fieldChanges(fs *pflag.FlagSet) (app.EntryChanges, error)
 		return app.EntryChanges{}, err
 	}
 	// An unset flag holds "", which always passes.
-	if err := domain.CheckEntryText(o.username, o.url, o.notes.text); err != nil {
+	if err := domain.CheckEntryText(o.username, o.url); err != nil {
 		return app.EntryChanges{}, err
 	}
 	var c app.EntryChanges
@@ -166,7 +168,13 @@ func (o updateOptions) fieldChanges(fs *pflag.FlagSet) (app.EntryChanges, error)
 		c.URL = &o.url
 	}
 	if fs.Changed(flagNotes) {
-		c.Notes = &o.notes.text
+		// --notes text is already a string in argv; its Secret is a copy, and
+		// "" (the zero Secret) clears the notes.
+		notes, err := domain.NewNotes([]byte(o.notes.text))
+		if err != nil {
+			return app.EntryChanges{}, err
+		}
+		c.Notes = &notes
 	}
 	return c, nil
 }
@@ -188,17 +196,17 @@ func (o updateOptions) passwordSource(fs *pflag.FlagSet) (passwordSource, passge
 }
 
 // newPassword reads or generates the replacement entry password; it returns
-// the zero Password when the password is kept.
-func newPassword(d Deps, secrets *secretSource, source passwordSource, policy passgen.Policy) (domain.Password, error) {
+// the zero Secret when the password is kept.
+func newPassword(d Deps, secrets *secretSource, source passwordSource, policy passgen.Policy) (domain.Secret, error) {
 	switch source {
 	case promptPassword:
 		return secrets.newEntryPassword()
 	case generatePassword:
 		return passgen.New(d.Random).Generate(policy)
 	case keepPassword:
-		return domain.Password{}, nil
+		return domain.Secret{}, nil
 	}
-	return domain.Password{}, errors.New("unknown password source")
+	return domain.Secret{}, errors.New("unknown password source")
 }
 
 func runUpdate(ctx context.Context, out io.Writer, sess *app.Session, path string, name domain.Name, changes app.EntryChanges) (domain.Name, error) {

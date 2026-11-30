@@ -181,17 +181,14 @@ func TestSessionUpdateSavesOnceWithoutReloading(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	pw, err := domain.NewPassword("brand new pw")
-	if err != nil {
-		t.Fatalf("NewPassword: %v", err)
-	}
+	pw := secretOf(t, domain.FieldPassword, "brand new pw")
 
 	e, err := sess.Update(t.Context(), mustName(t, "GITHUB"), app.EntryChanges{Password: &pw})
 
 	if err != nil {
 		t.Fatalf("Session.Update: %v", err)
 	}
-	if e.Name().String() != "GitHub" || e.Password().Reveal() != "brand new pw" || e.Username() != "alice" {
+	if e.Name().String() != "GitHub" || plainOf(t, e, domain.FieldPassword) != "brand new pw" || e.Username() != "alice" {
 		t.Errorf("updated entry = %q/%q, want GitHub/alice with the new password", e.Name(), e.Username())
 	}
 	if got := e.UpdatedAt().Format(time.RFC3339); got != "2026-11-21T09:30:15Z" {
@@ -201,7 +198,7 @@ func TestSessionUpdateSavesOnceWithoutReloading(t *testing.T) {
 		t.Fatalf("loads, saves = %d, %d, want 1, 1", store.loads, store.saves)
 	}
 	stored, err := open(t, svc).Find(mustName(t, "github"))
-	if err != nil || stored.Password().Reveal() != "brand new pw" {
+	if err != nil || plainOf(t, stored, domain.FieldPassword) != "brand new pw" {
 		t.Fatalf("Get after Session.Update = %v, want the new password stored", err)
 	}
 }

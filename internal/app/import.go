@@ -41,14 +41,14 @@ type ImportPlan struct {
 	Skipped []domain.Name
 }
 
-// PlanImport decides, without saving, what importing items does. An item
+// PlanImport decides, without saving, what importing items does; the items'
+// secrets stay the caller's to wipe. An item
 // whose name is free is added. One identical to the entry of that name (same
 // kind, username, password, URL, notes and expiry) is Present. Any other
 // name clash follows p. An item the domain rejects is domain.ErrInvalid, and
 // under DuplicateFail a clash is domain.ErrDuplicate, both prefixed with the
 // item's Origin.
 func (s *Session) PlanImport(items []ImportItem, p DuplicatePolicy) (ImportPlan, error) {
-	now := s.now.timestamp()
 	taken := map[string]domain.Entry{}
 	for _, e := range s.vault.Entries() {
 		taken[e.Name().Key()] = e
@@ -56,17 +56,20 @@ func (s *Session) PlanImport(items []ImportItem, p DuplicatePolicy) (ImportPlan,
 	var plan ImportPlan
 	for _, it := range items {
 		d := it.Draft
-		e, err := domain.NewEntry(domain.EntryFields{
-			Name: d.Name, Kind: d.Kind, Username: d.Username, Password: d.Password,
-			URL: d.URL, Notes: d.Notes, CreatedAt: now, UpdatedAt: now, ExpiresOn: d.ExpiresOn,
-		})
+		e, err := s.newEntry(d)
 		if err != nil {
 			return ImportPlan{}, fmt.Errorf("%s: %w", it.Origin, err)
 		}
 		existing, clash := taken[d.Name.Key()]
+		same := false
+		if clash {
+			if same, err = s.sameContent(existing, d); err != nil {
+				return ImportPlan{}, fmt.Errorf("%s: %w", it.Origin, err)
+			}
+		}
 		switch {
 		case !clash:
-		case sameContent(existing, e):
+		case same:
 			plan.Present = append(plan.Present, d.Name)
 			continue
 		case p == DuplicateSkip:
@@ -75,7 +78,7 @@ func (s *Session) PlanImport(items []ImportItem, p DuplicatePolicy) (ImportPlan,
 		case p == DuplicateFail:
 			return ImportPlan{}, fmt.Errorf("%s: entry %q already exists: %w", it.Origin, d.Name.String(), domain.ErrDuplicate)
 		default:
-			free, copied, err := freeName(d.Name, e, taken)
+			free, copied, err := s.freeName(d, taken)
 			if err != nil {
 				return ImportPlan{}, fmt.Errorf("%s: %w", it.Origin, err)
 			}
@@ -117,19 +120,37 @@ func (s *Session) Import(ctx context.Context, plan ImportPlan) error {
 	})
 }
 
-// sameContent reports whether a and b store the same credential, ignoring
-// the name's case and the times.
-func sameContent(a, b domain.Entry) bool {
-	return a.Kind() == b.Kind() && a.Username() == b.Username() && a.Password() == b.Password() &&
-		a.URL() == b.URL() && a.Notes() == b.Notes() && a.ExpiresOn().String() == b.ExpiresOn().String()
+// sameContent reports whether e stores the credential d describes, ignoring
+// the name's case and the times. It opens e's secrets only when everything
+// else matches, and wipes them before returning.
+func (s *Session) sameContent(e domain.Entry, d EntryDraft) (bool, error) {
+	if e.Kind() != d.Kind || e.Username() != d.Username || e.URL() != d.URL ||
+		e.ExpiresOn().String() != d.ExpiresOn.String() || e.HasNotes() == d.Notes.IsZero() {
+		return false, nil
+	}
+	for _, f := range []struct {
+		field domain.SecretField
+		plain domain.Secret
+	}{{domain.FieldPassword, d.Password}, {domain.FieldNotes, d.Notes}} {
+		stored, err := s.Reveal(e, f.field)
+		if err != nil {
+			return false, err
+		}
+		equal := stored.Equal(f.plain)
+		stored.Wipe()
+		if !equal {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // freeName is n with the first " (k)", k >= 2, that no taken entry uses,
 // shortening n so the result stays a valid name. It reports copied when a
-// suffixed name on the way already holds an entry with e's content, so
-// importing the same file again adds nothing.
-func freeName(n domain.Name, e domain.Entry, taken map[string]domain.Entry) (free domain.Name, copied bool, err error) {
-	base := []rune(n.String())
+// suffixed name on the way already holds the entry d describes, so importing
+// the same file again adds nothing.
+func (s *Session) freeName(d EntryDraft, taken map[string]domain.Entry) (free domain.Name, copied bool, err error) {
+	base := []rune(d.Name.String())
 	for k := 2; ; k++ {
 		suffix := " (" + strconv.Itoa(k) + ")"
 		keep := min(len(base), domain.MaxNameRunes-len(suffix))
@@ -141,7 +162,11 @@ func freeName(n domain.Name, e domain.Entry, taken map[string]domain.Entry) (fre
 		if !used {
 			return candidate, false, nil
 		}
-		if sameContent(other, e) {
+		same, err := s.sameContent(other, d)
+		if err != nil {
+			return domain.Name{}, false, err
+		}
+		if same {
 			return candidate, true, nil
 		}
 	}

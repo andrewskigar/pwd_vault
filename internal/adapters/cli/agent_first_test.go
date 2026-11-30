@@ -36,8 +36,16 @@ type credentialStore struct {
 	saves []credentialKind
 }
 
-func (s *credentialStore) Create(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
-	return s.store.Create(ctx, mp, v)
+func (s *credentialStore) Create(ctx context.Context, mp app.MasterPassword) error {
+	return s.store.Create(ctx, mp)
+}
+
+func (s *credentialStore) Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	return s.store.Seal(id, field, plain)
+}
+
+func (s *credentialStore) Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error) {
+	return s.store.Open(id, field, sealed)
 }
 
 func (s *credentialStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
@@ -50,7 +58,7 @@ func (s *credentialStore) Save(ctx context.Context, c app.Credential, v domain.V
 	return s.store.Save(ctx, c, v)
 }
 
-func (s *credentialStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+func (s *credentialStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (domain.Vault, app.VaultKey, error) {
 	s.saves = append(s.saves, kindMaster)
 	return s.store.Rekey(ctx, next, v)
 }

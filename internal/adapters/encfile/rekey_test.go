@@ -32,30 +32,31 @@ func rekeyVault(t *testing.T) (string, domain.EntryFields) {
 	if err != nil {
 		t.Fatalf("NewName: %v", err)
 	}
-	pw, err := domain.NewPassword("entry pw")
-	if err != nil {
-		t.Fatalf("NewPassword: %v", err)
-	}
 	expires, err := domain.ParseDate("2027-01-31")
 	if err != nil {
 		t.Fatalf("ParseDate: %v", err)
 	}
+	store := createWithEntries(t, path, rekeyCreateParams, rekeyMaster("old master pw"))
+	v, _, err := store.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	sealed := sealedEntry(t, store, entrySpec{"GitHub", "entry pw", "2FA on\nsecond line"}).Fields()
 	stamp := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 	fields := domain.EntryFields{
-		Name: name, Kind: domain.KindSite, Username: "alice", Password: pw,
-		URL: "https://github.com", Notes: "2FA on\nsecond line",
+		ID: sealed.ID, Name: name, Kind: domain.KindSite, Username: "alice", Password: sealed.Password,
+		URL: "https://github.com", Notes: sealed.Notes,
 		CreatedAt: stamp, UpdatedAt: stamp.Add(time.Hour), ExpiresOn: expires,
 	}
 	e, err := domain.NewEntry(fields)
 	if err != nil {
 		t.Fatalf("NewEntry: %v", err)
 	}
-	v := domain.NewVault()
 	if err := v.Add(e); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if err := New(path, rekeyCreateParams).Create(t.Context(), rekeyMaster("old master pw"), v); err != nil {
-		t.Fatalf("Create: %v", err)
+	if err := store.Save(t.Context(), app.MasterCredential(rekeyMaster("old master pw")), v); err != nil {
+		t.Fatalf("Save: %v", err)
 	}
 	return path, fields
 }
@@ -156,9 +157,51 @@ func TestFailedRenameDuringARekeyKeepsTheOldPassword(t *testing.T) {
 
 func assertRekeyedFields(t *testing.T, got, want domain.EntryFields) {
 	t.Helper()
-	if got.Name.String() != want.Name.String() || got.Kind != want.Kind || got.Username != want.Username ||
-		got.Password.Reveal() != want.Password.Reveal() || got.URL != want.URL || got.Notes != want.Notes ||
+	// A save under a new master password re-wraps the same vault key, so the
+	// sealed secrets carry over byte for byte.
+	if got.ID != want.ID || got.Name.String() != want.Name.String() || got.Kind != want.Kind || got.Username != want.Username ||
+		got.Password != want.Password || got.URL != want.URL || got.Notes != want.Notes ||
 		!got.CreatedAt.Equal(want.CreatedAt) || !got.UpdatedAt.Equal(want.UpdatedAt) || got.ExpiresOn != want.ExpiresOn {
 		t.Fatalf("entry after the rekey = %+v, want %+v", got, want)
+	}
+}
+
+func TestRekeyReSealsEverySecretForTheNewKey(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "v.db")
+	store := createWithEntries(t, path, rekeyCreateParams, rekeyMaster("old master pw"),
+		entrySpec{"github", "pw-github", "codes"}, entrySpec{"bank", "pw-bank", ""})
+	v, _, err := store.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := v.Entries()
+
+	resealed, _, err := store.Rekey(t.Context(), rekeyMaster("new master pw"), v)
+	if err != nil {
+		t.Fatalf("Rekey: %v", err)
+	}
+
+	fresh := New(path, rekeyCreateParams)
+	stored, _, err := fresh.Load(t.Context(), app.MasterCredential(rekeyMaster("new master pw")))
+	if err != nil {
+		t.Fatalf("Load(new): %v", err)
+	}
+	for i, e := range resealed.Entries() {
+		if e.ID() != old[i].ID() || e.Password() == old[i].Password() {
+			t.Fatalf("%s: id changed or password not re-sealed", e.Name())
+		}
+		got, _ := stored.Get(e.Name())
+		if got.Password() != e.Password() {
+			t.Fatalf("%s: the stored blob is not the returned one", e.Name())
+		}
+	}
+	github, _ := stored.Get(old[1].Name()) // sorted: bank, github
+	if openedText(t, fresh, github, domain.FieldPassword) != "pw-github" || openedText(t, fresh, github, domain.FieldNotes) != "codes" {
+		t.Fatal("re-sealed secrets do not open to the originals")
+	}
+	if _, err := fresh.Open(old[1].ID(), domain.FieldPassword, old[1].Password()); !errors.Is(err, app.ErrUnlock) {
+		t.Fatalf("an old blob opened under the new key: %v", err)
 	}
 }

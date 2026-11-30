@@ -49,9 +49,17 @@ func describe(c app.Credential) string {
 	return "no credential"
 }
 
-func (s *memStore) Create(_ context.Context, _ app.MasterPassword, v domain.Vault) error {
-	s.vault = v
+func (s *memStore) Create(context.Context, app.MasterPassword) error {
+	s.vault = domain.NewVault()
 	return nil
+}
+
+func (s *memStore) Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	return fakeSeal(id, field, plain)
+}
+
+func (s *memStore) Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error) {
+	return fakeOpen(id, field, sealed)
 }
 
 func (s *memStore) Load(_ context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
@@ -77,15 +85,16 @@ func (s *memStore) Save(_ context.Context, c app.Credential, v domain.Vault) err
 	return nil
 }
 
-func (s *memStore) Rekey(_ context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+func (s *memStore) Rekey(_ context.Context, next app.MasterPassword, v domain.Vault) (domain.Vault, app.VaultKey, error) {
 	s.saves++
 	s.savedWith = append(s.savedWith, string(next.Bytes()))
 	s.rekeyedWith = append(s.rekeyedWith, string(next.Bytes()))
 	if s.saveErr != nil {
-		return app.VaultKey{}, s.saveErr
+		return domain.Vault{}, app.VaultKey{}, s.saveErr
 	}
 	s.vault = v
-	return s.handOutKey()
+	k, err := s.handOutKey()
+	return v, k, err
 }
 
 // saveCalls is the number of Save calls, Rekeys left out.
@@ -129,11 +138,7 @@ func open(t *testing.T, svc *app.Service) *app.Session {
 
 func draft(t *testing.T, name string) app.EntryDraft {
 	t.Helper()
-	pw, err := domain.NewPassword("entry pw")
-	if err != nil {
-		t.Fatalf("NewPassword: %v", err)
-	}
-	return app.EntryDraft{Name: mustName(t, name), Kind: domain.KindSite, Password: pw}
+	return app.EntryDraft{Name: mustName(t, name), Kind: domain.KindSite, Password: secretOf(t, domain.FieldPassword, "entry pw")}
 }
 
 func TestAddStampsUTCSecondPrecisionTimestamps(t *testing.T) {
@@ -203,7 +208,7 @@ func seededForUpdate(t *testing.T) (*app.Service, *time.Time, *memStore) {
 	d := draft(t, "GitHub")
 	d.Username = "alice"
 	d.URL = "https://github.com"
-	d.Notes = "2FA on"
+	d.Notes = secretOf(t, domain.FieldNotes, "2FA on")
 	expires, err := domain.ParseDate("2027-01-31")
 	if err != nil {
 		t.Fatalf("ParseDate: %v", err)
@@ -221,7 +226,7 @@ func TestUpdateChangesOnlyGivenFieldsKeepsCreatedAndBumpsUpdated(t *testing.T) {
 
 	svc, now, store := seededForUpdate(t)
 	*now = time.Date(2026, 11, 21, 9, 30, 15, 500000000, time.FixedZone("UTC+2", 2*60*60))
-	bob, empty := "bob", ""
+	bob, empty := "bob", domain.Secret{}
 	noExpiry := domain.Date{}
 
 	e, err := open(t, svc).Update(t.Context(), mustName(t, "github"),
@@ -239,9 +244,9 @@ func TestUpdateChangesOnlyGivenFieldsKeepsCreatedAndBumpsUpdated(t *testing.T) {
 			{"name", got.Name().String(), "GitHub"},
 			{"kind", string(got.Kind()), "site"},
 			{"username", got.Username(), "bob"},
-			{"password", got.Password().Reveal(), "entry pw"},
+			{"password", plainOf(t, got, domain.FieldPassword), "entry pw"},
 			{"url", got.URL(), "https://github.com"},
-			{"notes", got.Notes(), ""},
+			{"notes", plainOf(t, got, domain.FieldNotes), ""},
 			{"expires", got.ExpiresOn().String(), ""},
 			{"created", got.CreatedAt().Format(time.RFC3339), "2026-11-20T10:00:00Z"},
 			{"updated", got.UpdatedAt().Format(time.RFC3339), "2026-11-21T07:30:15Z"},
@@ -261,10 +266,7 @@ func TestUpdateReplacesPassword(t *testing.T) {
 	t.Parallel()
 
 	svc, _, store := seededForUpdate(t)
-	pw, err := domain.NewPassword("brand new pw")
-	if err != nil {
-		t.Fatalf("NewPassword: %v", err)
-	}
+	pw := secretOf(t, domain.FieldPassword, "brand new pw")
 
 	e, err := open(t, svc).Update(t.Context(), mustName(t, "GITHUB"),
 		app.EntryChanges{Password: &pw})
@@ -272,7 +274,7 @@ func TestUpdateReplacesPassword(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	if got := e.Password().Reveal(); got != "brand new pw" {
+	if got := plainOf(t, e, domain.FieldPassword); got != "brand new pw" {
 		t.Fatalf("password = %q, want the new one", got)
 	}
 	if e.Username() != "alice" || e.Name().String() != "GitHub" {

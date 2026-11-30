@@ -84,18 +84,7 @@ func (s *Session) Find(n domain.Name) (domain.Entry, error) {
 // and domain.ErrDuplicate (the name is taken, ignoring case) return without
 // saving.
 func (s *Session) Add(ctx context.Context, d EntryDraft) (domain.Entry, error) {
-	now := s.now.timestamp()
-	e, err := domain.NewEntry(domain.EntryFields{
-		Name:      d.Name,
-		Kind:      d.Kind,
-		Username:  d.Username,
-		Password:  d.Password,
-		URL:       d.URL,
-		Notes:     d.Notes,
-		CreatedAt: now,
-		UpdatedAt: now,
-		ExpiresOn: d.ExpiresOn,
-	})
+	e, err := s.newEntry(d)
 	if err != nil {
 		return domain.Entry{}, fmt.Errorf("new entry: %w", err)
 	}
@@ -122,7 +111,12 @@ func (s *Session) Update(ctx context.Context, n domain.Name, c EntryChanges) (do
 	if err != nil {
 		return domain.Entry{}, err
 	}
-	f := c.applyTo(current.Fields())
+	f, err := c.applyTo(current.Fields(), func(field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+		return s.seal(current.ID(), field, plain)
+	})
+	if err != nil {
+		return domain.Entry{}, err
+	}
 	f.UpdatedAt = s.now.timestamp()
 	e, err := domain.NewEntry(f)
 	if err != nil {
@@ -286,12 +280,13 @@ func (s *Session) ChangeMaster(ctx context.Context, next MasterPassword) error {
 	if next.Equal(current) {
 		return ErrSameMaster
 	}
-	key, err := s.store.Rekey(ctx, next, s.vault)
+	v, key, err := s.store.Rekey(ctx, next, s.vault)
 	if err != nil {
 		return fmt.Errorf("save vault: %w", err)
 	}
 	s.cred = MasterCredential(next)
 	s.key = key
+	s.vault = v
 	return nil
 }
 
@@ -357,4 +352,53 @@ func editDistance(a, b []rune) int {
 		prev, cur = cur, prev
 	}
 	return prev[len(b)]
+}
+
+// newEntry builds the entry d describes: a new id, d's secrets sealed for it
+// and the session's now as both times. d's secrets stay the caller's.
+func (s *Session) newEntry(d EntryDraft) (domain.Entry, error) {
+	id := domain.NewEntryID()
+	pw, err := s.seal(id, domain.FieldPassword, d.Password)
+	if err != nil {
+		return domain.Entry{}, err
+	}
+	var notes domain.Sealed
+	if !d.Notes.IsZero() {
+		if notes, err = s.seal(id, domain.FieldNotes, d.Notes); err != nil {
+			return domain.Entry{}, err
+		}
+	}
+	now := s.now.timestamp()
+	return domain.NewEntry(domain.EntryFields{
+		ID: id, Name: d.Name, Kind: d.Kind, Username: d.Username, URL: d.URL,
+		Password: pw, Notes: notes, CreatedAt: now, UpdatedAt: now, ExpiresOn: d.ExpiresOn,
+	})
+}
+
+// seal seals plain for entry id. An empty password is domain.ErrInvalid here,
+// before the store sees it.
+func (s *Session) seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	if field == domain.FieldPassword && plain.IsZero() {
+		return domain.Sealed{}, fmt.Errorf("password is required: %w", domain.ErrInvalid)
+	}
+	sealed, err := s.store.Seal(id, field, plain)
+	if err != nil {
+		return domain.Sealed{}, fmt.Errorf("seal %s: %w", field, err)
+	}
+	return sealed, nil
+}
+
+// Reveal opens e's secret field into a buffer the caller wipes; an entry
+// without notes reveals the zero Secret. Only what a command prints or copies
+// is ever revealed.
+func (s *Session) Reveal(e domain.Entry, field domain.SecretField) (domain.Secret, error) {
+	sealed := e.Sealed(field)
+	if field == domain.FieldNotes && sealed.IsZero() {
+		return domain.Secret{}, nil
+	}
+	plain, err := s.store.Open(e.ID(), field, sealed)
+	if err != nil {
+		return domain.Secret{}, fmt.Errorf("open %s: %w", field, err)
+	}
+	return plain, nil
 }

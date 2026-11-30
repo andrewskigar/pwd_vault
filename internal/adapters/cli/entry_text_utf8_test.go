@@ -1,15 +1,9 @@
 package cli_test
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
-
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
 )
 
 // leakMarker surrounds the invalid byte in every rejected value, so a test can
@@ -217,60 +211,5 @@ func TestNonASCIITextFieldsAreStoredUnchanged(t *testing.T) {
 		if !strings.Contains(get.stdout.String(), "\n"+line+"\n") {
 			t.Fatalf("get stdout = %q, want a line %q", get.stdout.String(), line)
 		}
-	}
-}
-
-// TestVaultStoredByTheOldBehaviourStillOpens writes, through the real store,
-// what the bug left in vaults: U+FFFD where the invalid bytes were.
-func TestVaultStoredByTheOldBehaviourStillOpens(t *testing.T) {
-	t.Parallel()
-
-	path := filepath.Join(t.TempDir(), "v.db")
-	name, err := domain.NewName("bank")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pw, err := domain.NewPassword("pw��end")
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := time.Date(2026, 11, 19, 8, 0, 0, 0, time.UTC)
-	e, err := domain.NewEntry(domain.EntryFields{
-		Name: name, Kind: domain.KindSite, Password: pw,
-		Username: "al�ice", URL: "http://x/�", Notes: "notes�(",
-		CreatedAt: at, UpdatedAt: at,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := domain.NewVault()
-	if err := v.Add(e); err != nil {
-		t.Fatal(err)
-	}
-	if err := encfile.New(path, cheapParams).Create(t.Context(), app.NewMasterPassword([]byte(masterPassword)), v); err != nil {
-		t.Fatalf("Create: %v", err)
-	}
-	get := newVaultHarness(t, masterPassword)
-
-	code := get.run(t, "--vault", path, "get", "bank", "--show")
-
-	assertExit(t, get, code, 0)
-	want := strings.Join([]string{
-		"Name:     bank",
-		"Kind:     site",
-		"Username: al�ice",
-		"Password: pw��end",
-		"URL:      http://x/�",
-		"Notes:    notes�(",
-		"Created:  2026-11-19T08:00:00Z",
-		"Updated:  2026-11-19T08:00:00Z",
-		"Expires:  ",
-	}, "\n") + "\n"
-	if got := get.stdout.String(); got != want {
-		t.Fatalf("get --show =\n%s\nwant\n%s", got, want)
-	}
-	update := newVaultHarness(t, masterPassword)
-	if code := update.run(t, "--vault", path, "update", "bank", "--kind", "card"); code != 0 {
-		t.Fatalf("update of the damaged entry exit = %d (stderr %q)", code, update.stderr.String())
 	}
 }

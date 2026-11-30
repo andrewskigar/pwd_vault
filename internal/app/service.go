@@ -11,9 +11,9 @@ import (
 
 // VaultStore is the driven port for one vault location.
 type VaultStore interface {
-	// Create writes a new vault protected by mp and never overwrites:
-	// ErrVaultExists.
-	Create(ctx context.Context, mp MasterPassword, v domain.Vault) error
+	// Create writes a new, empty vault protected by mp under a new random vault
+	// key, and never overwrites: ErrVaultExists.
+	Create(ctx context.Context, mp MasterPassword) error
 	// Load decrypts the vault with c: ErrVaultNotFound or ErrUnlock. It returns
 	// the vault key that encrypts this store's later saves; the store keeps
 	// using that same buffer, so wiping it (Session.Wipe) ends its saves.
@@ -24,33 +24,45 @@ type VaultStore interface {
 	// the one this store last loaded.
 	Save(ctx context.Context, c Credential, v domain.Vault) error
 	// Rekey atomically replaces the stored vault under a new random vault key
-	// protected by next and returns that key; the old key's buffer is wiped.
-	// ErrVaultChanged as Save.
-	Rekey(ctx context.Context, next MasterPassword, v domain.Vault) (VaultKey, error)
+	// protected by next, re-sealing every entry secret for it, and returns the
+	// re-sealed vault and the key; the old key's buffer is wiped. ErrVaultChanged
+	// as Save.
+	Rekey(ctx context.Context, next MasterPassword, v domain.Vault) (domain.Vault, VaultKey, error)
+	// Seal encrypts plain as the given secret of entry id under the vault key
+	// of the last Load or Rekey; ErrUnlock when there is none. plain stays the
+	// caller's to wipe.
+	Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error)
+	// Open decrypts a secret Seal made for that entry and field, into a new
+	// buffer the caller wipes: ErrUnlock for any other key, entry, field or a
+	// tampered ciphertext.
+	Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error)
 }
 
 // Clock returns the current time.
 type Clock func() time.Time
 
-// EntryDraft is the input for Add; the timestamps come from the Clock.
+// EntryDraft is the input for Add; the id and timestamps come from the
+// session. Password and Notes (zero for none) are plaintext the caller still
+// owns and wipes: the session only seals them.
 type EntryDraft struct {
 	Name      domain.Name
 	Kind      domain.Kind
 	Username  string
-	Password  domain.Password
+	Password  domain.Secret
 	URL       string
-	Notes     string
+	Notes     domain.Secret
 	ExpiresOn domain.Date
 }
 
 // EntryChanges is the input for Update. A nil field leaves the entry's value
-// unchanged; a pointer to "" or to the zero Date clears it.
+// unchanged, without opening its secrets; a pointer to "", the zero Date or
+// the zero Secret (notes) clears it. Secrets stay the caller's to wipe.
 type EntryChanges struct {
 	Kind      *domain.Kind
 	Username  *string
-	Password  *domain.Password
+	Password  *domain.Secret
 	URL       *string
-	Notes     *string
+	Notes     *domain.Secret
 	ExpiresOn *domain.Date
 }
 
@@ -59,8 +71,9 @@ func (c EntryChanges) IsEmpty() bool {
 	return c == EntryChanges{}
 }
 
-// applyTo returns f with every requested change made.
-func (c EntryChanges) applyTo(f domain.EntryFields) domain.EntryFields {
+// applyTo returns f with every requested change made, sealing new secrets
+// for f's entry with seal.
+func (c EntryChanges) applyTo(f domain.EntryFields, seal func(domain.SecretField, domain.Secret) (domain.Sealed, error)) (domain.EntryFields, error) {
 	if c.Kind != nil {
 		f.Kind = *c.Kind
 	}
@@ -68,18 +81,29 @@ func (c EntryChanges) applyTo(f domain.EntryFields) domain.EntryFields {
 		f.Username = *c.Username
 	}
 	if c.Password != nil {
-		f.Password = *c.Password
+		sealed, err := seal(domain.FieldPassword, *c.Password)
+		if err != nil {
+			return domain.EntryFields{}, err
+		}
+		f.Password = sealed
 	}
 	if c.URL != nil {
 		f.URL = *c.URL
 	}
 	if c.Notes != nil {
-		f.Notes = *c.Notes
+		f.Notes = domain.Sealed{}
+		if !c.Notes.IsZero() {
+			sealed, err := seal(domain.FieldNotes, *c.Notes)
+			if err != nil {
+				return domain.EntryFields{}, err
+			}
+			f.Notes = sealed
+		}
 	}
 	if c.ExpiresOn != nil {
 		f.ExpiresOn = *c.ExpiresOn
 	}
-	return f
+	return f, nil
 }
 
 // ListFilter selects the entries List returns; the zero Kind means all kinds.
@@ -106,7 +130,7 @@ func (s *Service) Init(ctx context.Context, mp MasterPassword) error {
 	if err := requireMinimum(mp); err != nil {
 		return err
 	}
-	if err := s.store.Create(ctx, mp, domain.NewVault()); err != nil {
+	if err := s.store.Create(ctx, mp); err != nil {
 		return fmt.Errorf("create vault: %w", err)
 	}
 	return nil

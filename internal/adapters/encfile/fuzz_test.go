@@ -9,6 +9,7 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 
 	"save_pwd/internal/app"
+	"save_pwd/internal/domain"
 )
 
 // The fuzz targets below cover the bytes Load trusts least: a vault file that
@@ -38,10 +39,10 @@ func fuzzStore(t *testing.T) *Store {
 	return s
 }
 
-// sealV2ForFuzz builds a well-formed format 2 file whose payload is plain,
+// sealForFuzz builds a well-formed vault file whose payload is plain,
 // sealed under fuzzKey. The wrapped key is left zero: opening with the vault
 // key never looks at it.
-func sealV2ForFuzz(plain []byte) []byte {
+func sealForFuzz(plain []byte) []byte {
 	h := header{params: fuzzParams}
 	hdr := h.encode()
 	aead, err := chacha20poly1305.NewX(fuzzKey)
@@ -57,13 +58,13 @@ func sealV2ForFuzz(plain []byte) []byte {
 func FuzzOpen(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte(magic))
-	f.Add(sealV2ForFuzz([]byte(`{"entries":[]}`)))
+	f.Add(sealForFuzz([]byte(`{"entries":[]}`)))
 	// A version 1 header, a format this save_pwd no longer opens.
 	v1 := make([]byte, minFileSize)
 	copy(v1, magic)
 	v1[offVersion+1] = 1
 	f.Add(v1)
-	big := sealV2ForFuzz([]byte(`{"entries":[]}`))
+	big := sealForFuzz([]byte(`{"entries":[]}`))
 	big[offMemory] = 0xff // memory far above the cap
 	f.Add(big)
 
@@ -107,7 +108,7 @@ func FuzzTamperedFileIsRefused(f *testing.F) {
 	f.Add([]byte("x"), uint32(headerSize+3), byte(4))
 
 	f.Fuzz(func(t *testing.T, plain []byte, pos uint32, bit byte) {
-		raw := sealV2ForFuzz(plain)
+		raw := sealForFuzz(plain)
 		s := fuzzStore(t)
 		key, err := app.NewVaultKey(bytes.Clone(fuzzKey))
 		if err != nil {
@@ -132,12 +133,12 @@ func FuzzTamperedFileIsRefused(f *testing.F) {
 // open but never be changed, or drift on every save.
 func FuzzDecodeVault(f *testing.F) {
 	f.Add([]byte(`{"entries":[]}`))
-	f.Add([]byte(`{"entries":[{"name":" Mail ","kind":"site","username":"me","password":"pw",` +
-		`"url":"https://x","notes":"n","created_at":"2026-01-02T03:04:05Z",` +
+	f.Add([]byte(`{"entries":[{"id":"0123456789abcdef0123456789abcdef","name":" Mail ","kind":"site","username":"me","password":"QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB",` +
+		`"url":"https://x","notes":"QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB","created_at":"2026-01-02T03:04:05Z",` +
 		`"updated_at":"2026-01-02T03:04:05Z","expires_on":"2027-01-31"}]}`))
-	f.Add([]byte(`{"entries":[{"name":"a","kind":"card","password":"p",` +
+	f.Add([]byte(`{"entries":[{"id":"00000000000000000000000000000001","name":"a","kind":"card","password":"QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB",` +
 		`"created_at":"9999-12-31T23:00:00-05:00","updated_at":"9999-12-31T23:00:00-05:00"}]}`))
-	f.Add([]byte(`{"entries":[{"name":"a","kind":"note","password":"p",` +
+	f.Add([]byte(`{"entries":[{"id":"00000000000000000000000000000002","name":"a","kind":"note","password":"QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB",` +
 		`"created_at":"0000-01-01T00:30:00+01:00","updated_at":"0000-01-01T00:30:00+01:00"}]}`))
 
 	f.Fuzz(func(t *testing.T, plain []byte) {
@@ -162,6 +163,44 @@ func FuzzDecodeVault(f *testing.F) {
 		}
 		if !bytes.Equal(first, second) {
 			t.Fatalf("save is not idempotent:\nfirst  %s\nsecond %s", first, second)
+		}
+	})
+}
+
+// FuzzOpenSecret feeds arbitrary blobs to the per-entry secret opener, and
+// flips one bit of a real blob: nothing but an untouched blob made for that
+// key, entry and field may open, and nothing may panic.
+func FuzzOpenSecret(f *testing.F) {
+	id := domain.EntryID{1, 2, 3}
+	sealed, err := sealSecret(fuzzKey, id, domain.FieldPassword, []byte("hunter2"))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add([]byte{}, uint16(0), byte(0))
+	f.Add(sealed, uint16(0), byte(1))
+	f.Add(sealed, uint16(len(sealed)-1), byte(0x80))
+
+	f.Fuzz(func(t *testing.T, blob []byte, pos uint16, bit byte) {
+		plain, ok := openSecret(fuzzKey, id, domain.FieldPassword, blob)
+		if ok && !bytes.Equal(blob, sealed) {
+			// Only a real seal opens; a forged blob passing would be a forgery.
+			if _, again := openSecret(fuzzKey, domain.EntryID{9}, domain.FieldPassword, blob); again {
+				t.Fatalf("a blob opened for two entries")
+			}
+		}
+		if !ok && plain != nil {
+			t.Fatal("a failed open returned plaintext")
+		}
+		if len(sealed) == 0 {
+			return
+		}
+		tampered := bytes.Clone(sealed)
+		tampered[int(pos)%len(tampered)] ^= byte(1) << (bit % 8)
+		if _, ok := openSecret(fuzzKey, id, domain.FieldPassword, tampered); ok {
+			t.Fatalf("flipping a bit of a real blob still opened")
+		}
+		if _, ok := openSecret(fuzzKey, id, domain.FieldNotes, sealed); ok {
+			t.Fatal("a password blob opened as notes")
 		}
 	})
 }

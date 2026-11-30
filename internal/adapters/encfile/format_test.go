@@ -28,15 +28,13 @@ var (
 
 func firstPassword() app.MasterPassword { return app.NewMasterPassword([]byte("first password")) }
 
-// v2Vault creates a vault holding oneEntryVault under "first password" with
+// sealedVault creates a vault holding one entry with sealed secrets under "first password" with
 // the cheap params and returns its path, its bytes and a copy of its vault
 // key, as a master-password Load reveals it.
-func v2Vault(t *testing.T) (string, []byte, []byte) {
+func sealedVault(t *testing.T) (string, []byte, []byte) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "v.db")
-	if err := New(path, cheapCost).Create(t.Context(), firstPassword(), oneEntryVault(t)); err != nil {
-		t.Fatalf("Create: %v", err)
-	}
+	createWithEntries(t, path, cheapCost, firstPassword(), entrySpec{"github", "s3cret", "2FA codes"})
 	raw := mustRead(t, path)
 	_, key, err := New(path, cheapCost).Load(t.Context(), app.MasterCredential(firstPassword()))
 	if err != nil {
@@ -95,12 +93,12 @@ func assertUnlockError(t *testing.T, path string, c app.Credential) {
 	}
 }
 
-func TestCreateWritesTheFormat2Layout(t *testing.T) {
+func TestCreateWritesTheFormat3Layout(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "v.db")
 
-	if err := New(path, cheapCost).Create(t.Context(), firstPassword(), oneEntryVault(t)); err != nil {
+	if err := New(path, cheapCost).Create(t.Context(), firstPassword()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
@@ -111,8 +109,8 @@ func TestCreateWritesTheFormat2Layout(t *testing.T) {
 	if string(raw[:8]) != "SAVE_PWD" {
 		t.Errorf("magic = %q, want SAVE_PWD", raw[:8])
 	}
-	if got := binary.BigEndian.Uint16(raw[8:10]); got != 2 {
-		t.Errorf("format version = %d, want 2", got)
+	if got := binary.BigEndian.Uint16(raw[8:10]); got != 3 {
+		t.Errorf("format version = %d, want 3", got)
 	}
 	if raw[10] != 1 || raw[11] != 1 || raw[37] != 1 {
 		t.Errorf("unlock, KDF, AEAD ids = %d, %d, %d, want 1, 1, 1", raw[10], raw[11], raw[37])
@@ -133,10 +131,12 @@ func TestCreateWritesTheFormat2Layout(t *testing.T) {
 	if err := json.Unmarshal(openSealedForTest(t, vaultKey, raw[110:134], raw[134:], raw[:134]), &p); err != nil {
 		t.Fatalf("payload: %v", err)
 	}
-	if len(p.Entries) != 1 || p.Entries[0].Name != "github" {
-		t.Fatalf("payload entries = %+v, want github alone", p.Entries)
+	if len(p.Entries) != 0 {
+		t.Fatalf("payload entries = %+v, want none: Create writes an empty vault", p.Entries)
 	}
-	assertLoads(t, path, app.MasterCredential(firstPassword()))
+	if v, _, err := New(path, cheapCost).Load(t.Context(), app.MasterCredential(firstPassword())); err != nil || v.Len() != 0 {
+		t.Fatalf("Load = %d entries, %v; want the empty vault", v.Len(), err)
+	}
 }
 
 func TestTwoCreatesUnderOnePasswordWrapDifferentKeys(t *testing.T) {
@@ -146,7 +146,7 @@ func TestTwoCreatesUnderOnePasswordWrapDifferentKeys(t *testing.T) {
 	var raws, keys [2][]byte
 	for i := range raws {
 		path := filepath.Join(dir, []string{"a.db", "b.db"}[i])
-		if err := New(path, cheapCost).Create(t.Context(), firstPassword(), oneEntryVault(t)); err != nil {
+		if err := New(path, cheapCost).Create(t.Context(), firstPassword()); err != nil {
 			t.Fatalf("Create: %v", err)
 		}
 		raws[i] = mustRead(t, path)
@@ -171,7 +171,7 @@ func TestTwoCreatesUnderOnePasswordWrapDifferentKeys(t *testing.T) {
 func TestFlippingAnyHeaderByteIsTheUnlockError(t *testing.T) {
 	t.Parallel()
 
-	path, original, key := v2Vault(t)
+	path, original, key := sealedVault(t)
 	credentials := map[string]app.Credential{
 		"master password": app.MasterCredential(firstPassword()),
 		"vault key":       keyCredential(t, key),
@@ -201,7 +201,7 @@ func TestFlippingAnyHeaderByteIsTheUnlockError(t *testing.T) {
 func TestLoadWithTheVaultKeyRunsNoKDF(t *testing.T) {
 	t.Parallel()
 
-	path, _, key := v2Vault(t)
+	path, _, key := sealedVault(t)
 	store := New(path, cheapCost)
 	kdf := &countingKDF{}
 	store.derive = kdf.derive
@@ -222,7 +222,7 @@ func TestLoadWithTheVaultKeyRunsNoKDF(t *testing.T) {
 func TestLoadWithAWrongVaultKeyIsTheUnlockError(t *testing.T) {
 	t.Parallel()
 
-	path, _, _ := v2Vault(t)
+	path, _, _ := sealedVault(t)
 	store := New(path, cheapCost)
 	kdf := &countingKDF{}
 	store.derive = kdf.derive
@@ -237,7 +237,7 @@ func TestLoadWithAWrongVaultKeyIsTheUnlockError(t *testing.T) {
 func TestKeySaveKeepsTheEnvelopeAndRunsNoKDF(t *testing.T) {
 	t.Parallel()
 
-	path, before, key := v2Vault(t)
+	path, before, key := sealedVault(t)
 	store := New(path, cheapCost)
 	kdf := &countingKDF{}
 	store.derive = kdf.derive
@@ -267,7 +267,7 @@ func TestKeySaveKeepsTheEnvelopeAndRunsNoKDF(t *testing.T) {
 	assertLoads(t, path, keyCredential(t, key))
 }
 
-func TestKeySaveIsRefusedWithoutTheLoadedKeyOfAFormat2File(t *testing.T) {
+func TestKeySaveIsRefusedWithoutTheLoadedKey(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -275,7 +275,7 @@ func TestKeySaveIsRefusedWithoutTheLoadedKeyOfAFormat2File(t *testing.T) {
 		setup func(t *testing.T) (*Store, app.Credential)
 	}{
 		{name: "another key after a key load", setup: func(t *testing.T) (*Store, app.Credential) {
-			path, _, key := v2Vault(t)
+			path, _, key := sealedVault(t)
 			store := New(path, cheapCost)
 			if _, _, err := store.Load(t.Context(), keyCredential(t, key)); err != nil {
 				t.Fatalf("Load: %v", err)
@@ -283,11 +283,11 @@ func TestKeySaveIsRefusedWithoutTheLoadedKeyOfAFormat2File(t *testing.T) {
 			return store, app.KeyCredential(someVaultKey(t))
 		}},
 		{name: "the vault's key on a store that never loaded", setup: func(t *testing.T) (*Store, app.Credential) {
-			path, _, key := v2Vault(t)
+			path, _, key := sealedVault(t)
 			return New(path, cheapCost), keyCredential(t, key)
 		}},
 		{name: "the loaded key after it was wiped", setup: func(t *testing.T) (*Store, app.Credential) {
-			path, _, key := v2Vault(t)
+			path, _, key := sealedVault(t)
 			store := New(path, cheapCost)
 			_, loaded, err := store.Load(t.Context(), keyCredential(t, key))
 			if err != nil {
@@ -320,7 +320,7 @@ func TestKeySaveIsRefusedWithoutTheLoadedKeyOfAFormat2File(t *testing.T) {
 func TestMasterSaveAfterTheLoadedKeyWasWipedWritesNothing(t *testing.T) {
 	t.Parallel()
 
-	path, before, _ := v2Vault(t)
+	path, before, _ := sealedVault(t)
 	store := New(path, cheapCost)
 	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
 	if err != nil {
@@ -342,7 +342,7 @@ func TestMasterSaveAfterTheLoadedKeyWasWipedWritesNothing(t *testing.T) {
 func TestMasterSaveRewrapsTheSameKeyUnderAFreshSaltAndTheSavingStoresParams(t *testing.T) {
 	t.Parallel()
 
-	path, before, _ := v2Vault(t)
+	path, before, _ := sealedVault(t)
 	store := New(path, strongerCost)
 	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
 	if err != nil {
@@ -371,7 +371,7 @@ func TestMasterSaveRewrapsTheSameKeyUnderAFreshSaltAndTheSavingStoresParams(t *t
 func TestRekeyWritesANewVaultKey(t *testing.T) {
 	t.Parallel()
 
-	path, _, _ := v2Vault(t)
+	path, _, _ := sealedVault(t)
 	store := New(path, cheapCost)
 	v, loaded, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
 	if err != nil {
@@ -380,7 +380,7 @@ func TestRekeyWritesANewVaultKey(t *testing.T) {
 	previous := bytes.Clone(loaded.Bytes())
 	next := app.NewMasterPassword([]byte("next password"))
 
-	key, err := store.Rekey(t.Context(), next, v)
+	_, key, err := store.Rekey(t.Context(), next, v)
 
 	if err != nil {
 		t.Fatalf("Rekey: %v", err)
@@ -408,7 +408,7 @@ func TestAnotherWritersCommitIsAConflictForKeyAndPasswordSaves(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			path, _, key := v2Vault(t)
+			path, _, key := sealedVault(t)
 			mine, theirs := New(path, cheapCost), New(path, cheapCost)
 			v, _, err := mine.Load(t.Context(), tt.mine(t, key))
 			if err != nil {
@@ -439,7 +439,7 @@ func TestAnotherWritersCommitIsAConflictForKeyAndPasswordSaves(t *testing.T) {
 func TestConsecutiveKeySavesOnOneStoreAreNoConflict(t *testing.T) {
 	t.Parallel()
 
-	path, _, key := v2Vault(t)
+	path, _, key := sealedVault(t)
 	store := New(path, cheapCost)
 	v, loaded, err := store.Load(t.Context(), keyCredential(t, key))
 	if err != nil {
@@ -470,7 +470,7 @@ func TestWrappingKeysAreWipedAfterUse(t *testing.T) {
 	kdf := &keepingKDF{}
 	store.derive = kdf.derive
 
-	if err := store.Create(t.Context(), firstPassword(), oneEntryVault(t)); err != nil {
+	if err := store.Create(t.Context(), firstPassword()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	v, _, err := store.Load(t.Context(), app.MasterCredential(firstPassword()))
@@ -480,7 +480,7 @@ func TestWrappingKeysAreWipedAfterUse(t *testing.T) {
 	if err := store.Save(t.Context(), app.MasterCredential(firstPassword()), v); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	if _, err := store.Rekey(t.Context(), app.NewMasterPassword([]byte("next password")), v); err != nil {
+	if _, _, err := store.Rekey(t.Context(), app.NewMasterPassword([]byte("next password")), v); err != nil {
 		t.Fatalf("Rekey: %v", err)
 	}
 

@@ -33,6 +33,8 @@ Status: accepted
 - Password generation uses `crypto/rand` with unbiased sampling and Fisher-Yates shuffling.
 
 ## Secret handling
+Superseded in part (2026-11-30) by ADR-0006: entry passwords and notes are no longer Go strings. They are `domain.Secret` byte buffers, decrypted only when printed or copied and wiped after use, and stored sealed per entry; the residual list below is partly history, and SECURITY.md has the current one.
+
 Secret bytes are wiped (zeroed in place) as soon as the code is done with them. Go cannot guarantee more than that, so the residual exposure is listed here.
 
 What is wiped, and where:

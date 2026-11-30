@@ -15,7 +15,7 @@ import (
 const (
 	magic = "SAVE_PWD"
 
-	formatVersion  uint16 = 2
+	formatVersion  uint16 = 3
 	unlockPassword byte   = 1
 	kdfArgon2id    byte   = 1
 	aeadXChaCha    byte   = 1

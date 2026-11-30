@@ -97,7 +97,7 @@ func TestRekeyWritesAVaultOnlyTheNewPasswordOpens(t *testing.T) {
 		t.Fatalf("Load(old): %v", err)
 	}
 
-	key, err := store.Rekey(t.Context(), rekeyMaster("new master pw"), v)
+	_, key, err := store.Rekey(t.Context(), rekeyMaster("new master pw"), v)
 
 	if err != nil {
 		t.Fatalf("Rekey: %v", err)
@@ -123,7 +123,17 @@ func TestRekeyWritesAVaultOnlyTheNewPasswordOpens(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("Load(new) returned %d entries, want 1", len(entries))
 	}
-	assertRekeyedFields(t, entries[0].Fields(), fields)
+	// The new key re-sealed the secrets: other blobs, the same plaintext.
+	gotFields := entries[0].Fields()
+	if gotFields.Password == fields.Password || gotFields.Notes == fields.Notes {
+		t.Fatal("the secrets were not re-sealed for the new key")
+	}
+	if openedText(t, fresh, entries[0], domain.FieldPassword) != "entry pw" ||
+		openedText(t, fresh, entries[0], domain.FieldNotes) != "2FA on\nsecond line" {
+		t.Fatal("the re-sealed secrets do not open to the originals")
+	}
+	gotFields.Password, gotFields.Notes = fields.Password, fields.Notes
+	assertRekeyedFields(t, gotFields, fields)
 }
 
 func TestRekeyRefusesAVaultChangedSinceItsLoad(t *testing.T) {
@@ -147,7 +157,7 @@ func TestRekeyRefusesAVaultChangedSinceItsLoad(t *testing.T) {
 		t.Fatalf("read: %v", err)
 	}
 
-	_, err = store.Rekey(t.Context(), rekeyMaster("new master pw"), v)
+	_, _, err = store.Rekey(t.Context(), rekeyMaster("new master pw"), v)
 
 	if !errors.Is(err, app.ErrVaultChanged) {
 		t.Fatalf("Rekey error = %v, want app.ErrVaultChanged", err)

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
 )
 
 // tamperCostBudgetKiB caps Time × MemoryKiB for any params a tampered
@@ -33,7 +32,7 @@ func spiedVault(t *testing.T) (*Store, *kdfSpy, []byte) {
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
 	mp := app.NewMasterPassword([]byte("first password"))
-	if err := store.Create(t.Context(), mp, domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), mp); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	raw, err := os.ReadFile(path)
@@ -113,7 +112,8 @@ func TestOutOfBoundsHeaderIsRejectedWithoutRunningKDF(t *testing.T) {
 		{name: "threads 0", mutate: setByte(offThreads, 0)},
 		{name: "threads 17", mutate: setByte(offThreads, 17)},
 		{name: "version 0", mutate: setU16(offVersion, 0)},
-		{name: "version 3", mutate: setU16(offVersion, 3)},
+		{name: "version 2", mutate: setU16(offVersion, 2)},
+		{name: "version 4", mutate: setU16(offVersion, 4)},
 		{name: "version 0xFFFF", mutate: setU16(offVersion, 0xFFFF)},
 		{name: "unknown unlock id", mutate: setByte(offUnlock, 2)},
 		{name: "unknown kdf id", mutate: setByte(offKDF, 2)},

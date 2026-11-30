@@ -173,8 +173,16 @@ type loadHookStore struct {
 	hook  func(v *domain.Vault)
 }
 
-func (s *loadHookStore) Create(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
-	return s.store.Create(ctx, mp, v)
+func (s *loadHookStore) Create(ctx context.Context, mp app.MasterPassword) error {
+	return s.store.Create(ctx, mp)
+}
+
+func (s *loadHookStore) Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	return s.store.Seal(id, field, plain)
+}
+
+func (s *loadHookStore) Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error) {
+	return s.store.Open(id, field, sealed)
 }
 
 func (s *loadHookStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
@@ -189,7 +197,7 @@ func (s *loadHookStore) Save(ctx context.Context, c app.Credential, v domain.Vau
 	return s.store.Save(ctx, c, v)
 }
 
-func (s *loadHookStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+func (s *loadHookStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (domain.Vault, app.VaultKey, error) {
 	return s.store.Rekey(ctx, next, v)
 }
 

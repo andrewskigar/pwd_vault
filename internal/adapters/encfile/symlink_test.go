@@ -53,7 +53,7 @@ func TestSaveThroughSymlinkUpdatesTargetAndKeepsLink(t *testing.T) {
 	t.Parallel()
 
 	target := filepath.Join(t.TempDir(), "real.db")
-	if err := newStore(target).Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := newStore(target).Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	link := filepath.Join(t.TempDir(), "link.db")
@@ -103,7 +103,7 @@ func TestCreateOnDanglingSymlinkIsVaultExistsAndKeepsLink(t *testing.T) {
 	link := filepath.Join(dir, "link.db")
 	symlink(t, missing, link)
 
-	err := newStore(link).Create(t.Context(), master("first password"), domain.NewVault())
+	err := newStore(link).Create(t.Context(), master("first password"))
 
 	if !errors.Is(err, app.ErrVaultExists) {
 		t.Fatalf("Create error = %v, want app.ErrVaultExists", err)

@@ -1,6 +1,6 @@
 # ADR 0006: Per-entry sealing (vault format 3)
 
-Status: accepted (2026-11-29), not yet built. The open questions were decided as recorded under "Decisions".
+Status: accepted and built (2026-11-30). The open questions were decided as recorded under "Decisions"; "Implementation" records where the build differs from the proposal.
 
 ## Decisions (2026-11-29)
 1. **Notes are a blob of their own**, separate from the password. A plain `get` opens the notes it shows but never the password; only `--show`, `--field password` and `--copy` open it.
@@ -27,6 +27,14 @@ Each of these adds payload fields. An older save_pwd that loads a payload with u
 - **TOTP secrets** as a sealed field of their own, with `get --totp` printing the current code (RFC 6238, standard library only). Until then, `import` keeps them in the notes (ADR-0007).
 - **Password history**: the previous passwords of an entry, sealed like the current one, so a mistaken `update --change-password` can be undone.
 - **Custom fields**: named extra secrets per entry (security answers, card PIN, recovery codes), which `import` currently ignores and reports.
+
+## Implementation (2026-11-30)
+- Header version 3; the header layout and key wrap are ADR-0005's. The payload JSON lists each entry's metadata and its sealed blobs as base64 (`password`, and `notes` only when present); it holds no plaintext secret.
+- Blob: `nonce(24) || XChaCha20-Poly1305 ciphertext || tag`, under `HKDF-SHA256(vault key, info = "save_pwd entry secret v3" || entry id)`. The associated data is `"SAVE_PWD3" || field byte || entry id`, not the header bytes the proposal named: those include the salt, which every master-password save renews, so binding blobs to them would force re-sealing every secret on every such save. The payload's own AEAD already binds the blobs to this vault and this file.
+- Domain: `domain.Secret` (plaintext in a buffer its holder wipes) replaces `domain.Password`; entries hold `domain.Sealed` values and a random `domain.EntryID`. The port gained `Seal` and `Open`; `Create` writes an empty vault; `Session.Reveal` opens one field.
+- `passwd` keeps ADR-0005's rule and draws a new vault key, so `Rekey` re-seals every secret for it and returns the re-sealed vault. The proposal's "passwd rewraps only the vault key" would have left a leaked vault key able to open every secret in the rotated file.
+- Import's identical-entry check opens a stored entry's secrets only on a name clash, to compare them with the row.
+- Strings remain where an interface demands them: `encoding/json` (`get --json`), the clipboard (`get --copy`), CSV (`export`), argv (`--notes`) and the CSV reader (`import`). SECURITY.md lists them.
 
 ## Consequences
 - In-heap secret exposure per command drops from every secret in the vault to at most one, which the CLI wipes after printing or copying it. Only the secret sealing and opening path holds plaintext.

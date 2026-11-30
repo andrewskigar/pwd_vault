@@ -26,7 +26,7 @@ func vaultWith(t *testing.T, names ...string) domain.Vault {
 // createdVault creates an empty vault at path and returns path.
 func createdVault(t *testing.T, path string) string {
 	t.Helper()
-	if err := newStore(path).Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := newStore(path).Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	return path

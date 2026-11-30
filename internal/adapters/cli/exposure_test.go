@@ -26,8 +26,16 @@ type exposedStore struct {
 	warnedBeforeSave bool
 }
 
-func (s *exposedStore) Create(ctx context.Context, mp app.MasterPassword, v domain.Vault) error {
-	return s.store.Create(ctx, mp, v)
+func (s *exposedStore) Create(ctx context.Context, mp app.MasterPassword) error {
+	return s.store.Create(ctx, mp)
+}
+
+func (s *exposedStore) Seal(id domain.EntryID, field domain.SecretField, plain domain.Secret) (domain.Sealed, error) {
+	return s.store.Seal(id, field, plain)
+}
+
+func (s *exposedStore) Open(id domain.EntryID, field domain.SecretField, sealed domain.Sealed) (domain.Secret, error) {
+	return s.store.Open(id, field, sealed)
 }
 
 func (s *exposedStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
@@ -42,7 +50,7 @@ func (s *exposedStore) Save(ctx context.Context, c app.Credential, v domain.Vaul
 	return s.store.Save(ctx, c, v)
 }
 
-func (s *exposedStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (app.VaultKey, error) {
+func (s *exposedStore) Rekey(ctx context.Context, next app.MasterPassword, v domain.Vault) (domain.Vault, app.VaultKey, error) {
 	s.saves++
 	s.warnedBeforeSave = strings.Contains(s.stderr.String(), warningPrefix)
 	return s.store.Rekey(ctx, next, v)

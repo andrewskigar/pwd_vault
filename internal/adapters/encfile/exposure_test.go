@@ -7,7 +7,6 @@ import (
 
 	"save_pwd/internal/adapters/encfile"
 	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
 )
 
 const exposurePassword = "exposure password"
@@ -15,7 +14,7 @@ const exposurePassword = "exposure password"
 // vaultCreatedAt writes an empty vault at path the way save_pwd init does.
 func vaultCreatedAt(t *testing.T, path string) {
 	t.Helper()
-	if err := encfile.New(path, cheapParams()).Create(t.Context(), master(exposurePassword), domain.NewVault()); err != nil {
+	if err := encfile.New(path, cheapParams()).Create(t.Context(), master(exposurePassword)); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 }

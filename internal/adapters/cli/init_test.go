@@ -162,7 +162,7 @@ func TestInitWritesVersionedHeaderWithConfiguredParams(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read vault: %v", err)
 	}
-	// Offsets from the spec's file format 2 table; 134 header bytes plus a
+	// Offsets from the file format's header table; 134 header bytes plus a
 	// 16-byte Poly1305 tag is the smallest possible file.
 	if len(raw) < 134+16 {
 		t.Fatalf("vault is %d bytes, want at least 150", len(raw))
@@ -170,8 +170,8 @@ func TestInitWritesVersionedHeaderWithConfiguredParams(t *testing.T) {
 	if got := string(raw[0:8]); got != "SAVE_PWD" {
 		t.Errorf("magic = %q, want SAVE_PWD", got)
 	}
-	if got := binary.BigEndian.Uint16(raw[8:10]); got != 2 {
-		t.Errorf("format version = %d, want 2", got)
+	if got := binary.BigEndian.Uint16(raw[8:10]); got != 3 {
+		t.Errorf("format version = %d, want 3", got)
 	}
 	if raw[10] != 1 || raw[11] != 1 || raw[37] != 1 {
 		t.Errorf("unlock method, KDF id, AEAD id = %d, %d, %d, want 1, 1, 1", raw[10], raw[11], raw[37])

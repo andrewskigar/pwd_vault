@@ -28,7 +28,7 @@ func savedVault(t *testing.T) (string, []byte) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
-	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	v := domain.NewVault()
@@ -182,7 +182,7 @@ func TestSuccessfulWritesLeaveOnlyTheVaultFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v.db")
 	store := newStore(path)
 
-	if err := store.Create(t.Context(), master("first password"), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), master("first password")); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	assertOnlyVaultInDir(t, path)

@@ -50,6 +50,8 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 				return err
 			}
 			defer wipe()
+			// The draft's secrets are plaintext buffers only this command holds.
+			defer func() { draft.Password.Wipe(); draft.Notes.Wipe() }()
 			if generating {
 				draft.Password, err = passgen.New(d.Random).Generate(policy)
 			} else {
@@ -96,7 +98,12 @@ func (o addOptions) draft(rawName string) (app.EntryDraft, error) {
 	if err != nil {
 		return app.EntryDraft{}, err
 	}
-	if err := domain.CheckEntryText(o.username, o.url, o.notes.text); err != nil {
+	if err := domain.CheckEntryText(o.username, o.url); err != nil {
+		return app.EntryDraft{}, err
+	}
+	// --notes text is already a string in argv; its Secret is a copy.
+	notes, err := domain.NewNotes([]byte(o.notes.text))
+	if err != nil {
 		return app.EntryDraft{}, err
 	}
 	return app.EntryDraft{
@@ -104,7 +111,7 @@ func (o addOptions) draft(rawName string) (app.EntryDraft, error) {
 		Kind:      kind,
 		Username:  o.username,
 		URL:       o.url,
-		Notes:     o.notes.text,
+		Notes:     notes,
 		ExpiresOn: expires,
 	}, nil
 }

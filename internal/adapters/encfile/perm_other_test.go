@@ -27,7 +27,7 @@ func createInNewDir(t *testing.T) (dir, path string) {
 	dir = filepath.Join(t.TempDir(), "vault")
 	path = filepath.Join(dir, "v.db")
 	store := New(path, Params{Time: 1, MemoryKiB: 64, Threads: 1})
-	if err := store.Create(t.Context(), app.NewMasterPassword([]byte("perm password")), domain.NewVault()); err != nil {
+	if err := store.Create(t.Context(), app.NewMasterPassword([]byte("perm password"))); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	return dir, path
