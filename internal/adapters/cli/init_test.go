@@ -314,3 +314,33 @@ func TestInitWipesPromptedSecrets(t *testing.T) {
 		})
 	}
 }
+
+// reportingStore is the real store plus the capability a calibrating store
+// has: a description of the cost Create chose.
+type reportingStore struct {
+	app.VaultStore
+	summary string
+}
+
+func (s reportingStore) KDFSummary() string { return s.summary }
+
+func TestInitNotesTheTunedKeyDerivationCostOnStderr(t *testing.T) {
+	t.Parallel()
+
+	const summary = "Argon2id with 256 MiB of memory, 16 passes and 4 threads, about 900ms on this machine"
+	h := newVaultHarness(t, masterPassword, masterPassword)
+	h.deps.NewStore = func(path string) app.VaultStore {
+		return reportingStore{VaultStore: encfile.New(path, cheapParams), summary: summary}
+	}
+	path := filepath.Join(h.dir, "v.db")
+
+	if code := h.run(t, "--vault", path, "init"); code != 0 {
+		t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
+	}
+	if got, want := h.stdout.String(), "Created vault at "+path+"\n"; got != want {
+		t.Fatalf("stdout = %q, want %q", got, want)
+	}
+	if got, want := h.stderr.String(), "save_pwd: note: key derivation: "+summary+"\n"; got != want {
+		t.Fatalf("stderr = %q, want %q", got, want)
+	}
+}

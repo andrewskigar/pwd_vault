@@ -30,7 +30,9 @@ More documentation:
 ## Security at a glance
 
 - One file, encrypted with XChaCha20-Poly1305 under a random vault key that
-  a key derived from your master password with Argon2id (64 MiB) wraps.
+  a key derived from your master password with Argon2id wraps. `init` tunes
+  its cost so one unlock takes about a second on your machine, and no later
+  command lowers it.
   Inside it, every password and note is encrypted again on its own, and a
   command decrypts only what it prints: `list` none, a masked `get` no
   password.

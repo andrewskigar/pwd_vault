@@ -21,7 +21,9 @@ In short:
 
 - **Encryption**: the entries are encrypted with XChaCha20-Poly1305 under a
   random 32-byte vault key, made by `init`. The master password does not
-  encrypt the entries: a key derived from it with Argon2id (64 MiB by default)
+  encrypt the entries: a key derived from it with Argon2id (tuned at `init` so one
+  derivation takes about a second there, at least 3 passes and 64 MiB, and
+  never lowered by later saves; [ADR-0008](docs/adr/0008-argon2-calibration.md))
   only wraps (encrypts) the vault key.
 - **Per-entry encryption** (format 3, [ADR-0006](docs/adr/0006-per-entry-sealing.md)):
   inside the encrypted payload, each entry's password and notes are sealed

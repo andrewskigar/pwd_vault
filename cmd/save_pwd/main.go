@@ -16,6 +16,11 @@ import (
 	"save_pwd/internal/app"
 )
 
+// kdfTarget is how long one Argon2id derivation should take on the machine
+// that runs init: about a second per unlock with the master password, the
+// usual balance between waiting and the cost of each guess to an attacker.
+const kdfTarget = time.Second
+
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
@@ -35,11 +40,15 @@ func run() int {
 
 	env := agent.Env{Executable: os.Executable, LookupEnv: os.LookupEnv, ConfigDir: os.UserConfigDir}
 	return cli.Execute(ctx, os.Args[1:], cli.Deps{
-		Streams:      cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
-		Prompter:     cli.NewTerminalPrompter(os.Stdin, os.Stderr, os.Exit),
-		LookupEnv:    os.LookupEnv,
-		ConfigDir:    os.UserConfigDir,
-		NewStore:     func(path string) app.VaultStore { return encfile.New(path, encfile.DefaultParams()) },
+		Streams:   cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
+		Prompter:  cli.NewTerminalPrompter(os.Stdin, os.Stderr, os.Exit),
+		LookupEnv: os.LookupEnv,
+		ConfigDir: os.UserConfigDir,
+		NewStore: func(path string) app.VaultStore {
+			// init tunes the cost so one unlock takes about kdfTarget here;
+			// later saves never lower it.
+			return encfile.New(path, encfile.DefaultParams()).Calibrate(kdfTarget)
+		},
 		Clock:        time.Now,
 		Random:       rand.Reader,
 		Version:      version,

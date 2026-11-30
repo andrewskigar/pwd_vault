@@ -29,13 +29,21 @@ func newInitCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 	}
 }
 
+// kdfReporter is the optional store capability init asks after creating the
+// vault: the key-derivation cost it tuned to this machine, "" when it did not.
+type kdfReporter interface{ KDFSummary() string }
+
 func runInit(cmd *cobra.Command, d Deps, path string, mp app.MasterPassword) error {
-	svc := app.NewService(d.NewStore(path), d.Clock)
+	store := d.NewStore(path)
+	svc := app.NewService(store, d.Clock)
 	if err := svc.Init(cmd.Context(), mp); err != nil {
 		return vaultFailure(err, path)
 	}
 	if err := printResult(d.Streams.Out, "Created vault at %s\n", path); err != nil {
 		return err
+	}
+	if r, ok := store.(kdfReporter); ok && r.KDFSummary() != "" {
+		fmt.Fprintf(d.Streams.Err, "%s: note: key derivation: %s\n", programName, r.KDFSummary())
 	}
 	warnIfWeakMaster(d.Streams.Err, mp)
 	return nil

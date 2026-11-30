@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/chacha20poly1305"
@@ -58,6 +59,12 @@ type Store struct {
 	// keeps and encrypts every save under; nil until then. Wiping the handed
 	// out buffer wipes this one, which ends the store's saves.
 	key []byte
+	// calibrateTo, when not zero, makes Create calibrate the params (Calibrate);
+	// measure times one derivation (measureKDF; tests swap it) and summary
+	// describes what Create chose.
+	calibrateTo time.Duration
+	measure     func(Params) time.Duration
+	summary     string
 	// envelope is the header of the last file this store loaded or saved,
 	// whose params, salt and wrapped key a key save keeps byte for byte; nil
 	// until then.
@@ -66,7 +73,7 @@ type Store struct {
 
 // New returns a store for path that encrypts with p.
 func New(path string, p Params) *Store {
-	return &Store{path: path, params: p, rename: os.Rename, derive: deriveKey, resolve: filepath.EvalSymlinks}
+	return &Store{path: path, params: p, rename: os.Rename, derive: deriveKey, resolve: filepath.EvalSymlinks, measure: measureKDF}
 }
 
 // Create reserves the path with O_EXCL, so an existing vault is never
@@ -79,6 +86,14 @@ func (s *Store) Create(ctx context.Context, mp app.MasterPassword) error {
 	}
 	if err := s.makeDir(); err != nil {
 		return err
+	}
+	if s.calibrateTo > 0 {
+		base := s.params
+		d := s.measure(base)
+		s.params = calibrate(base, s.calibrateTo, func(Params) time.Duration { return d })
+		if d > 0 {
+			s.summary = describeParams(s.params, estimate(base, s.params, d))
+		}
 	}
 	reserved, err := os.OpenFile(s.path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if errors.Is(err, fs.ErrExist) {
@@ -511,7 +526,7 @@ func (s *Store) seal(mp app.MasterPassword, key []byte, p payload) ([]byte, head
 // wrap seals key under the key mp derives with the store's params over a
 // fresh salt, with a fresh wrap nonce; bytes [0,62) are authenticated.
 func (s *Store) wrap(mp app.MasterPassword, key []byte) (header, error) {
-	h := header{params: s.params}
+	h := header{params: s.wrapParams()}
 	if _, err := rand.Read(h.salt[:]); err != nil {
 		return header{}, fmt.Errorf("generate salt: %w", err)
 	}
@@ -631,4 +646,19 @@ func (s *Store) target() (string, error) {
 		return "", fmt.Errorf("resolve vault path: %w", err)
 	}
 	return resolved, nil
+}
+
+// wrapParams is the cost a master-password save wraps the vault key with:
+// the store's params, but never below the loaded file's, field by field, so
+// a vault tuned up at init (Calibrate) keeps its cost when a later command
+// saves it with the defaults.
+func (s *Store) wrapParams() Params {
+	p := s.params
+	if s.envelope != nil {
+		e := s.envelope.params
+		p.Time = max(p.Time, e.Time)
+		p.MemoryKiB = max(p.MemoryKiB, e.MemoryKiB)
+		p.Threads = max(p.Threads, e.Threads)
+	}
+	return p
 }

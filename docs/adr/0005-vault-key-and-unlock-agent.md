@@ -3,7 +3,7 @@
 Status: accepted (implemented)
 
 ## Context
-- Every command that reads or changes the vault asks for the master password and runs Argon2id (64 MiB, about a second). Several commands in a row mean typing the master password several times, which pushes users towards shorter master passwords or `--password-stdin` from a file. Both weaken the vault more than a short-lived cache would.
+- Every command that reads or changes the vault asks for the master password and runs Argon2id (then 64 MiB, meant as about a second; ADR-0008 now tunes it at `init`). Several commands in a row mean typing the master password several times, which pushes users towards shorter master passwords or `--password-stdin` from a file. Both weaken the vault more than a short-lived cache would.
 - The goal is to unlock once and then run commands for a while without a prompt, without making the vault file easier to guess offline and without exposing it to other accounts.
 - The current format (ADR-0002) cannot support this: `seal` picks a fresh salt on every save, so the Argon2id key changes with each save and only the master password can make the next one. Caching that key would let a cached session read the vault but never save it.
 - Constraints carried over: no cgo, no new module in `go.mod` if `golang.org/x/sys` covers it, a core free of I/O (ADR-0001), and the master password never from argv or an environment variable.

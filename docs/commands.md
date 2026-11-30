@@ -29,9 +29,16 @@ Create a new encrypted vault. No command-specific flags.
 ```console
 $ printf '%s\n' correct-horse-demo | save_pwd init --password-stdin
 Created vault at /tmp/demo/vault.db
+save_pwd: note: key derivation: Argon2id with 256 MiB of memory, 16 passes and 4 threads, about 620ms on this machine
 $ printf '%s\n' correct-horse-demo | save_pwd init --password-stdin
 save_pwd: vault already exists at /tmp/demo/vault.db
 ```
+
+`init` tunes the cost of deriving the key from the master password to the
+machine it runs on: it times one derivation and raises memory, then passes,
+until one takes about a second, never below 3 passes and 64 MiB. The note on
+stderr says what it chose. Later commands keep that cost or raise it, never
+lower it ([ADR-0008](adr/0008-argon2-calibration.md)).
 
 Interactively, the master password is asked for twice. A master password
 shorter than 8 characters fails with
