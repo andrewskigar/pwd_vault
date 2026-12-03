@@ -11,7 +11,7 @@ import (
 	"nook/internal/domain"
 )
 
-// vaultFailure turns vault-level use-case errors into the spec's user-facing
+// vaultFailure turns vault-level use-case errors into the documented user-facing
 // messages; other errors pass through unchanged.
 func vaultFailure(err error, path string) error {
 	switch {

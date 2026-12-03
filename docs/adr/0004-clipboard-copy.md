@@ -1,11 +1,11 @@
-# ADR 0004: Clipboard copy with auto-clear
+# ADR-0004: Clipboard copy with auto-clear
 
 Status: accepted
 
 ## Context
 - To paste a password into a login form, users ran `get --show` and selected the password by hand. It then stayed in the terminal scrollback and on the clipboard indefinitely.
-- `get <name> --copy [--clear-after <duration>]` puts the password on the clipboard without printing it and clears it again. The behaviour was fixed by human decisions 10-14 of the usability run (2026-11-21): masked block plus a stderr notice, our own adapter with no new module, clear anyway when the clipboard cannot be read back, a blocking countdown instead of a detached helper, and `--clear-after` with a 30 s default and a range above 0 up to 10m.
-- Constraints: no cgo (`CGO_ENABLED=0` on the dev host, cross-compilation for windows, linux and darwin), no new module in `go.mod`, and a core that stays free of I/O (ADR-0001).
+- `get <name> --copy [--clear-after <duration>]` puts the password on the clipboard without printing it and clears it again. The choices below: the masked block plus a stderr notice, our own adapter with no new module, clearing anyway when the clipboard cannot be read back, a blocking countdown instead of a detached helper, and `--clear-after` with a 30 s default and a range above 0 up to 10m.
+- Constraints: no cgo (`CGO_ENABLED=0` builds, cross-compiled for every OS), no new module in `go.mod`, and a core that stays free of I/O (ADR-0001).
 
 ## Decision
 
@@ -26,7 +26,7 @@ One public API on every OS: `New(lookupEnv) *System`, `(*System).Set`, `(*System
 ### Clear policy (`internal/adapters/cli/copy.go`)
 All policy is in one platform-neutral file, tested at `cli.Execute` on every host:
 1. `fetchEntry` unlocks the vault and finds the entry; the master password is wiped when it returns. Unlock failures, a missing vault and a missing entry never reach the clipboard.
-2. A password that contains a NUL or is invalid UTF-8 is refused (exit 1, "use --field password"): `CF_UNICODETEXT` ends at a NUL and the tools or UTF-16 would replace invalid bytes, so the copy would read back as "changed" and never be cleared. Entry passwords are valid UTF-8 by construction (`domain.NewPassword` rejects anything else when it is entered; see ADR-0002), so a stored password can reach this check only through a NUL byte. The invalid-UTF-8 half of `copyable` stays as defence in depth, and the `errUncopyable` wording is unchanged.
+2. A password that contains a NUL or is invalid UTF-8 is refused (exit 1, "use --field password"): `CF_UNICODETEXT` ends at a NUL and the tools or UTF-16 would replace invalid bytes, so the copy would read back as "changed" and never be cleared. Entry passwords are valid UTF-8 by construction (`domain.NewPassword` rejects anything else when it is entered; see ADR-0002), so a stored password can reach this check only through a NUL byte. The invalid-UTF-8 half of `copyable` stays as defence in depth; the error is `uncopyable(field)`.
 3. A context cancelled before the copy returns at once, clipboard untouched.
 4. `Set(password)`. A failure with a live context exits 1 (`copy to clipboard: ...`) with nothing printed and nothing to clear.
 5. The masked block goes to stdout and the notice to stderr, then `select` on `After(clearAfter)` and `ctx.Done()`.
@@ -34,7 +34,7 @@ All policy is in one platform-neutral file, tested at `cli.Execute` on every hos
 7. Exit 0 after the countdown, or `ctx.Err()` after a cancellation, which `Execute` maps to 130, 143 or 129.
 - Invariant: once `Set` may have put the password on the clipboard (including when the context was cancelled during `Set`, or the stdout write failed), every return goes through step 6 first.
 - Invariant: the password reaches only `Clipboard.Set` and the compare; never stdout, stderr or an error string.
-- `--copy` is a usage error with `--field`, `--json` or `--show`; `--clear-after` without `--copy`, or outside (0, 10m], is a usage error. No value turns the clear off.
+- `--copy` is a usage error with `--json` or `--show`; `--clear-after` without `--copy`, or outside (0, 10m], is a usage error. No value turns the clear off. With `--field F`, `--copy` copies that field instead of the password through the same steps, prints no block on stdout (so copied notes never reach the screen), opens only the secret it copies (ADR-0006), and refuses an empty value, since copying "" would only empty the clipboard.
 
 ### Signals
 The countdown uses the context `main` gets from `cli.NotifyTermination`, which the first Ctrl+C, SIGTERM or SIGHUP cancels with cause `SignalError`. The clear then runs at once, and `nook: interrupted` follows `Clipboard cleared.`. `NotifyTermination` releases its handler after the first signal, so a second signal kills the process without clearing: the user's escape hatch if the clear itself hangs (it is capped at 5 s anyway). A clear failure after a signal exits 1, not 130/143/129, because the user must learn the password is still on the clipboard.
@@ -45,7 +45,7 @@ The countdown uses the context `main` gets from `cli.NotifyTermination`, which t
 - `clip.exe`: no read-back, no history or cloud exclusion, code-page and trailing-newline quirks.
 - PowerShell `Set-Clipboard`: 0.3-1 s start-up per call and no history exclusion.
 - A detached helper process that clears later: the secret would be handed to a second, hidden process; it needs per-OS detach flags and has no clean signal story. The blocking countdown is simpler and gives Ctrl+C clearing.
-- Adapter-owned policy (Design It Twice options A "`CopyFor`" and C "`ClearIfUnchanged`", `research/design-it-twice.md` of the run): the clear rules would be repeated per backend in build-tagged code this Windows host cannot run for macOS and Linux, the CLI fakes would have to re-implement them, and option A cannot print between the copy and the wait. Option B, the two-primitive port with the policy in `cli`, won.
+- Adapter-owned policy (a `CopyFor` or `ClearIfUnchanged` method on the port): the clear rules would be repeated per backend in build-tagged code that no single host can run for every OS, the CLI fakes would have to re-implement them, and a `CopyFor` cannot print between the copy and the wait. The two-primitive port with the policy in `cli` won.
 
 ## Consequences and limits
 - The process stays in the foreground for the countdown. SIGKILL, a second signal, a crash or a power loss leave the password on the clipboard.
@@ -53,13 +53,4 @@ The countdown uses the context `main` gets from `cli.NotifyTermination`, which t
 - Clipboard managers and history on macOS and Linux are not told to skip the copy and may keep it, and some restore the previous item after the clear. Only Windows history, cloud sync and monitors are excluded.
 - Linux and the BSDs need a graphical session and `wl-clipboard`, `xclip` or `xsel`.
 - Secret handling (ADR-0002): the master password is wiped before the copy; the read-back is an unwipeable Go string; Windows frees the clipboard block without zeroing it. Since ADR-0006 the password is opened from its sealed form only for the copy, and `Clipboard.Set` receives it as one string copy, which cannot be wiped either.
-- The Windows real-clipboard test runs only with `NOOK_TEST_CLIPBOARD=1`, and the exec backend's tests run on Unix (Docker on the dev host) with fake tools on `PATH`; macOS is vet-only.
-
-## Later: copying another field
-
-`get --copy --field F` copies field `F` (for example the username) instead of
-the password, through the same countdown and clear-if-ours. It prints no
-block on stdout, so copied notes never reach the screen, and it opens only
-the secret it copies (ADR-0006). An empty value is refused, because copying
-"" would only empty the clipboard. `--copy` with `--json` or `--show` stays a
-usage error.
+- The Windows real-clipboard test runs only with `NOOK_TEST_CLIPBOARD=1`, and the exec backend's tests run on Unix with fake tools on `PATH`; macOS runs them in CI.

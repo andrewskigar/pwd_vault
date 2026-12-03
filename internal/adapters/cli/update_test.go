@@ -8,7 +8,7 @@ import (
 
 const updatedGithub = "Updated \"github\"\n"
 
-// githubShown is `get github --show` for the user story 10 entry, with the
+// githubShown is `get github --show` for the github entry (githubAdd), with the
 // lines a test expects to differ substituted in.
 func githubShown(replace map[string]string) string {
 	lines := []string{

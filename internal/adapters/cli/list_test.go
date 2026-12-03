@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// listEntries are the ticket's three entries, added out of name order and
+// listEntries are three entries of different kinds, added out of name order and
 // each with its own password so a leak names the entry it came from.
 var listEntries = []struct {
 	args     []string

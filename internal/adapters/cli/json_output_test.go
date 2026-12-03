@@ -95,7 +95,7 @@ func TestGetJSONExactBytesAndMasking(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr %q)", code, h.stderr.String())
 	}
-	// Independent of the golden file: the spec's user story 19 line verbatim.
+	// Independent of the golden file: the documented line verbatim.
 	want := `{"name":"github","kind":"site","username":"alice","password":"********","url":"https://github.com",` +
 		`"notes":"2FA on","created":"2026-11-20T10:00:00Z","updated":"2026-11-20T10:00:00Z","expires":"2027-01-31"}` + "\n"
 	if got := h.stdout.String(); got != want {

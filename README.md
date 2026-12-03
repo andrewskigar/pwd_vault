@@ -86,11 +86,11 @@ The vault path is chosen in this order:
 3. the default, `nook/vault.db` inside the user config directory
    (`os.UserConfigDir()`):
 
-| OS      | Default vault path                                                      |
-|---------|-------------------------------------------------------------------------|
-| Windows | `%AppData%\nook\vault.db`                                           |
-| macOS   | `~/Library/Application Support/nook/vault.db`                       |
-| Linux   | `$XDG_CONFIG_HOME/nook/vault.db`, or `~/.config/nook/vault.db`  |
+| OS      | Default vault path                                              |
+|---------|-----------------------------------------------------------------|
+| Windows | `%AppData%\nook\vault.db`                                       |
+| macOS   | `~/Library/Application Support/nook/vault.db`                   |
+| Linux   | `$XDG_CONFIG_HOME/nook/vault.db`, or `~/.config/nook/vault.db` |
 
 `generate` does not use a vault, so it ignores all of these.
 
@@ -110,11 +110,18 @@ Repeat entry password:
 Added "github"
 $ nook get github
 Master password:
-Name:     github
+github  site
+────────────────────────────────
+Username  alice
+Password  ••••••••
+URL       https://github.com
 ...
 ```
 
-The master password must be at least 8 characters; 12 or more is recommended.
+On a terminal `get` shows that card (in colour); piped into another program
+it prints plain `Name: github` lines instead. The master password must be at
+least 8 characters; 12 or more is recommended, or let
+`nook generate --words 6` suggest a passphrase.
 
 To type it once for a series of commands, unlock the vault first:
 
@@ -123,7 +130,7 @@ $ nook unlock
 Master password:
 Unlocked vault at /home/alice/.config/nook/vault.db; it locks after 15m idle or 8h at most.
 $ nook get github
-Name:     github
+github  site
 ...
 $ nook lock
 All vaults locked.
@@ -153,8 +160,8 @@ On a terminal, `get` and `list` show a styled, coloured view; piped output,
 `--json` and `--field` keep the plain format, and `NO_COLOR` turns colour off
 ([terminal view](docs/commands.md#terminal-view)).
 
-Global flags (`--vault`, `--password-stdin`, `--no-agent`), scripting and exit
-codes are in the [command reference](docs/commands.md).
+Global flags (`--vault`, `--key-file`, `--password-stdin`, `--no-agent`),
+scripting and exit codes are in the [command reference](docs/commands.md).
 
 ## Backup and recovery
 

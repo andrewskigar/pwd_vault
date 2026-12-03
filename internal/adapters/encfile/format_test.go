@@ -17,7 +17,7 @@ import (
 )
 
 // The vault format (ADR-0005): a random vault key encrypts the payload and the master
-// password only wraps it. Offsets below are written out from the spec's table
+// password only wraps it. Offsets below are written out from ADR-0005's table
 // rather than taken from the production constants, so a wrong constant cannot
 // agree with itself.
 

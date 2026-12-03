@@ -65,8 +65,7 @@ it ([ADR-0011](adr/0011-key-file-unlock.md)). An existing file of any kind
 32 random bytes:
 
 ```console
-$ printf '%s
-' correct-horse-demo | nook init --key-file /media/usb/vault.key --password-stdin
+$ printf '%s\n' correct-horse-demo | nook init --key-file /media/usb/vault.key --password-stdin
 Created vault at /tmp/demo/vault.db
 nook: note: key derivation: ...
 nook: note: created key file /media/usb/vault.key; the vault cannot be opened without it, so keep a copy somewhere safe, apart from the vault
@@ -112,7 +111,7 @@ Added "bank"
 A generated password is never printed by `add`; use the hint to view it. Adding
 a name that already exists fails with `nook: entry "Bank" already exists`.
 Names match ignoring case and how accents are encoded: `bank` and `Bank`,
-`StraÃe` and `STRASSE`, or `cafÃ©` typed either way are the same entry.
+`Straße` and `STRASSE`, or `café` typed either way are the same entry.
 
 The entry password, username, URL and notes must be valid UTF-8, whether they
 come from a flag, a stdin line or a prompt. Anything else is a usage error
@@ -121,6 +120,12 @@ come from a flag, a stdin line or a prompt. Anything else is a usage error
 never printed. A bad `--username`, `--url` or `--notes` is rejected before any
 prompt. NUL bytes are allowed and stored exactly. The same rules apply to
 `update`.
+
+Sizes: a name is 1 to 128 characters (surrounding spaces are trimmed, and no
+control characters), a username at most 256 bytes, a URL at most 2048 bytes,
+a password at most 1024 bytes and notes at most 8192 bytes. A longer value is
+a usage error (exit 2) naming the field and the limit, for example
+`nook: name must be 1 to 128 characters: invalid input`.
 
 ### get
 
@@ -433,8 +438,8 @@ KeePassXC, 1Password and LastPass work as they are, and so does a
 - Rows without a password (secure notes, for example) are skipped and
   listed; columns no field takes (folder, group, custom fields) are ignored
   and listed. A row with no name takes its URL's host. One-time-password
-  secrets (`totp` columns) are appended to the notes as `TOTP: ...`, since
-  entries have no field for them yet.
+  secrets (`totp` columns) are appended to the notes as `TOTP: ...`, where
+  `get --field totp` turns them into codes ([One-time codes](#one-time-codes)).
 - All entries are saved at once, with the same
   [concurrent-change rule](../SECURITY.md#security-model) as other commands.
 
@@ -589,8 +594,10 @@ With the vault unlocked:
   `nook: no vault at <path>; run "nook init" first` without prompting.
 - With no agent running, no key for this vault, or an agent that cannot be
   reached, the command asks for the master password and prints nothing extra.
-- `init`, `passwd` and `export` never use the key, and no command run with
-  `--password-stdin` or `--no-agent` contacts the agent.
+- `init`, `passwd` and `export` never use the key. A command run with
+  `--password-stdin` or `--no-agent` does not contact the agent, except
+  `unlock`, `lock` and `status`, which exist to talk to it (and refuse
+  `--no-agent`).
 - The agent hands the key only to the nook executable file it was started
   from (not on FreeBSD). Another nook build gets no key and asks for the
   master password; run `lock`, then `unlock` with that build, to switch.
@@ -683,6 +690,21 @@ PowerShell profile. Commands and flags then complete, and while the vault is
 `rename`. Completion never asks for the master password: with the vault
 locked, or with `--no-agent`, it offers no names.
 
+## Terminal view
+
+When stdout is a terminal, `get` (without `--field` or `--json`) and `list`
+(without `--json`) show a styled view for people: the entry as a card with
+aligned rows, a dash for empty values, notes indented under their first line
+and the current one-time code when the notes hold a TOTP secret; the list as a table with a rule under the header, each kind in its own
+colour, a count, and how far off each expiry date is (red once expired,
+yellow within 30 days). Control characters in stored text are shown as
+the replacement character (`U+FFFD`) there, so an imported value cannot
+drive the terminal.
+
+Everything else keeps the plain format shown in this reference: output into
+a pipe or a file, `--json`, `--field`, and any terminal when `NO_COLOR` is set
+to a non-empty value or `TERM=dumb`. Scripts therefore never see colour codes.
+
 ## Scripting
 
 With `--password-stdin`, nook reads secrets from stdin, one per line, in
@@ -705,10 +727,11 @@ this order:
 | `unlock`                                   | master password | (none)                        |        |
 | `rename`, `import`, `export`              | master password | (none)                        |        |
 
-- `--password-stdin` and `--no-agent` never touch the unlock agent: no key is
-  asked for or forgotten, so an unlocked vault changes nothing and line 1 is
-  still the master password. The one exception is `unlock --password-stdin`,
-  which hands the key to the agent.
+- `--password-stdin` and `--no-agent` keep a command away from the unlock
+  agent: no key is asked for or forgotten, so an unlocked vault changes
+  nothing and line 1 is still the master password. The exceptions are the
+  agent's own commands: `unlock --password-stdin` hands the key to the agent,
+  and `lock` and `status` read no stdin at all.
 - A trailing `\r` is stripped, so CRLF input works.
 - An empty or missing secret line is an error:
   `nook: no password provided on stdin`.
@@ -750,21 +773,6 @@ shell history and are visible to other local users while the command runs: in
 `Get-CimInstance Win32_Process`). Put PINs, recovery codes and other secret
 notes in through `--notes-stdin`, and store a URL that carries a token or key as
 notes rather than with `--url`.
-
-### Terminal view
-
-When stdout is a terminal, `get` (without `--field` or `--json`) and `list`
-(without `--json`) show a styled view for people: the entry as a card with
-aligned rows, a dash for empty values and notes indented under their first
-line; the list as a table with a rule under the header, each kind in its own
-colour, a count, and how far off each expiry date is (red once expired,
-yellow within 30 days). Control characters in stored text are shown as
-the replacement character (`U+FFFD`) there, so an imported value cannot
-drive the terminal.
-
-Everything else keeps the plain format shown in this reference: output into
-a pipe or a file, `--json`, `--field`, and any terminal when `NO_COLOR` is set
-to a non-empty value or `TERM=dumb`. Scripts therefore never see colour codes.
 
 ### Reading one value
 
@@ -815,8 +823,8 @@ printf '%s\n' "$MASTER" | nook list --json --password-stdin | jq -r '.[].name'
 | Code | Meaning |
 |------|---------|
 | `0`  | success |
-| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`, `status`), an import name clash under `--on-duplicate fail`, an import file that cannot be opened, an export file that already exists, I/O error |
-| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle`, `--max`, `--expiring` or `--on-duplicate`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin, a prompt or an import row), an unreadable or invalid import file (naming the row), `rename` to the name the entry already has, `--no-agent` with `unlock`, `lock` or `status`, conflicting or missing flags |
+| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`, `status`), an import name clash under `--on-duplicate fail`, an import file that cannot be opened, an export file that already exists, a key file that is missing, empty, unreadable or not used by the vault, no usable TOTP secret for `--field totp`, an empty field for `--copy --field`, I/O error |
+| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, word count, `--clear-after`, `--idle`, `--max`, `--expiring` or `--on-duplicate`, a name, username, URL, password or notes over its size limit, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin, a prompt or an import row), an unreadable or invalid import file (naming the row), `rename` to the name the entry already has, `--no-agent` with `unlock`, `lock` or `status`, `--new-key-file` with `--no-key-file`, conflicting or missing flags |
 | `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |

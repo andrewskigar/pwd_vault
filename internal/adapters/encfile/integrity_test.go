@@ -15,7 +15,7 @@ import (
 	"nook/internal/domain"
 )
 
-// Header offsets from the spec's file format layout, the same in formats 1 and 2.
+// Header offsets from the vault format's layout (ADR-0005).
 const (
 	offTime    = 12
 	offMemory  = 16

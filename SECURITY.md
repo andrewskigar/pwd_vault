@@ -42,8 +42,9 @@ In short:
   Decrypted secrets are kept in byte buffers that are wiped after use, never
   in Go strings. `passwd` draws a new vault key and re-encrypts every secret,
   so a leaked old key opens nothing in the current file.
-- **Authenticated header**: the file starts with a 134-byte header:
-  KDF and AEAD ids, Argon2id parameters, salt, the wrap nonce, the wrapped
+- **Authenticated header**: the file starts with a 134-byte header: the
+  `NOOK_VLT` marker, the format version, the unlock method, KDF and AEAD ids,
+  Argon2id parameters, salt, the wrap nonce, the wrapped
   vault key (32 bytes plus a 16-byte tag) and the payload nonce. The bytes
   before the wrapped key are the wrap's associated data and the whole header is
   the payload's, so tampering with any of it fails decryption.
@@ -109,21 +110,26 @@ In short:
   unless you pass `--show` or ask for `--field password`; `list` never shows
   passwords, and `list --json` carries neither passwords nor notes.
 - **Clipboard**: `get --copy` puts the password (or, with `--field`, that
-  field) on the clipboard without printing it and clears it automatically after `--clear-after` (30 s by
-  default, at most 10 minutes; it cannot be turned off) or at once on Ctrl+C,
-  SIGTERM or SIGHUP. It clears only if the clipboard still holds that
-  password, so something you copied since is kept; an unreadable clipboard is
+  field) on the clipboard without printing it and clears it automatically
+  after `--clear-after` (30 s by default, at most 10 minutes; it cannot be
+  turned off) or at once on Ctrl+C, SIGTERM or SIGHUP. It clears only if the
+  clipboard still holds what it copied, so something you copied since is kept; an unreadable clipboard is
   cleared anyway. On Windows the copy is excluded from clipboard history
   (Win+V), cloud clipboard sync and clipboard monitors. Design:
   [ADR-0004](docs/adr/0004-clipboard-copy.md).
-- **Wiping**: secret byte buffers (master password, typed and generated entry
-  passwords, notes read from stdin or a prompt, decrypted passwords and notes,
-  derived and per-entry keys, vault key) are zeroed as soon as they are no
+- **Wiping**: secret byte buffers (master password, key file bytes and
+  digest, typed and generated entry passwords, notes read from stdin or a
+  prompt, decrypted passwords and notes, derived and per-entry keys, vault
+  key) are zeroed as soon as they are no
   longer needed. See [Limitations](#limitations) for what Go cannot
   wipe.
 - **Uniform unlock error**: a wrong master password, a wrong or stale vault key
   and a corrupted or tampered file give the same message.
-- **Unlock agent** (`unlock` and `lock`):
+- **Terminal output**: the styled view `get` and `list` show on a terminal
+  replaces control characters in stored text (an imported username, URL or
+  note) with U+FFFD, so stored data cannot send escape sequences to your
+  terminal. Piped output, `--json` and `--field` print values exactly.
+- **Unlock agent** (`unlock`, `lock` and `status`):
   - What it holds: `unlock` hands the vault key, never the master password, to
     a background nook process. The agent keeps it in memory only, indexed
     by the vault's absolute path with symlinks resolved. It never writes a key
@@ -188,9 +194,9 @@ In short:
   - Threat model, residual and accepted: hibernation writes all memory,
     locked pages included, to the hibernation file. The wipe on suspend
     narrows this on Windows.
-  - Opting out: `--password-stdin` (except with `unlock`) and `--no-agent`
-    never contact the agent, and `init`, `passwd` and `export` never use its
-    key.
+  - Opting out: `--password-stdin` and `--no-agent` keep every command but
+    `unlock`, `lock` and `status` away from the agent, and `init`, `passwd`
+    and `export` never use its key.
 
 ## Limitations
 
@@ -218,6 +224,11 @@ These are accepted trade-offs, documented in
   agent's held keys are locked in RAM.
 - `get --show`, `get --field password` and `get --json --show` print the
   secret to stdout by design.
+- The plain format (`get` into a pipe or file, and `--field`) prints stored
+  text exactly, control characters included, because scripts rely on exact
+  values. Viewing such output in a terminal (`nook get x | cat`) lets text from
+  an untrusted import send escape sequences; the styled terminal view and
+  `--json` do not.
 - A TOTP secret kept in an entry's notes (for `get --field totp`) puts both
   factors in one vault: whoever opens it, with the master password or the
   agent's key while unlocked, gets the password and the codes. Keep the

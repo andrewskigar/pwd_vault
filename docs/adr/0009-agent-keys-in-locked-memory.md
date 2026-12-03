@@ -1,10 +1,6 @@
 # ADR-0009: Agent keys in locked memory
 
-## Status
-
-Accepted. Supersedes the "mlock and `VirtualLock` stay out of scope" part of
-[ADR-0005](0005-vault-key-and-unlock-agent.md) and
-[ADR-0002](0002-vault-file-format-and-crypto.md), for the unlock agent only.
+Status: accepted. Applies to the unlock agent only; other commands lock no memory.
 
 ## Context
 

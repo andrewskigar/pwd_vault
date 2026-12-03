@@ -1,4 +1,4 @@
-# ADR 0008: Argon2id cost tuned at init, never lowered
+# ADR-0008: Argon2id cost tuned at init, never lowered
 
 Status: accepted
 

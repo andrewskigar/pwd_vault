@@ -1,6 +1,6 @@
-# ADR 0005: Vault key envelope and unlock agent
+# ADR-0005: Vault key envelope and unlock agent
 
-Status: accepted (implemented)
+Status: accepted
 
 ## Context
 - Every command that reads or changes the vault asks for the master password and runs Argon2id (then 64 MiB, meant as about a second; ADR-0008 now tunes it at `init`). Several commands in a row mean typing the master password several times, which pushes users towards shorter master passwords or `--password-stdin` from a file. Both weaken the vault more than a short-lived cache would.
@@ -26,12 +26,13 @@ Status: accepted (implemented)
 
 ### The agent (a new driven adapter, `internal/adapters/agent`)
 - The port is `cli.Agent`, declared in `internal/adapters/cli` beside `cli.Clipboard` (ADR-0004). `cli.Deps` gains it; tests pass an in-memory agent.
-  - Superseded in part: the "cached key first, forget it on `ErrUnlock`, else the master password" policy moved into the core as `app.Service.Unlock(ctx, cache, vault, master)`, with the port `app.KeyCache` (`Get`, `Forget`), which `cli.Agent` embeds beside `Put` and `Lock`. Why: the policy is a use case any driving adapter needs, and in the core it is tested against in-memory fakes. The CLI keeps only what is about the filesystem and its flags: whether the agent may be asked (`--password-stdin`, `--no-agent`) and the index (`agentPath`). A session `Unlock` opened with a prompted master password owns it, and `Session.Wipe` clears it with the key.
+  - The "cached key first, forget it on `ErrUnlock`, else the master password" policy lives in the core as `app.Service.Unlock(ctx, cache, vault, master)`, with the port `app.KeyCache` (`Get`, `Forget`), which `cli.Agent` embeds beside `Put` and `Lock`. Why: the policy is a use case any driving adapter needs, and in the core it is tested against in-memory fakes. The CLI keeps only what is about the filesystem and its flags: whether the agent may be asked (`--password-stdin`, `--no-agent`) and the index (`agentPath`). A session `Unlock` opened with a prompted master password owns it, and `Session.Wipe` clears it with the key.
 - The agent is the same binary run as a hidden `agent` subcommand, started detached by `unlock` when none is running (Windows `DETACHED_PROCESS`, elsewhere a new session). It holds vault keys in memory, indexed by the vault's resolved absolute path, and exits when it holds none.
 - Commands:
   - `nook unlock [--idle <duration>] [--max <duration>]` prompts for the master password (or reads it with `--password-stdin`), opens the vault, prints the exposure warning as other commands do, and gives the vault key to the agent. Defaults: idle 15m, max 8h. Accepted range: idle above 0 up to 8h, max above 0 up to 24h, idle not above max.
-  - `nook lock` tells the agent to wipe every key and exit. Locking a vault that is not unlocked succeeds.
-- Other commands: `get`, `list`, `add`, `update` and `delete` (and later `rename`, `import` and shell completion) ask the agent for the vault's key first. With a key that opens the vault, they run with no prompt and the idle timer restarts. With no agent, no key, or a key that fails (`ErrUnlock`, for example after a `passwd` in another terminal), they tell the agent to forget that vault and prompt as today.
+  - `nook lock` tells the agent to wipe every key and exit; `lock --vault PATH` forgets that vault alone (`forget`). Locking a vault that is not unlocked succeeds.
+  - `nook status` asks the agent how long the vault stays unlocked (`status`), without counting as a use.
+- Other commands: `get`, `list`, `audit`, `add`, `update`, `delete`, `rename`, `import` and shell completion ask the agent for the vault's key first. With a key that opens the vault, they run with no prompt and the idle timer restarts. With no agent, no key, or a key that fails (`ErrUnlock`, for example after a `passwd` in another terminal), they tell the agent to forget that vault and prompt as today.
 - Never through the agent:
   - `init` (there is no key yet) and `passwd` (changing the master password must prove you know the current one, so a stolen key cannot lock the owner out). `export`, added later, follows `passwd`: a plain-text copy of everything needs the master password (ADR-0007). After a successful `passwd`, the CLI tells the agent to forget the vault.
   - Any command run with `--password-stdin`, so existing scripts behave exactly as before, and any command run with the new global `--no-agent`.
@@ -47,13 +48,13 @@ Status: accepted (implemented)
 ### Threat model
 - Unchanged: someone with a copy of the vault file still has to guess the master password against Argon2id. Other local accounts and remote hosts cannot reach the agent. Nothing secret is on disk beyond the vault file.
 - Changed, accepted: while a vault is unlocked, any process running as the same user can ask the agent for the key and decrypt the whole vault, as it can with ssh-agent. Such a process could already record the master password as it is typed; what the agent adds is the time window, which the idle timeout, the maximum lifetime and the lock-on-screen-lock rule bound.
-- Residual, accepted: a long-lived key in the agent's memory can reach the page file or the hibernation file. Locking on suspend narrows this. mlock and `VirtualLock` stay out of scope, as in ADR-0002. Superseded in part by [ADR-0009](0009-agent-keys-in-locked-memory.md): the agent now locks the pages that hold its keys, so only hibernation, or a lock the OS refuses, still reaches disk.
+- Residual, accepted: the agent locks the pages that hold its keys ([ADR-0009](0009-agent-keys-in-locked-memory.md)), so only hibernation, or a lock the OS refuses, writes a key to disk. Wiping on suspend (Windows) narrows hibernation.
 
 ## Implementation notes
 Recorded once the decision was built. Where a note differs from the Decision above, the note describes the code.
 
 ### Core and format
-- `VaultStore` has a fourth method, `Rekey(ctx, next MasterPassword, v) (VaultKey, error)`. (Since ADR-0006 the port also has `Seal` and `Open`, `Create` takes no vault, and `Rekey` returns the re-sealed vault with the key.) `Session.ChangeMaster` (`passwd`) uses it to write the vault under a new random vault key wrapped by `next`; it returns the new key and wipes the old key's buffer. Why: `Save` keeps the store's key by design, so a new key gets its own method instead of a mode of `Save`. A failed `Rekey` leaves the session on the old password and key.
+- `VaultStore` has `Rekey(ctx, next MasterPassword, v) (domain.Vault, VaultKey, error)`, beside `Create`, `Load`, `Save` and ADR-0006's `Seal` and `Open`. `Session.ChangeMaster` (`passwd`) uses it to write the vault under a new random vault key wrapped by `next`; it returns the new key and wipes the old key's buffer. Why: `Save` keeps the store's key by design, so a new key gets its own method instead of a mode of `Save`. A failed `Rekey` leaves the session on the old password and key.
 - `Load` returns the vault key with the vault. The store, the `Session` and that `VaultKey` share one buffer. `Session.Wipe` zeroes it: every command defers it. Once the store's key is wiped, every save by that store, with a vault key or a master password, returns `ErrUnlock` and writes nothing. Why: sealing under a zeroed key would write a vault the real key no longer opens.
 - `Credential` defines `String` and `GoString` itself (`********`), because `fmt` does not call the methods of unexported fields. The zero `Credential` is `ErrUnlock`. `ChangeMaster` on a session opened with a vault key returns `ErrMasterRequired` before anything is written. `Session` also gained `List` and `Wipe`.
 
@@ -98,7 +99,7 @@ Recorded once the decision was built. Where a note differs from the Decision abo
 - Threat model: a speed bump, not a boundary. A process running as the same user can still run `nook get` or start nook and pass it a connection (on Linux, fork, keep the socket and exec nook in the connecting process). It stops a program that just connects to the endpoint and reads 32 bytes. On Linux, a non-dumpable client's `/proc/<pid>/exe` is hidden from other processes, so such a client gets no key; real clients are dumpable, and the agent's own hardening affects only the agent.
 
 ### Crash dumps
-Added after the security review flagged (LOW) that a crash could write the agent's vault keys to disk.
+A crash could otherwise write the agent's vault keys to disk.
 - `serveOn` (`internal/adapters/agent/serve.go`), which serves both the socket and the pipe, runs `harden()` (`internal/adapters/agent/harden*.go`) before it listens, so no key reaches a process that could still dump. The step is a package variable, `harden`, so tests can see when it runs and make it fail.
 - Linux: `prctl(PR_SET_DUMPABLE, 0)`, then `setrlimit(RLIMIT_CORE, {0, 0})`. Why both: with a `core_pattern` that pipes to systemd-coredump or apport, the kernel does not enforce a core limit of 0 itself, but it never dumps a process that is not dumpable. The flag also stops same-user `ptrace` without `CAP_SYS_PTRACE`. The agent never calls `execve`, which would set the flag again. The hard limit is lowered too, so the process cannot raise it again.
 - darwin and freebsd: `setrlimit(RLIMIT_CORE, {0, 0})`. FreeBSD's `procctl(PROC_TRACE_CTL, PROC_TRACE_CTL_DISABLE)` is not called because `golang.org/x/sys/unix` has no wrapper for it. A raw `syscall` would need the `idtype_t`/`id_t` ABI handled for each architecture (the 64-bit `id_t` is passed differently on 32-bit ones), which is not worth it for a debugger-attach defence against the same user, who can already ask the agent for the key.
@@ -120,5 +121,5 @@ Added after the security review flagged (LOW) that a crash could write the agent
 ## Consequences
 - The 134-byte header above is the vault format; there is no other.
 - Mutating commands run with the vault key skip Argon2id and save in milliseconds.
-- `VaultStore` changes signature (`Credential`), so the in-memory test store and every `Service`/`Session` call site change with it.
-- New commands `unlock` and `lock`, a new global flag `--no-agent`, a new adapter `internal/adapters/agent`, and a new hidden `agent` subcommand. The README's security section needs the threat model above.
+- `VaultStore.Load` and `Save` take a `Credential`, so the in-memory test stores do too.
+- Commands `unlock`, `lock` and `status`, the global flag `--no-agent`, the adapter `internal/adapters/agent` and the hidden `agent` subcommand. SECURITY.md carries the threat model above.

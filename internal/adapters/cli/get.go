@@ -309,7 +309,7 @@ func passwordBytes(r revealed, show bool) []byte {
 	return []byte(passwordMask)
 }
 
-// writeEntry prints the spec's key/value block with labels padded to 10
+// writeEntry prints the plain key/value block with labels padded to 10
 // columns and timestamps in RFC 3339 UTC. Secret rows are written from their
 // buffers, not formatted into strings.
 func writeEntry(w io.Writer, e domain.Entry, r revealed, show bool) error {

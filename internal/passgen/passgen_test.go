@@ -12,7 +12,7 @@ import (
 	"nook/internal/passgen"
 )
 
-// Character sets copied from the spec, independent of the implementation.
+// Character sets written out here, independent of the implementation.
 const (
 	lowerSet     = "abcdefghijklmnopqrstuvwxyz"
 	upperSet     = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"

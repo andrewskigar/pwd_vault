@@ -14,8 +14,11 @@
       "path": ".",
       "language": "go",
       "language_version": "1.27",
-      "frameworks": [],
-      "project_type": "library",
+      "frameworks": [
+        "cobra",
+        "cli"
+      ],
+      "project_type": "cli",
       "commands": {
         "prepare": null,
         "test": "go test ./...",
@@ -31,7 +34,8 @@
         ".go"
       ],
       "packs": [
-        "references/languages/go.md"
+        "references/languages/go.md",
+        "references/frameworks/cli.md"
       ]
     }
   ],

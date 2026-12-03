@@ -11,7 +11,7 @@ import (
 	"nook/internal/adapters/agent"
 )
 
-// The wire format, written out here from the spec rather than taken from the
+// The wire format, written out here from ADR-0005 rather than taken from the
 // package, so these tests check the protocol and not the package's encoder.
 const (
 	opPut    = 1

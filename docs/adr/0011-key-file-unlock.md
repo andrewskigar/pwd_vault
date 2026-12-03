@@ -1,8 +1,6 @@
 # ADR-0011: Key-file unlock
 
-## Status
-
-Accepted. Uses the unlock-method byte ADR-0002 reserved in the header.
+Status: accepted. Uses the header's unlock-method byte (ADR-0002, ADR-0005).
 
 ## Context
 

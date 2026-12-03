@@ -1,8 +1,6 @@
 # ADR-0010: One-time codes from TOTP secrets in notes
 
-## Status
-
-Accepted.
+Status: accepted
 
 ## Context
 

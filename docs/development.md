@@ -2,6 +2,7 @@
 
 How to test, lint and find your way around the code. For what nook does,
 see the [README](../README.md); for building it, [install.md](install.md).
+AI coding agents start from [AGENTS.md](../AGENTS.md).
 
 ## Checks
 

@@ -16,7 +16,7 @@ const (
 	unlockLine    = "nook: cannot unlock vault: wrong master password or corrupted file\n"
 )
 
-// githubAdd is the spec's user story 10 invocation, minus the vault flag.
+// githubAdd adds the github entry most tests start from, minus the vault flag.
 var githubAdd = []string{
 	"add", "github", "--kind", "site", "--username", "alice",
 	"--url", "https://github.com", "--notes", "2FA on", "--expires", "2027-01-31",
@@ -33,7 +33,7 @@ func newVault(t *testing.T) string {
 	return path
 }
 
-// vaultWithGithub returns a vault holding the user story 10 entry.
+// vaultWithGithub returns a vault holding the github entry (githubAdd).
 func vaultWithGithub(t *testing.T) string {
 	t.Helper()
 	path := newVault(t)

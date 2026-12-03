@@ -23,8 +23,10 @@ nook is a command-line password vault. Terms used in code and docs:
 - **Audit**: `audit` / `Session.Audit`, an offline check for reused and short (under `app.ShortPasswordBelow`, 12 characters) passwords of `site` and `other` entries, and for expired entries of any kind. It reveals the checked passwords into wiped buffers and prints none.
 - **Expired**: an entry whose expiry date is before today (`Entry.ExpiredBy`); the expiry date is the last valid day, and "today" is the local day of the clock (`domain.DateOf`). `get` notes an expired entry on stderr; `list --expiring N` (`ListFilter.ExpiresBy`) lists entries due within N days, expired ones included.
 - **TOTP secret**: a one-time password key kept in an entry's notes, as an `otpauth://totp/` URI or a line `TOTP: <URI or base32>`; `get --field totp` turns it into the current code (`internal/otp`, ADR-0010). Nothing new is stored.
+- **Terminal view**: the styled, coloured output of `get` and `list` when stdout is a terminal (`Deps.Pretty`, from `cli.StdoutIsPretty`): a card and a table, control characters shown as U+FFFD. Pipes, `--json`, `--field`, `NO_COLOR` and `TERM=dumb` get the plain format, which scripts rely on and which golden files pin.
+- **Passphrase**: `generate --words N`, N words from the embedded 2048-word list (`internal/passgen/words.txt`) joined by hyphens, 11 bits per word.
 - **Pinning**: the agent hands a key only to a client running its own executable file (compared by file identity); `put`, `forget`, `lock` and `status` are open to any process of the user.
 - **KDF cost**: the Argon2id params in the header. `init` tunes them so one derivation takes about a second on its machine (`Store.Calibrate`); master-password saves keep the stronger of the stored and default params, never lower (ADR-0008).
-- **Clear-if-ours**: the rule `get --copy` applies after its countdown or a signal: the clipboard is cleared only if it still holds the copied password (or cannot be read back), so anything the user copied since is kept.
+- **Clear-if-ours**: the rule `get --copy` applies after its countdown or a signal: the clipboard is cleared only if it still holds the copied value (or cannot be read back), so anything the user copied since is kept.
 
 Architecture, format and toolchain decisions: see `docs/adr/` (security checks: `docs/adr/0003-toolchain-and-security-checks.md`).
