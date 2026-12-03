@@ -89,6 +89,7 @@ func TestGetFieldTOTPFailures(t *testing.T) {
 		{name: "no secret", notes: "just notes", stderr: "nook: entry \"github\" has no TOTP secret in its notes"},
 		{name: "a counter key", notes: "otpauth://hotp/x?secret=" + b32(rfcSecret), stderr: "nook: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: only time-based (otpauth://totp/) keys are supported"},
 		{name: "not base32", notes: "TOTP: not*base32!", stderr: "nook: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: the secret is not base32"},
+		{name: "one base32 character, which decodes to nothing", notes: "TOTP: 2", stderr: "nook: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: the secret is not base32"},
 		{name: "5 digits", notes: "otpauth://totp/x?digits=5&secret=" + b32(rfcSecret), stderr: "nook: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: digits must be 6 to 8"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

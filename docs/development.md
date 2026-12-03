@@ -18,9 +18,10 @@ govulncheck ./...
   `FuzzDecodeVault`, `FuzzOpenSecret` in `internal/adapters/encfile`), the
   agent protocol (`FuzzReadFrame`, `FuzzDecodeRequest`, `FuzzDecodeAnswer` in
   `internal/adapters/agent`), import files (`FuzzReadCSV` in
-  `internal/adapters/transfer`), the raw-mode secret prompt and the shell
-  quoting of the `view it with` hint (`FuzzReadSecretLine`, `FuzzShellQuote`
-  in `internal/adapters/cli`). Their
+  `internal/adapters/transfer`), the raw-mode secret prompt, the shell quoting
+  of the `view it with` hint and the TOTP secrets found in notes
+  (`FuzzReadSecretLine`, `FuzzShellQuote`, `FuzzFindTOTP` in
+  `internal/adapters/cli`). Their
   seeds run with `go test ./...`; explore with, for example,
   `go test -run '^$' -fuzz '^FuzzOpen$' -fuzztime 1m ./internal/adapters/encfile`.
   Commit any input it finds (under the package's `testdata/fuzz/`) with the

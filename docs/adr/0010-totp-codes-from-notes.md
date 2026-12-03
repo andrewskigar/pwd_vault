@@ -25,8 +25,9 @@ nook stores nothing new for it.
 - Codes are RFC 6238 TOTP: SHA1, SHA256 or SHA512, 6 to 8 digits, any period
   from 1 to 3600 s, defaulting to SHA1, 6 digits and 30 s as `otpauth`
   does. The computation lives in the core package `internal/otp`, checked
-  against the RFC's test vectors; parsing the URI (which needs `net/url`)
-  stays in the CLI.
+  against the RFC's test vectors; parsing the notes and the URI (which needs
+  `net/url`) stays in the CLI, fuzzed by `FuzzFindTOTP` because notes can come
+  from another program's export.
 - `otpauth://hotp/` (counter) keys are refused: a counter would have to be
   stored and advanced on every use.
 - `--field totp` opens the notes and nothing else. The decoded secret is a

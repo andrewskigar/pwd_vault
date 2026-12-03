@@ -97,7 +97,9 @@ func decodeBase32(s string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: the secret is empty", otp.ErrInvalidKey)
 	}
 	b, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(s)
-	if err != nil {
+	// A lone character decodes to no bytes without an error: no key at all.
+	if err != nil || len(b) == 0 {
+		clear(b)
 		return nil, fmt.Errorf("%w: the secret is not base32", otp.ErrInvalidKey)
 	}
 	return b, nil
