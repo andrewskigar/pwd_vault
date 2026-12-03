@@ -171,8 +171,8 @@ func TestInitWritesVersionedHeaderWithConfiguredParams(t *testing.T) {
 	if got := string(raw[0:8]); got != "NOOK_VLT" {
 		t.Errorf("magic = %q, want NOOK_VLT", got)
 	}
-	if got := binary.BigEndian.Uint16(raw[8:10]); got != 3 {
-		t.Errorf("format version = %d, want 3", got)
+	if got := binary.BigEndian.Uint16(raw[8:10]); got != 1 {
+		t.Errorf("format version = %d, want 1", got)
 	}
 	if raw[10] != 1 || raw[11] != 1 || raw[37] != 1 {
 		t.Errorf("unlock method, KDF id, AEAD id = %d, %d, %d, want 1, 1, 1", raw[10], raw[11], raw[37])

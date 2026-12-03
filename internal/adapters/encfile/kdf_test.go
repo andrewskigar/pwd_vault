@@ -113,7 +113,6 @@ func TestOutOfBoundsHeaderIsRejectedWithoutRunningKDF(t *testing.T) {
 		{name: "threads 17", mutate: setByte(offThreads, 17)},
 		{name: "version 0", mutate: setU16(offVersion, 0)},
 		{name: "version 2", mutate: setU16(offVersion, 2)},
-		{name: "version 4", mutate: setU16(offVersion, 4)},
 		{name: "version 0xFFFF", mutate: setU16(offVersion, 0xFFFF)},
 		{name: "unknown unlock id", mutate: setByte(offUnlock, 3)},
 		{name: "unknown kdf id", mutate: setByte(offKDF, 2)},

@@ -59,11 +59,11 @@ func FuzzOpen(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte(magic))
 	f.Add(sealForFuzz([]byte(`{"entries":[]}`)))
-	// A version 1 header, a format this nook no longer opens.
-	v1 := make([]byte, minFileSize)
-	copy(v1, magic)
-	v1[offVersion+1] = 1
-	f.Add(v1)
+	// A header of a version this nook does not know.
+	unknown := make([]byte, minFileSize)
+	copy(unknown, magic)
+	unknown[offVersion+1] = 2
+	f.Add(unknown)
 	big := sealForFuzz([]byte(`{"entries":[]}`))
 	big[offMemory] = 0xff // memory far above the cap
 	f.Add(big)

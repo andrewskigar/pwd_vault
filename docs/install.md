@@ -19,7 +19,7 @@ tagged yet. Before you trust a binary with your passwords, check it:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify nook_v1.2.3_linux_amd64 --repo andrewskigar/pwd_vault
+gh attestation verify nook_v1.2.3_linux_amd64 --repo andrewskigar/nook
 ```
 
 The attestation proves the file was built by this repository's release

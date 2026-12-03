@@ -7,7 +7,7 @@ The full design is in the [ADRs](docs/adr/); commands are described in the
 ## Reporting a vulnerability
 
 Please report security problems privately, through GitHub's
-[private vulnerability reporting](https://github.com/andrewskigar/pwd_vault/security/advisories/new),
+[private vulnerability reporting](https://github.com/andrewskigar/nook/security/advisories/new),
 not in a public issue. Include the nook version (`nook --version`),
 your OS and the steps to reproduce.
 
@@ -31,7 +31,7 @@ In short:
   wraps the vault key, so a stolen vault file is useless without the key file,
   however weak the master password. A wrong key file is the same unlock error
   as a wrong password.
-- **Per-entry encryption** (format 3, [ADR-0006](docs/adr/0006-per-entry-sealing.md)):
+- **Per-entry encryption** ([ADR-0006](docs/adr/0006-per-entry-sealing.md)):
   inside the encrypted payload, each entry's password and notes are sealed
   again, separately, under a key derived for that entry (HKDF-SHA256 of the
   vault key and the entry's random id) and bound to the entry and the field.

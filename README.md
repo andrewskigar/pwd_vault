@@ -64,7 +64,7 @@ passwords:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify nook_v1.2.3_linux_amd64 --repo andrewskigar/pwd_vault
+gh attestation verify nook_v1.2.3_linux_amd64 --repo andrewskigar/nook
 ```
 
 Or build it from a clone with Go (the toolchain `go.mod` names downloads by

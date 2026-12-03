@@ -2,7 +2,7 @@
 
 nook is a command-line password vault. Terms used in code and docs:
 
-- **Vault**: the single encrypted file holding all entries (format 3: a 134-byte header, then the payload, with each entry's secrets sealed again inside it; ADR-0005, ADR-0006). Located by `--vault`, then `NOOK_VAULT`, then `os.UserConfigDir()/nook/vault.db`.
+- **Vault**: the single encrypted file holding all entries (one format, version 1: a 134-byte header, then the payload, with each entry's secrets sealed again inside it; ADR-0005, ADR-0006). Located by `--vault`, then `NOOK_VAULT`, then `os.UserConfigDir()/nook/vault.db`.
 - **Master password**: the one secret that unlocks the vault. Read from a hidden prompt or the first stdin line with `--password-stdin`; never from argv or env.
 - **Key file**: an optional file a vault needs besides the master password (`init --key-file`, header unlock method 2, ADR-0011). Its SHA-256 rides in `app.MasterPassword` (`WithKeyFile`) and is mixed into the wrapping key with HKDF; `--key-file` or `NOOK_KEY_FILE` supply it, and `passwd --new-key-file` / `--no-key-file` change it.
 - **Entry**: a named credential: an entry id, name, kind, username, URL, created/updated timestamps, an optional expiry date, and a sealed password and optional sealed notes.

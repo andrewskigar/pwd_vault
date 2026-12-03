@@ -5,19 +5,17 @@ Status: accepted (implemented)
 ## Context
 - Every command that reads or changes the vault asks for the master password and runs Argon2id (then 64 MiB, meant as about a second; ADR-0008 now tunes it at `init`). Several commands in a row mean typing the master password several times, which pushes users towards shorter master passwords or `--password-stdin` from a file. Both weaken the vault more than a short-lived cache would.
 - The goal is to unlock once and then run commands for a while without a prompt, without making the vault file easier to guess offline and without exposing it to other accounts.
-- The current format (ADR-0002) cannot support this: `seal` picks a fresh salt on every save, so the Argon2id key changes with each save and only the master password can make the next one. Caching that key would let a cached session read the vault but never save it.
+- A vault encrypted directly under the Argon2id key cannot support this: with a fresh salt on every save, the key changes with each save and only the master password can make the next one. Caching that key would let a cached session read the vault but never save it.
 - Constraints carried over: no cgo, no new module in `go.mod` if `golang.org/x/sys` covers it, a core free of I/O (ADR-0001), and the master password never from argv or an environment variable.
 
 ## Decision
 
-### Vault format v2: a random vault key, wrapped by the master password
+### The vault format: a random vault key, wrapped by the master password
 - The **vault key** is 32 random bytes from `crypto/rand`, made by `init`. It encrypts the payload with XChaCha20-Poly1305 and stays the same across saves. The **wrapping key** is Argon2id(master password, salt, header params); it only encrypts the vault key.
-- Header v2, big-endian, 134 bytes: the v1 fields up to and including the AEAD id (magic `NOOK_VLT`, format version `2`, unlock method, KDF id, time, memory, threads, 16-byte salt, AEAD id), then a 24-byte wrap nonce, the 48-byte wrapped vault key (32 bytes plus the 16-byte tag), and the 24-byte payload nonce. The bytes before the wrapped key are the wrap's associated data, so the params and salt cannot be swapped without breaking the wrap. The whole header is the payload's associated data, as in v1.
+- Header, big-endian, 134 bytes: magic `NOOK_VLT`, format version `1`, unlock method, KDF id, time, memory, threads, 16-byte salt and AEAD id (62 bytes), then a 24-byte wrap nonce, the 48-byte wrapped vault key (32 bytes plus the 16-byte tag), and the 24-byte payload nonce. The bytes before the wrapped key are the wrap's associated data, so the params and salt cannot be swapped without breaking the wrap. The whole header is the payload's associated data. A header with any other version is the uniform `ErrUnlock`.
 - Save with the vault key only: copies salt, params, wrap nonce and wrapped key unchanged and draws a fresh payload nonce. No Argon2id run, so `add`, `update` and `delete` get faster. Random 24-byte nonces under one key are safe for far more saves than any vault will see.
-- Save with the master password (`passwd`, or any save that was unlocked with a prompt): also draws a fresh salt and wrap nonce and re-wraps under the store's current params, so a param upgrade still happens on ordinary saves, as in ADR-0002.
+- Save with the master password (`passwd`, or any save that was unlocked with a prompt): also draws a fresh salt and wrap nonce and re-wraps under the stronger of the stored and the store's params, so the cost never drops (ADR-0008).
 - `passwd` generates a **new vault key** as well as a new salt. A leaked vault key, and every copy held by the agent, stops working on the current file. As before, older copies of the file (backups, sync versions) keep the old password and the old key.
-- Superseded (2026-11-29): format 1 support, `Store.Legacy()` and the upgrade on `unlock` were removed; there were no format 1 vaults in use. The two bullets about v1 below are history.
-- v1 files still open with the master password. Any save of a v1 vault writes v2. Binaries that only know v1 reject a v2 file with the usual unlock error, since `decodeHeader` checks the version; there is no downgrade.
 - The version token (ADR-0002, "Concurrent changes") is unchanged: the payload nonce is fresh on every save, so the file bytes still change on every commit.
 - Bounds, the 64 MiB file cap and the uniform `ErrUnlock` (a wrong password, a wrong vault key and a tampered header look the same) carry over from ADR-0002.
 
@@ -31,7 +29,7 @@ Status: accepted (implemented)
   - Superseded in part: the "cached key first, forget it on `ErrUnlock`, else the master password" policy moved into the core as `app.Service.Unlock(ctx, cache, vault, master)`, with the port `app.KeyCache` (`Get`, `Forget`), which `cli.Agent` embeds beside `Put` and `Lock`. Why: the policy is a use case any driving adapter needs, and in the core it is tested against in-memory fakes. The CLI keeps only what is about the filesystem and its flags: whether the agent may be asked (`--password-stdin`, `--no-agent`) and the index (`agentPath`). A session `Unlock` opened with a prompted master password owns it, and `Session.Wipe` clears it with the key.
 - The agent is the same binary run as a hidden `agent` subcommand, started detached by `unlock` when none is running (Windows `DETACHED_PROCESS`, elsewhere a new session). It holds vault keys in memory, indexed by the vault's resolved absolute path, and exits when it holds none.
 - Commands:
-  - `nook unlock [--idle <duration>] [--max <duration>]` prompts for the master password (or reads it with `--password-stdin`), opens the vault, prints the exposure warning as other commands do, and gives the vault key to the agent. (Until 2026-11-29 it also upgraded a v1 vault to v2; format 1 support is gone.) Defaults: idle 15m, max 8h. Accepted range: idle above 0 up to 8h, max above 0 up to 24h, idle not above max.
+  - `nook unlock [--idle <duration>] [--max <duration>]` prompts for the master password (or reads it with `--password-stdin`), opens the vault, prints the exposure warning as other commands do, and gives the vault key to the agent. Defaults: idle 15m, max 8h. Accepted range: idle above 0 up to 8h, max above 0 up to 24h, idle not above max.
   - `nook lock` tells the agent to wipe every key and exit. Locking a vault that is not unlocked succeeds.
 - Other commands: `get`, `list`, `add`, `update` and `delete` (and later `rename`, `import` and shell completion) ask the agent for the vault's key first. With a key that opens the vault, they run with no prompt and the idle timer restarts. With no agent, no key, or a key that fails (`ErrUnlock`, for example after a `passwd` in another terminal), they tell the agent to forget that vault and prompt as today.
 - Never through the agent:
@@ -57,8 +55,7 @@ Recorded once the decision was built. Where a note differs from the Decision abo
 ### Core and format
 - `VaultStore` has a fourth method, `Rekey(ctx, next MasterPassword, v) (VaultKey, error)`. (Since ADR-0006 the port also has `Seal` and `Open`, `Create` takes no vault, and `Rekey` returns the re-sealed vault with the key.) `Session.ChangeMaster` (`passwd`) uses it to write the vault under a new random vault key wrapped by `next`; it returns the new key and wipes the old key's buffer. Why: `Save` keeps the store's key by design, so a new key gets its own method instead of a mode of `Save`. A failed `Rekey` leaves the session on the old password and key.
 - `Load` returns the vault key with the vault. The store, the `Session` and that `VaultKey` share one buffer. `Session.Wipe` zeroes it: every command defers it. Once the store's key is wiped, every save by that store, with a vault key or a master password, returns `ErrUnlock` and writes nothing. Why: sealing under a zeroed key would write a vault the real key no longer opens.
-- `Credential` defines `String` and `GoString` itself (`********`), because `fmt` does not call the methods of unexported fields. The zero `Credential` is `ErrUnlock`. `ChangeMaster` on a session opened with a vault key returns `ErrMasterRequired` before anything is written. `Session` also gained `List`, `Rewrite` (an unchanged save; removed with format 1) and `Wipe`.
-- (Removed 2026-11-29 with format 1.) - `encfile.Store.Legacy()` is true only after a successful `Load` of a v1 file that no save has rewritten. The CLI reads it through its own `legacyReporter` interface, by type assertion like `Exposed()` (ADR-0002), so the port does not carry it. `unlock` then calls `Session.Rewrite` and prints `nook: note: upgraded vault at <path> to format 2; older nook versions cannot open it`. A vault key never opens a v1 file (`ErrUnlock`, no KDF run).
+- `Credential` defines `String` and `GoString` itself (`********`), because `fmt` does not call the methods of unexported fields. The zero `Credential` is `ErrUnlock`. `ChangeMaster` on a session opened with a vault key returns `ErrMasterRequired` before anything is written. `Session` also gained `List` and `Wipe`.
 
 ### CLI
 - The agent index is `filepath.Abs` of the vault path, then `filepath.EvalSymlinks` when the file exists. On Windows, `EvalSymlinks` also returns each component as it is spelled on disk, so every case spelling of an existing vault (`C:\Vault\v.db`, `c:\vault\v.db`) shares one index (`TestAgentIndexIgnoresTheCaseOfAWindowsPath`).
@@ -121,7 +118,7 @@ Added after the security review flagged (LOW) that a crash could write the agent
 - **Windows Hello gate** (PIN or fingerprint instead of the master password on each unlock): deferred. It needs the vault key envelope from this ADR and can wrap the vault key a second time later.
 
 ## Consequences
-- Format version 2 and a new header layout. Vaults upgrade on their first save with a new binary; older binaries cannot open upgraded vaults.
+- The 134-byte header above is the vault format; there is no other.
 - Mutating commands run with the vault key skip Argon2id and save in milliseconds.
 - `VaultStore` changes signature (`Credential`), so the in-memory test store and every `Service`/`Session` call site change with it.
 - New commands `unlock` and `lock`, a new global flag `--no-agent`, a new adapter `internal/adapters/agent`, and a new hidden `agent` subcommand. The README's security section needs the threat model above.

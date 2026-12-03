@@ -15,8 +15,8 @@ it, however weak the password.
 ## Decision
 
 - The header's unlock-method byte (offset 10) is `1` for a password alone and
-  `2` for a password and a key file. The format version stays 3: a binary
-  that predates this ADR rejects method `2` with the uniform unlock error.
+  `2` for a password and a key file; any other value is the uniform unlock
+  error.
 - With a key file, the key that wraps the vault key is
   `HKDF-SHA256(ikm = Argon2id(password, salt, params), salt = SHA-256(key
   file), info = "nook vault key wrap with key file v1")`. Both are

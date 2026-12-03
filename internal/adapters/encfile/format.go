@@ -15,7 +15,7 @@ import (
 const (
 	magic = "NOOK_VLT"
 
-	formatVersion  uint16 = 3
+	formatVersion  uint16 = 1
 	unlockPassword byte   = 1
 	// unlockPasswordKeyFile: the wrapping key also needs a key file's
 	// digest (ADR-0011).

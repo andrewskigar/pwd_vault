@@ -20,8 +20,8 @@ import (
 // is itself sealed under the vault key, so blobs cannot be dropped, swapped
 // or rolled back one at a time either.
 const (
-	secretInfo    = "nook entry secret v3"
-	secretADMagic = "NOOK3"
+	secretInfo    = "nook entry secret v1"
+	secretADMagic = "NOOK1"
 	minSecretSize = nonceSize + chacha20poly1305.Overhead
 )
 

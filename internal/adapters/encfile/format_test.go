@@ -16,7 +16,7 @@ import (
 	"nook/internal/app"
 )
 
-// Format 2 (ADR-0005): a random vault key encrypts the payload and the master
+// The vault format (ADR-0005): a random vault key encrypts the payload and the master
 // password only wraps it. Offsets below are written out from the spec's table
 // rather than taken from the production constants, so a wrong constant cannot
 // agree with itself.
@@ -93,7 +93,7 @@ func assertUnlockError(t *testing.T, path string, c app.Credential) {
 	}
 }
 
-func TestCreateWritesTheFormat3Layout(t *testing.T) {
+func TestCreateWritesTheVaultLayout(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "v.db")
@@ -109,8 +109,8 @@ func TestCreateWritesTheFormat3Layout(t *testing.T) {
 	if string(raw[:8]) != "NOOK_VLT" {
 		t.Errorf("magic = %q, want NOOK_VLT", raw[:8])
 	}
-	if got := binary.BigEndian.Uint16(raw[8:10]); got != 3 {
-		t.Errorf("format version = %d, want 3", got)
+	if got := binary.BigEndian.Uint16(raw[8:10]); got != 1 {
+		t.Errorf("format version = %d, want 1", got)
 	}
 	if raw[10] != 1 || raw[11] != 1 || raw[37] != 1 {
 		t.Errorf("unlock, KDF, AEAD ids = %d, %d, %d, want 1, 1, 1", raw[10], raw[11], raw[37])
@@ -177,9 +177,9 @@ func TestFlippingAnyHeaderByteIsTheUnlockError(t *testing.T) {
 		"vault key":       keyCredential(t, key),
 	}
 	store := New(path, cheapCost)
-	versionOne := bytes.Clone(original)
-	binary.BigEndian.PutUint16(versionOne[8:], 1)
-	forgeries := map[string][]byte{"version rewritten to 1": versionOne}
+	otherVersion := bytes.Clone(original)
+	binary.BigEndian.PutUint16(otherVersion[8:], 2)
+	forgeries := map[string][]byte{"version rewritten to 2": otherVersion}
 	for offset := range 134 {
 		tampered := bytes.Clone(original)
 		tampered[offset] ^= 0xFF

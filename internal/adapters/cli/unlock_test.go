@@ -53,7 +53,7 @@ func TestUnlockPromptedPutsTheVaultKeyWithDefaultTimeouts(t *testing.T) {
 		t.Fatalf("stdout = %q, want %q", got, want)
 	}
 	if got := h.stderr.String(); got != "" {
-		t.Fatalf("stderr = %q, want empty (no upgrade note on a v2 vault)", got)
+		t.Fatalf("stderr = %q, want empty", got)
 	}
 	assertPrompts(t, h, "Master password: ")
 	assertAgentCalls(t, h.agent, putCall(t, path, 15*time.Minute, 8*time.Hour))
