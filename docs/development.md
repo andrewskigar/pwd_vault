@@ -1,0 +1,71 @@
+# Developing save_pwd
+
+How to test, lint and find your way around the code. For what save_pwd does,
+see the [README](../README.md); for building it, [install.md](install.md).
+
+## Checks
+
+```sh
+go test ./...
+go vet ./...
+golangci-lint run
+govulncheck ./...
+```
+
+- Fuzz targets cover the inputs save_pwd trusts least: the vault file and its
+  per-entry secrets (`FuzzOpen`, `FuzzTamperedFileIsRefused`,
+  `FuzzDecodeVault`, `FuzzOpenSecret` in `internal/adapters/encfile`), the
+  agent protocol (`FuzzReadFrame`, `FuzzDecodeRequest`, `FuzzDecodeAnswer` in
+  `internal/adapters/agent`), import files (`FuzzReadCSV` in
+  `internal/adapters/transfer`), the raw-mode secret prompt and the shell
+  quoting of the `view it with` hint (`FuzzReadSecretLine`, `FuzzShellQuote`
+  in `internal/adapters/cli`). Their
+  seeds run with `go test ./...`; explore with, for example,
+  `go test -run '^$' -fuzz '^FuzzOpen$' -fuzztime 1m ./internal/adapters/encfile`.
+  Commit any input it finds (under the package's `testdata/fuzz/`) with the
+  fix, as a regression seed.
+- CI ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs the tests on
+  Linux and macOS (with `-race`), Windows and FreeBSD, type-checks OpenBSD,
+  NetBSD and other architectures, lints for Linux, Windows and macOS, runs
+  govulncheck, fuzzes each target for 30 s per push (10 min nightly), checks
+  every Markdown link and anchor (`go run ./scripts/linkcheck ...`) and checks
+  that the agent tooling copies under `.claude`, `.agents` and `.pi` have not
+  drifted (`scripts/check-agent-tooling.sh`).
+- Tests run in parallel (`t.Parallel`) except those that change process-wide
+  state, and timing logic runs in `testing/synctest` bubbles
+  ([ADR-0003](adr/0003-toolchain-and-security-checks.md)).
+- Lint uses golangci-lint v2 with [.golangci.yml](../.golangci.yml): errcheck,
+  govet, ineffassign, staticcheck and unused, with gofmt as the formatter.
+- If `govulncheck ./...` cannot load packages after a toolchain bump, use the
+  binary-mode fallback from
+  [ADR-0003: toolchain and security checks](adr/0003-toolchain-and-security-checks.md):
+  `go build -o save_pwd.exe ./cmd/save_pwd` then
+  `govulncheck -mode=binary save_pwd.exe`. Do not commit the binary.
+- Contributors need golangci-lint v2 and govulncheck built with go1.27.4 or
+  later on `PATH`.
+
+## Architecture
+
+The code follows a hexagonal layout
+([ADR-0001](adr/0001-hexagonal-layout.md)):
+
+| Package                     | Role |
+|-----------------------------|------|
+| `internal/domain`           | core: entries and their ids, names, kinds, dates, plaintext secrets (`Secret`) and sealed ones (`Sealed`) |
+| `internal/app`              | core: use cases (unlock, add, update, rename, delete, import, master-password change, conflict replay), the `Credential` and `VaultKey` types, and the `VaultStore`, `KeyCache` and `Clock` ports |
+| `internal/passgen`          | core: password and passphrase generation from an injected randomness source (the 2048-word list is embedded) |
+| `internal/otp`              | core: one-time codes (TOTP, RFC 6238) from a parsed key, for `get --field totp` |
+| `internal/adapters/cli`     | driving adapter: the cobra command tree and exit codes |
+| `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
+| `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |
+| `internal/adapters/agent`   | driven adapter: the unlock agent and its client (implements `cli.Agent`): a named pipe on Windows, a Unix socket on Linux, macOS and FreeBSD, a stub elsewhere |
+| `internal/adapters/transfer` | adapter: reads the CSV exports of other password managers for `import` and writes the `export` CSV; bytes and strings only, so every entry still goes through the domain |
+| `cmd/save_pwd`              | composition root wiring real resources into the CLI |
+| `scripts/`                  | `build-release.sh` (reproducible release builds), `linkcheck` (doc links) and `check-agent-tooling.sh` |
+
+`internal/architecture_test.go` enforces the import rules: it fails if a core
+package imports an adapter, `os`, `net`, `math/rand`, `unsafe` or a module
+outside the standard library, except `golang.org/x/text/unicode/norm` and
+`golang.org/x/text/cases` for matching names
+([ADR-0001](adr/0001-hexagonal-layout.md)). Terms are defined in
+[CONTEXT.md](../CONTEXT.md).
