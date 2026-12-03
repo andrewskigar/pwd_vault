@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
 )
 
 const offUnlockByte = 10

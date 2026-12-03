@@ -1,21 +1,21 @@
-# save_pwd domain context
+# nook domain context
 
-save_pwd is a command-line password vault. Terms used in code and docs:
+nook is a command-line password vault. Terms used in code and docs:
 
-- **Vault**: the single encrypted file holding all entries (format 3: a 134-byte header, then the payload, with each entry's secrets sealed again inside it; ADR-0005, ADR-0006). Located by `--vault`, then `SAVE_PWD_VAULT`, then `os.UserConfigDir()/save_pwd/vault.db`.
+- **Vault**: the single encrypted file holding all entries (format 3: a 134-byte header, then the payload, with each entry's secrets sealed again inside it; ADR-0005, ADR-0006). Located by `--vault`, then `NOOK_VAULT`, then `os.UserConfigDir()/nook/vault.db`.
 - **Master password**: the one secret that unlocks the vault. Read from a hidden prompt or the first stdin line with `--password-stdin`; never from argv or env.
-- **Key file**: an optional file a vault needs besides the master password (`init --key-file`, header unlock method 2, ADR-0011). Its SHA-256 rides in `app.MasterPassword` (`WithKeyFile`) and is mixed into the wrapping key with HKDF; `--key-file` or `SAVE_PWD_KEY_FILE` supply it, and `passwd --new-key-file` / `--no-key-file` change it.
+- **Key file**: an optional file a vault needs besides the master password (`init --key-file`, header unlock method 2, ADR-0011). Its SHA-256 rides in `app.MasterPassword` (`WithKeyFile`) and is mixed into the wrapping key with HKDF; `--key-file` or `NOOK_KEY_FILE` supply it, and `passwd --new-key-file` / `--no-key-file` change it.
 - **Entry**: a named credential: an entry id, name, kind, username, URL, created/updated timestamps, an optional expiry date, and a sealed password and optional sealed notes.
 - **Name**: entry identity. Display keeps the spelling typed; uniqueness and lookup use `Name.Key()`, Unicode's canonical caseless match (`domain.Fold`), so case and accent encoding do not matter.
 - **Kind**: one of `site`, `card`, `note`, `other`.
 - **Core**: `internal/domain`, `internal/app`, `internal/passgen`, `internal/otp`. Imports only the standard library (no `os`, `net`, `math/rand`, `unsafe`), other core packages, and `golang.org/x/text/unicode/norm` and `golang.org/x/text/cases` for name matching (ADR-0001).
-- **Adapters**: `internal/adapters/cli` (cobra, driving), `internal/adapters/encfile` (encrypted file, driven, implements `app.VaultStore`), `internal/adapters/transfer` (CSV for import and export, used by the CLI), `internal/adapters/clipboard` (system clipboard, driven, implements `cli.Clipboard` for `get --copy`) and `internal/adapters/agent` (unlock agent and its client, driven, implements `cli.Agent`). `cmd/save_pwd/main.go` is the composition root.
+- **Adapters**: `internal/adapters/cli` (cobra, driving), `internal/adapters/encfile` (encrypted file, driven, implements `app.VaultStore`), `internal/adapters/transfer` (CSV for import and export, used by the CLI), `internal/adapters/clipboard` (system clipboard, driven, implements `cli.Clipboard` for `get --copy`) and `internal/adapters/agent` (unlock agent and its client, driven, implements `cli.Agent`). `cmd/nook/main.go` is the composition root.
 - **Vault key**: the random 32-byte key that encrypts the vault's entries (ADR-0005). The master password does not encrypt entries directly; it unlocks (wraps) the vault key. Replaced whenever the master password changes.
 - **Credential**: what opens a vault, either the master password or a vault key, never both (`app.Credential`). Commands use the agent's vault key when the vault is unlocked, otherwise the master password; `init`, `passwd` and `export` always use the master password.
 - **Secret**: an entry's password or notes in plaintext, as `domain.Secret`: a byte buffer its holder wipes, never a string. Opened only when a command prints or copies it (ADR-0006).
 - **Sealed**: an entry secret as stored, `domain.Sealed`: encrypted per entry and per field under a key derived from the vault key and the entry id. Entries hold only sealed secrets.
 - **Entry id**: `domain.EntryID`, 16 random bytes given at creation and kept by rename and update; each secret is sealed for its entry's id.
-- **Agent**: the unlock agent, a background save_pwd process (the hidden `agent` subcommand) that holds vault keys in memory after `unlock`, so later commands need no master password until a key times out, `lock` runs, or on Windows the session locks or the machine suspends.
+- **Agent**: the unlock agent, a background nook process (the hidden `agent` subcommand) that holds vault keys in memory after `unlock`, so later commands need no master password until a key times out, `lock` runs, or on Windows the session locks or the machine suspends.
 - **Unlocked**: a vault whose vault key the agent currently holds.
 - **Key cache**: `app.KeyCache`, the core's port for the agent (`Get`, `Forget`). `app.Service.Unlock` holds the policy for using it: the cached key first, a stale key forgotten, else the master password.
 - **Replay**: when a save meets another writer's commit (`ErrVaultChanged`), `add`, `update`, `delete`, `rename` and `import` reload and re-apply their change if every entry they target is unchanged (one entry; both names for `rename`; every imported name for `import`), up to three saves; a changed target is a conflict and nothing is saved.

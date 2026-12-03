@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // revealStore is a memStore that keeps every secret buffer Open hands out,

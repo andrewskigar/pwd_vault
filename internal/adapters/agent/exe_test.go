@@ -15,7 +15,7 @@ func TestRunsExecutableComparesFileIdentityNotPathText(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	self := filepath.Join(dir, "save_pwd")
+	self := filepath.Join(dir, "nook")
 	if err := os.WriteFile(self, []byte("binary"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestRunsExecutableComparesFileIdentityNotPathText(t *testing.T) {
 		want error
 	}{
 		{name: "the same file", peer: self},
-		{name: "another spelling of the same path", peer: filepath.Join(dir, ".", "x", "..", "save_pwd")},
+		{name: "another spelling of the same path", peer: filepath.Join(dir, ".", "x", "..", "nook")},
 		{name: "a copy with the same bytes", peer: copied, want: errOtherExecutable},
 	}
 	for _, tt := range tests {

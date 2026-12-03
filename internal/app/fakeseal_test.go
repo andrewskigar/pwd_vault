@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // fakeSeal is the test stores' Seal: no cryptography, but bound to the entry

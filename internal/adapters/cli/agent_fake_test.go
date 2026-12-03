@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
 )
 
 // errNoFakeKey is what fakeAgent.Get returns for a vault it holds no key for.

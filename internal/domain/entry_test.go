@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 func TestNewName(t *testing.T) {

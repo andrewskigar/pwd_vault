@@ -15,7 +15,7 @@ Status: accepted
 ## Security checks
 - Primary (source mode): `govulncheck ./...`
 - Fallback (binary mode), used when source mode cannot load packages:
-  `go build -o save_pwd.exe ./cmd/save_pwd` then `govulncheck -mode=binary save_pwd.exe`. It must report no vulnerabilities. Do not commit the binary.
+  `go build -o nook.exe ./cmd/nook` then `govulncheck -mode=binary nook.exe`. It must report no vulnerabilities. Do not commit the binary.
 - Why a fallback: govulncheck v1.10.0's source mode was expected to be unable to load the go1.27.4 standard library. Keep the fallback for whenever source mode fails to load packages after a toolchain bump.
 - Mode used at the cutover: source mode (`govulncheck ./...` with govulncheck v1.10.0 built with go1.27.4) loaded the packages and reported "No vulnerabilities found." Binary mode on a fresh build also reported "No vulnerabilities found."
 

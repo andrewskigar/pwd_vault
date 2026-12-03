@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // These tests swap the resolve hook to stand in for a symlink, so the

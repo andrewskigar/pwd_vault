@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // Passphrase bounds, in words. With wordCount (2048) words each word adds 11

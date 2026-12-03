@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 func cheapParams() encfile.Params { return encfile.Params{Time: 1, MemoryKiB: 64, Threads: 1} }
@@ -79,7 +79,7 @@ func TestLoadRejectsMalformedFiles(t *testing.T) {
 		content []byte
 	}{
 		{name: "empty", content: nil},
-		{name: "short", content: []byte("SAVE_PWD")},
+		{name: "short", content: []byte("NOOK_VLT")},
 		{name: "bad magic", content: bytes.Repeat([]byte{0}, 200)},
 	}
 	for _, tt := range tests {

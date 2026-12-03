@@ -1,7 +1,7 @@
 Add an entry; its password is prompted or generated, never taken from flags
 
 Usage:
-  save_pwd add <name> [flags]
+  nook add <name> [flags]
 
 Flags:
       --expires string    expiry date, YYYY-MM-DD
@@ -18,7 +18,7 @@ Flags:
       --words int         generate a passphrase of this many words (4 to 20) instead of a password (default 6)
 
 Global Flags:
-      --key-file string   key file the vault needs besides the master password (or SAVE_PWD_KEY_FILE)
+      --key-file string   key file the vault needs besides the master password (or NOOK_KEY_FILE)
       --no-agent          never use the unlock agent; always ask for the master password
       --password-stdin    read the master password from the first line of stdin instead of prompting
       --vault string      path of the vault file

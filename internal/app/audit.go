@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // ShortPasswordBelow is the length, in characters, under which Audit calls a

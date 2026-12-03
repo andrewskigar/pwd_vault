@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	modulePath   = "save_pwd"
+	modulePath   = "nook"
 	corePrefix   = modulePath + "/internal/"
 	adapterRoot  = modulePath + "/internal/adapters"
 	adaptersDir  = "adapters"
@@ -32,7 +32,7 @@ func forbiddenStdlib(path string) bool {
 }
 
 // isStdlib relies on the Go convention that only standard-library import
-// paths lack a dot in their first element. The module itself ("save_pwd")
+// paths lack a dot in their first element. The module itself ("nook")
 // also has no dot, so it is checked before this is called.
 func isStdlib(path string) bool {
 	first, _, _ := strings.Cut(path, "/")
@@ -79,7 +79,7 @@ func TestCoreImportRule(t *testing.T) {
 	}{
 		{path: "errors", want: true},
 		{path: "crypto/rand", want: true},
-		{path: "save_pwd/internal/domain", want: true},
+		{path: "nook/internal/domain", want: true},
 		{path: "os", want: false},
 		{path: "os/exec", want: false},
 		{path: "net", want: false},
@@ -92,8 +92,8 @@ func TestCoreImportRule(t *testing.T) {
 		{path: "golang.org/x/text/unicode/norm", want: true},
 		{path: "golang.org/x/text/cases", want: true},
 		{path: "golang.org/x/text/language", want: false},
-		{path: "save_pwd/internal/adapters/cli", want: false},
-		{path: "save_pwd/cmd/save_pwd", want: false},
+		{path: "nook/internal/adapters/cli", want: false},
+		{path: "nook/cmd/nook", want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {

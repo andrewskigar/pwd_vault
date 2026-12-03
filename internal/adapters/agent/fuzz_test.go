@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // The agent parses whatever a same-user process writes to its socket or pipe,

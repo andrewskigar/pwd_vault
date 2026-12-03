@@ -1,6 +1,6 @@
-# Developing save_pwd
+# Developing nook
 
-How to test, lint and find your way around the code. For what save_pwd does,
+How to test, lint and find your way around the code. For what nook does,
 see the [README](../README.md); for building it, [install.md](install.md).
 
 ## Checks
@@ -12,7 +12,7 @@ golangci-lint run
 govulncheck ./...
 ```
 
-- Fuzz targets cover the inputs save_pwd trusts least: the vault file and its
+- Fuzz targets cover the inputs nook trusts least: the vault file and its
   per-entry secrets (`FuzzOpen`, `FuzzTamperedFileIsRefused`,
   `FuzzDecodeVault`, `FuzzOpenSecret` in `internal/adapters/encfile`), the
   agent protocol (`FuzzReadFrame`, `FuzzDecodeRequest`, `FuzzDecodeAnswer` in
@@ -39,8 +39,8 @@ govulncheck ./...
 - If `govulncheck ./...` cannot load packages after a toolchain bump, use the
   binary-mode fallback from
   [ADR-0003: toolchain and security checks](adr/0003-toolchain-and-security-checks.md):
-  `go build -o save_pwd.exe ./cmd/save_pwd` then
-  `govulncheck -mode=binary save_pwd.exe`. Do not commit the binary.
+  `go build -o nook.exe ./cmd/nook` then
+  `govulncheck -mode=binary nook.exe`. Do not commit the binary.
 - Contributors need golangci-lint v2 and govulncheck built with go1.27.4 or
   later on `PATH`.
 
@@ -60,7 +60,7 @@ The code follows a hexagonal layout
 | `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |
 | `internal/adapters/agent`   | driven adapter: the unlock agent and its client (implements `cli.Agent`): a named pipe on Windows, a Unix socket on Linux, macOS and FreeBSD, a stub elsewhere |
 | `internal/adapters/transfer` | adapter: reads the CSV exports of other password managers for `import` and writes the `export` CSV; bytes and strings only, so every entry still goes through the domain |
-| `cmd/save_pwd`              | composition root wiring real resources into the CLI |
+| `cmd/nook`              | composition root wiring real resources into the CLI |
 | `scripts/`                  | `build-release.sh` (reproducible release builds), `linkcheck` (doc links) and `check-agent-tooling.sh` |
 
 `internal/architecture_test.go` enforces the import rules: it fails if a core
@@ -76,7 +76,7 @@ outside the standard library, except `golang.org/x/text/unicode/norm` and
    describes the release; replace its "not yet tagged" with the date.
 2. Optionally check reproducibility first: `scripts/build-release.sh v0.1.0
    dist` twice, or on two machines, gives the same `dist/SHA256SUMS`.
-3. Tag and push the tag: `git tag -a v0.1.0 -m "save_pwd v0.1.0"`, then
+3. Tag and push the tag: `git tag -a v0.1.0 -m "nook v0.1.0"`, then
    `git push origin v0.1.0`. The release workflow
    ([release.yml](../.github/workflows/release.yml)) builds twice, refuses to
    publish if the builds differ, and creates the GitHub release with the

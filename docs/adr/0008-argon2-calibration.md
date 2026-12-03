@@ -10,7 +10,7 @@ Status: accepted
 ## Decision
 - **Never lower.** A master-password save (`Save`, `Rekey`) wraps with the stronger of the store's params and the loaded file's, field by field (`Store.wrapParams`). A vault-key save already keeps the envelope byte for byte. Raising still happens: a store with stronger params raises the file's.
 - **Tune at init.** `main` builds the store with `Calibrate(kdfTarget)` (1 s). `Create` times one derivation at `DefaultParams` and scales up until one should take about the target, never below the defaults (`calibrate`). Memory doubles first, up to the 256 MiB cap that decoding accepts, because memory is what makes GPU and ASIC guessing expensive (RFC 9106 favours memory). Passes take the rest, up to 16. Argon2id time grows about linearly with passes times memory, so one measurement is enough; `init` spends roughly one extra derivation on it.
-- `init` prints what it chose on stderr: `save_pwd: note: key derivation: Argon2id with 256 MiB of memory, 16 passes and 4 threads, about 620ms on this machine`. The CLI reads it through the optional `KDFSummary` capability, like `Exposed`, so the port is unchanged.
+- `init` prints what it chose on stderr: `nook: note: key derivation: Argon2id with 256 MiB of memory, 16 passes and 4 threads, about 620ms on this machine`. The CLI reads it through the optional `KDFSummary` capability, like `Exposed`, so the port is unchanged.
 - Only the production store calibrates. Tests build stores with cheap params and no target, so the suite's speed and every existing header expectation are unchanged.
 
 ## Consequences

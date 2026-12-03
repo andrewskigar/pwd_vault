@@ -1,4 +1,4 @@
-// Command save_pwd is the composition root: it wires real process resources
+// Command nook is the composition root: it wires real process resources
 // into the CLI adapter and nothing else.
 package main
 
@@ -9,11 +9,11 @@ import (
 	"os"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
-	"save_pwd/internal/adapters/cli"
-	"save_pwd/internal/adapters/clipboard"
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/agent"
+	"nook/internal/adapters/cli"
+	"nook/internal/adapters/clipboard"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
 )
 
 // kdfTarget is how long one Argon2id derivation should take on the machine

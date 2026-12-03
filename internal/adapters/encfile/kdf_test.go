@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // tamperCostBudgetKiB caps Time × MemoryKiB for any params a tampered

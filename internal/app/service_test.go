@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // memStore is an in-memory app.VaultStore. Every successful Load and Rekey

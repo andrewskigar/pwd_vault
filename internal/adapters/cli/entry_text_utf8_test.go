@@ -24,8 +24,8 @@ func assertInvalidText(t *testing.T, h vaultHarness, code int, wantInStderr stri
 		t.Fatalf("stdout = %q, want empty", h.stdout.String())
 	}
 	stderr := h.stderr.String()
-	if !strings.HasPrefix(stderr, "save_pwd: ") || !strings.Contains(stderr, wantInStderr) {
-		t.Fatalf("stderr = %q, want a save_pwd: message containing %q", stderr, wantInStderr)
+	if !strings.HasPrefix(stderr, "nook: ") || !strings.Contains(stderr, wantInStderr) {
+		t.Fatalf("stderr = %q, want a nook: message containing %q", stderr, wantInStderr)
 	}
 	if !utf8.ValidString(stderr) || strings.Contains(stderr, leakMarker) || strings.ContainsRune(stderr, utf8.RuneError) {
 		t.Fatalf("stderr = %q echoes the rejected value", stderr)
@@ -97,7 +97,7 @@ func TestInvalidUTF8TextFlagsAreUsageErrorsBeforeAnyPrompt(t *testing.T) {
 			code := h.run(t, append([]string{"--vault", path}, tt.args...)...)
 
 			assertInvalidText(t, h, code, tt.want)
-			want := "save_pwd: " + tt.want + " must be valid UTF-8: invalid input\n" + helpHint + "\n"
+			want := "nook: " + tt.want + " must be valid UTF-8: invalid input\n" + helpHint + "\n"
 			if got := h.stderr.String(); got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}

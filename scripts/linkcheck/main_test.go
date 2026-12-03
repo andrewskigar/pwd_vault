@@ -15,7 +15,7 @@ func TestSlugMatchesGitHubHeadingIDs(t *testing.T) {
 		"Install":                       "install",
 		"  Quick start  ":               "quick-start",
 		"ADR-0006: per-entry sealing":   "adr-0006-per-entry-sealing",
-		"`save_pwd get` and --field":    "save_pwd-get-and---field",
+		"`nook get` and --field":        "nook-get-and---field",
 		"What's in the file?":           "whats-in-the-file",
 		"Ünïcode letters stay":          "ünïcode-letters-stay",
 		"Two  spaces":                   "two--spaces",

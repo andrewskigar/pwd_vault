@@ -22,8 +22,8 @@ import (
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/chacha20poly1305"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // Params is the Argon2id cost used when writing a vault.
@@ -590,7 +590,7 @@ func deriveKey(mp app.MasterPassword, h header) []byte {
 }
 
 // keyFileInfo binds the key-file derivation to its purpose and version.
-const keyFileInfo = "save_pwd vault key wrap with key file v1"
+const keyFileInfo = "nook vault key wrap with key file v1"
 
 // keyFileMismatch tells, before any KDF run, a master password without the
 // key file its vault needs (app.ErrKeyFileRequired) from one with a key file

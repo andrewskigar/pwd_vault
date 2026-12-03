@@ -6,12 +6,12 @@ import (
 )
 
 const (
-	envVault         = "SAVE_PWD_VAULT"
-	defaultVaultDir  = "save_pwd"
+	envVault         = "NOOK_VAULT"
+	defaultVaultDir  = "nook"
 	defaultVaultFile = "vault.db"
 )
 
-// vaultLocator resolves the vault path as --vault > SAVE_PWD_VAULT > the user
+// vaultLocator resolves the vault path as --vault > NOOK_VAULT > the user
 // config dir default. Only vault commands use it, so generate never touches
 // the environment or the config dir.
 type vaultLocator struct {
@@ -24,7 +24,7 @@ func (l vaultLocator) resolve() (string, error) {
 	if l.opts.vaultPath != "" {
 		return l.opts.vaultPath, nil
 	}
-	// An empty SAVE_PWD_VAULT counts as unset, so `SAVE_PWD_VAULT= save_pwd`
+	// An empty NOOK_VAULT counts as unset, so `NOOK_VAULT= nook`
 	// falls back to the default instead of failing on an empty path.
 	if p, ok := l.lookupEnv(envVault); ok && p != "" {
 		return p, nil

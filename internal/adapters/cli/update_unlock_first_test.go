@@ -43,13 +43,13 @@ func TestUpdateNewPasswordFailsAfterOnlyTheMasterPassword(t *testing.T) {
 			secrets: []string{masterPassword},
 			args:    []string{"update", "nope", "--change-password"},
 			prompts: []string{"Master password: "},
-			stderr:  "save_pwd: entry \"nope\" not found\n",
+			stderr:  "nook: entry \"nope\" not found\n",
 		},
 		{
 			name: "change-password --password-stdin, missing entry", vault: "github",
 			stdin:  masterPassword + "\n",
 			args:   []string{"--password-stdin", "update", "nope", "--change-password"},
-			stderr: "save_pwd: entry \"nope\" not found\n",
+			stderr: "nook: entry \"nope\" not found\n",
 		},
 		{
 			name: "change-password, missing vault", vault: "missing",
@@ -76,7 +76,7 @@ func TestUpdateNewPasswordFailsAfterOnlyTheMasterPassword(t *testing.T) {
 			args:    []string{"update", "nope", "--generate"},
 			prompts: []string{"Master password: "},
 			random:  failingReader{},
-			stderr:  "save_pwd: entry \"nope\" not found\n",
+			stderr:  "nook: entry \"nope\" not found\n",
 		},
 	}
 	for _, tt := range tests {
@@ -100,7 +100,7 @@ func TestUpdateNewPasswordFailsAfterOnlyTheMasterPassword(t *testing.T) {
 			}
 			want := tt.stderr
 			if tt.vault == "missing" {
-				want = "save_pwd: no vault at " + path + "; run \"save_pwd init\" first\n"
+				want = "nook: no vault at " + path + "; run \"nook init\" first\n"
 			}
 			if got := h.stderr.String(); got != want {
 				t.Fatalf("stderr = %q, want only %q", got, want)

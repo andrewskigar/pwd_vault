@@ -16,7 +16,7 @@ import (
 // TestServeTurnsCrashDumpsOff, in a process of its own: the other tests run
 // Serve inside the test process, which hardens it for good, so the result
 // would not show Serve's part.
-const helperHardenEnv = "SAVE_PWD_AGENT_TEST_HARDEN"
+const helperHardenEnv = "NOOK_AGENT_TEST_HARDEN"
 
 // newTestAgent is an agent on a socket of the test's own.
 func newTestAgent(t *testing.T) testAgent {

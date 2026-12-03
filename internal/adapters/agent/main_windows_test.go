@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 // helperPipeEnv marks a re-executed test binary as a detached agent: it
 // serves the pipe named by the variable instead of running the tests. The
 // detached start passes the environment on, so the test sets it before Put.
-const helperPipeEnv = "SAVE_PWD_AGENT_TEST_PIPE"
+const helperPipeEnv = "NOOK_AGENT_TEST_PIPE"
 
 // Exit codes of a helper agent whose start was not the production one.
 const (

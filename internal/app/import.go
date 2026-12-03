@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // DuplicatePolicy says what PlanImport does with an item whose name is taken

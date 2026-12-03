@@ -35,7 +35,7 @@ func TestInitCreatesAKeyFileTheVaultThenNeeds(t *testing.T) {
 	if err != nil || len(data) != 32 {
 		t.Fatalf("key file: %d bytes, %v; want 32 random bytes", len(data), err)
 	}
-	if want := "save_pwd: note: created key file " + keyFile + "; the vault cannot be opened without it"; !strings.Contains(h.stderr.String(), want) {
+	if want := "nook: note: created key file " + keyFile + "; the vault cannot be opened without it"; !strings.Contains(h.stderr.String(), want) {
 		t.Fatalf("stderr = %q, want the created-key-file note", h.stderr.String())
 	}
 
@@ -43,7 +43,7 @@ func TestInitCreatesAKeyFileTheVaultThenNeeds(t *testing.T) {
 	if code := without.run(t, "--vault", vault, "list"); code != 1 {
 		t.Fatalf("list without the key file: exit = %d, want 1", code)
 	}
-	if got, want := without.stderr.String(), "save_pwd: this vault needs its key file; pass --key-file PATH\n"; got != want {
+	if got, want := without.stderr.String(), "nook: this vault needs its key file; pass --key-file PATH\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 
@@ -53,9 +53,9 @@ func TestInitCreatesAKeyFileTheVaultThenNeeds(t *testing.T) {
 	}
 
 	env := newVaultHarness(t, masterPassword)
-	env.deps.LookupEnv = mapEnv(map[string]string{"SAVE_PWD_KEY_FILE": keyFile})
+	env.deps.LookupEnv = mapEnv(map[string]string{"NOOK_KEY_FILE": keyFile})
 	if code := env.run(t, "--vault", vault, "list"); code != 0 {
-		t.Fatalf("list with SAVE_PWD_KEY_FILE: exit = %d (stderr %q)", code, env.stderr.String())
+		t.Fatalf("list with NOOK_KEY_FILE: exit = %d (stderr %q)", code, env.stderr.String())
 	}
 }
 
@@ -106,9 +106,9 @@ func TestKeyFileFailures(t *testing.T) {
 		name, vault, keyFile, stderr string
 	}{
 		{name: "another key file", vault: vault, keyFile: other, stderr: unlockLine},
-		{name: "a missing key file", vault: vault, keyFile: filepath.Join(dir, "absent.key"), stderr: "save_pwd: read key file: open "},
-		{name: "an empty key file", vault: vault, keyFile: empty, stderr: "save_pwd: read key file " + empty + ": the key file is empty\n"},
-		{name: "a key file for a password vault", vault: plain, keyFile: keyFile, stderr: "save_pwd: this vault does not use a key file; leave out --key-file\n"},
+		{name: "a missing key file", vault: vault, keyFile: filepath.Join(dir, "absent.key"), stderr: "nook: read key file: open "},
+		{name: "an empty key file", vault: vault, keyFile: empty, stderr: "nook: read key file " + empty + ": the key file is empty\n"},
+		{name: "a key file for a password vault", vault: plain, keyFile: keyFile, stderr: "nook: this vault does not use a key file; leave out --key-file\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newVaultHarness(t, masterPassword)

@@ -19,7 +19,7 @@ func TestGenerateWordsPrintsAPassphrase(t *testing.T) {
 	}{
 		{words: "6", want: 6},
 		{words: "20", want: 20},
-		{words: "4", want: 4, warn: "save_pwd: warning: a 4-word passphrase is weak; use at least 5 words\n"},
+		{words: "4", want: 4, warn: "nook: warning: a 4-word passphrase is weak; use at least 5 words\n"},
 	} {
 		h := newHarness(rand.Reader)
 		if code := h.run(t, "generate", "--words", tt.words); code != 0 {
@@ -42,10 +42,10 @@ func TestGenerateWordsUsageErrors(t *testing.T) {
 		args   []string
 		stderr string
 	}{
-		{args: []string{"--words", "3"}, stderr: "save_pwd: words 3 must be between 4 and 20"},
-		{args: []string{"--words", "21"}, stderr: "save_pwd: words 21 must be between 4 and 20"},
-		{args: []string{"--words", "6", "--length", "30"}, stderr: "save_pwd: --words and --length are mutually exclusive"},
-		{args: []string{"--words", "6", "--no-symbols"}, stderr: "save_pwd: --words and --no-symbols are mutually exclusive"},
+		{args: []string{"--words", "3"}, stderr: "nook: words 3 must be between 4 and 20"},
+		{args: []string{"--words", "21"}, stderr: "nook: words 21 must be between 4 and 20"},
+		{args: []string{"--words", "6", "--length", "30"}, stderr: "nook: --words and --length are mutually exclusive"},
+		{args: []string{"--words", "6", "--no-symbols"}, stderr: "nook: --words and --no-symbols are mutually exclusive"},
 	} {
 		h := newHarness(rand.Reader)
 		if code := h.run(t, append([]string{"generate"}, tt.args...)...); code != 2 {
@@ -74,7 +74,7 @@ func TestAddGenerateWordsStoresAPassphrase(t *testing.T) {
 	if code := bad.run(t, "--vault", path, "add", "x", "--words", "5"); code != 2 {
 		t.Fatalf("--words without --generate: exit = %d, want 2", code)
 	}
-	if want := "save_pwd: --words requires --generate"; !strings.HasPrefix(bad.stderr.String(), want) {
+	if want := "nook: --words requires --generate"; !strings.HasPrefix(bad.stderr.String(), want) {
 		t.Fatalf("stderr = %q, want it to start with %q", bad.stderr.String(), want)
 	}
 }

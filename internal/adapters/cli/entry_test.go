@@ -13,7 +13,7 @@ var update = flag.Bool("update", false, "rewrite golden files in testdata")
 
 const (
 	entryPassword = "s3cret-entry-pw"
-	unlockLine    = "save_pwd: cannot unlock vault: wrong master password or corrupted file\n"
+	unlockLine    = "nook: cannot unlock vault: wrong master password or corrupted file\n"
 )
 
 // githubAdd is the spec's user story 10 invocation, minus the vault flag.
@@ -203,7 +203,7 @@ func TestEntryCommandsAgainstMissingVault(t *testing.T) {
 
 			code := h.run(t, append([]string{"--vault", path}, tt.args...)...)
 
-			assertFailure(t, h, code, `no vault at `+path+`; run "save_pwd init" first`)
+			assertFailure(t, h, code, `no vault at `+path+`; run "nook init" first`)
 			assertNoFile(t, path)
 		})
 	}

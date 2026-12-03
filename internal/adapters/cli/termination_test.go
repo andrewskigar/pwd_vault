@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"save_pwd/internal/adapters/cli"
+	"nook/internal/adapters/cli"
 )
 
 func TestTerminationCauseSetsTheExitCode(t *testing.T) {

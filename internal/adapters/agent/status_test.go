@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 func assertStatus(t *testing.T, h *harness, path string, wantIdle, wantMax time.Duration) {

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // Session is one unlocked vault serving a single command: Open loads and

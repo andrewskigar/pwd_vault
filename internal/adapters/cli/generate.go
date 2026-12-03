@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"save_pwd/internal/passgen"
+	"nook/internal/passgen"
 )
 
 const (

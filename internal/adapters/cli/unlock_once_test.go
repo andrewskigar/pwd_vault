@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // countingStore is the real encfile store with every Load and Save counted, so
@@ -121,7 +121,7 @@ func TestAddAgainstMissingVaultFailsAfterOnlyTheMasterPassword(t *testing.T) {
 
 		code := h.run(t, "--vault", path, "add", "github")
 
-		assertFailure(t, h, code, `no vault at `+path+`; run "save_pwd init" first`)
+		assertFailure(t, h, code, `no vault at `+path+`; run "nook init" first`)
 		assertPrompts(t, h, "Master password: ")
 		assertNoFile(t, path)
 	})
@@ -133,7 +133,7 @@ func TestAddAgainstMissingVaultFailsAfterOnlyTheMasterPassword(t *testing.T) {
 
 		code := h.run(t, "--password-stdin", "--vault", path, "add", "github")
 
-		assertFailure(t, h, code, `no vault at `+path+`; run "save_pwd init" first`)
+		assertFailure(t, h, code, `no vault at `+path+`; run "nook init" first`)
 		assertPrompts(t, h)
 		assertNoFile(t, path)
 	})

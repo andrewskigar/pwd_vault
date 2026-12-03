@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"save_pwd/internal/adapters/transfer"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/transfer"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 const (
@@ -44,7 +44,7 @@ func newImportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 		Use:   "import <file.csv>",
 		Short: "Import entries from a CSV export of another password manager",
 		Long: "Import entries from a CSV export: Chrome, Edge, Firefox, Safari, Bitwarden, KeePassXC,\n" +
-			"1Password, LastPass or save_pwd export. Columns are matched by their header names.\n" +
+			"1Password, LastPass or nook export. Columns are matched by their header names.\n" +
 			"Rows without a password are skipped; an entry identical to a stored one is not added again.\n" +
 			"Nothing is saved unless every row is valid.",
 		Args: cobra.ExactArgs(1),

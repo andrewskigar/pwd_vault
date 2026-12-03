@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 var errDeleteAborted = errors.New("deletion aborted")

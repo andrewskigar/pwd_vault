@@ -1,6 +1,6 @@
-# save_pwd
+# nook
 
-save_pwd is a command-line password vault. It keeps all your credentials in one
+nook is a command-line password vault. It keeps all your credentials in one
 encrypted file, unlocked by a single master password. Each entry has a name, a
 kind (`site`, `card`, `note` or `other`), a username, a password, a URL, notes,
 created and updated timestamps and an optional expiry date. Names keep the spelling
@@ -64,14 +64,14 @@ passwords:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify save_pwd_v1.2.3_linux_amd64 --repo andrewskigar/pwd_vault
+gh attestation verify nook_v1.2.3_linux_amd64 --repo andrewskigar/pwd_vault
 ```
 
 Or build it from a clone with Go (the toolchain `go.mod` names downloads by
-itself; on Windows the binary is `save_pwd.exe`):
+itself; on Windows the binary is `nook.exe`):
 
 ```sh
-go install ./cmd/save_pwd
+go install ./cmd/nook
 ```
 
 Building on Windows, cross-compiling, setting the version and reproducing a
@@ -82,15 +82,15 @@ release byte for byte are in [docs/install.md](docs/install.md).
 The vault path is chosen in this order:
 
 1. `--vault PATH`
-2. the `SAVE_PWD_VAULT` environment variable (an empty value counts as unset)
-3. the default, `save_pwd/vault.db` inside the user config directory
+2. the `NOOK_VAULT` environment variable (an empty value counts as unset)
+3. the default, `nook/vault.db` inside the user config directory
    (`os.UserConfigDir()`):
 
 | OS      | Default vault path                                                      |
 |---------|-------------------------------------------------------------------------|
-| Windows | `%AppData%\save_pwd\vault.db`                                           |
-| macOS   | `~/Library/Application Support/save_pwd/vault.db`                       |
-| Linux   | `$XDG_CONFIG_HOME/save_pwd/vault.db`, or `~/.config/save_pwd/vault.db`  |
+| Windows | `%AppData%\nook\vault.db`                                           |
+| macOS   | `~/Library/Application Support/nook/vault.db`                       |
+| Linux   | `$XDG_CONFIG_HOME/nook/vault.db`, or `~/.config/nook/vault.db`  |
 
 `generate` does not use a vault, so it ignores all of these.
 
@@ -99,16 +99,16 @@ The vault path is chosen in this order:
 Interactively (needs a terminal; prompts go to stderr and input is hidden):
 
 ```console
-$ save_pwd init
+$ nook init
 Master password:
 Repeat master password:
-Created vault at /home/alice/.config/save_pwd/vault.db
-$ save_pwd add github --username alice --url https://github.com
+Created vault at /home/alice/.config/nook/vault.db
+$ nook add github --username alice --url https://github.com
 Master password:
 Entry password:
 Repeat entry password:
 Added "github"
-$ save_pwd get github
+$ nook get github
 Master password:
 Name:     github
 ...
@@ -119,13 +119,13 @@ The master password must be at least 8 characters; 12 or more is recommended.
 To type it once for a series of commands, unlock the vault first:
 
 ```console
-$ save_pwd unlock
+$ nook unlock
 Master password:
-Unlocked vault at /home/alice/.config/save_pwd/vault.db; it locks after 15m idle or 8h at most.
-$ save_pwd get github
+Unlocked vault at /home/alice/.config/nook/vault.db; it locks after 15m idle or 8h at most.
+$ nook get github
 Name:     github
 ...
-$ save_pwd lock
+$ nook lock
 All vaults locked.
 ```
 
@@ -158,7 +158,7 @@ codes are in the [command reference](docs/commands.md).
 
 ## Backup and recovery
 
-Everything save_pwd knows is in the one vault file (see
+Everything nook knows is in the one vault file (see
 [Vault location](#vault-location)); the unlock agent only holds a key for a
 while. If that file is lost or damaged, so are your passwords, so keep copies
 of it.
@@ -172,11 +172,11 @@ of it.
   master password:
 
   ```sh
-  save_pwd --vault /media/usb/vault.db list
+  nook --vault /media/usb/vault.db list
   ```
 
 - **Restore** by copying the backup back to the vault path, or point
-  `--vault` or `SAVE_PWD_VAULT` at it. A restored file holds what the vault
+  `--vault` or `NOOK_VAULT` at it. A restored file holds what the vault
   held when it was copied: later changes are not in it. If other accounts can
   read the restored file, the next command
   [warns](SECURITY.md#security-model) and the next save makes it owner-only
@@ -202,4 +202,4 @@ Tests, lint, fuzzing, CI and the package layout are in
 
 ## License
 
-save_pwd is released under the [MIT License](LICENSE).
+nook is released under the [MIT License](LICENSE).

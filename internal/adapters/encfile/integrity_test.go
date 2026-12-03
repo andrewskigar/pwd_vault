@@ -10,9 +10,9 @@ import (
 	"runtime"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // Header offsets from the spec's file format layout, the same in formats 1 and 2.

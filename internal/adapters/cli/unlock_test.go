@@ -147,7 +147,7 @@ func TestUnlockAndLockUsageErrorsComeBeforeAnyPromptOrAgentCall(t *testing.T) {
 			code := h.run(t, append([]string{"--vault", path}, tt.args...)...)
 
 			assertExit(t, h, code, 2)
-			if got, want := h.stderr.String(), "save_pwd: "+tt.want+"\n"+helpHint+"\n"; got != want {
+			if got, want := h.stderr.String(), "nook: "+tt.want+"\n"+helpHint+"\n"; got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}
 			if h.stdout.Len() != 0 {
@@ -199,7 +199,7 @@ func TestUnlockFailuresSendNothingToTheAgent(t *testing.T) {
 
 		code := h.run(t, "--vault", path, "unlock")
 
-		assertFailure(t, h, code, `no vault at `+path+`; run "save_pwd init" first`)
+		assertFailure(t, h, code, `no vault at `+path+`; run "nook init" first`)
 		assertAgentCalls(t, h.agent)
 		assertNoFile(t, path)
 	})
@@ -215,7 +215,7 @@ func TestUnlockReportsAnAgentPutFailure(t *testing.T) {
 	code := h.run(t, "--vault", path, "unlock")
 
 	assertExit(t, h, code, 1)
-	if got, want := h.stderr.String(), "save_pwd: could not start or reach the unlock agent: pipe busy\n"; got != want {
+	if got, want := h.stderr.String(), "nook: could not start or reach the unlock agent: pipe busy\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 	if h.stdout.Len() != 0 {
@@ -282,7 +282,7 @@ func TestLockReportsAnAgentFailure(t *testing.T) {
 	code := h.run(t, "lock")
 
 	assertExit(t, h, code, 1)
-	if got, want := h.stderr.String(), "save_pwd: could not reach the unlock agent: the unlock agent endpoint belongs to another user\n"; got != want {
+	if got, want := h.stderr.String(), "nook: could not reach the unlock agent: the unlock agent endpoint belongs to another user\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 	if h.stdout.Len() != 0 {
@@ -300,7 +300,7 @@ func TestHiddenAgentSubcommandRunsServeAgent(t *testing.T) {
 		stderr string
 	}{
 		{name: "clean stop", code: 0},
-		{name: "failure", err: errors.New("pipe already exists"), code: 1, stderr: "save_pwd: pipe already exists\n"},
+		{name: "failure", err: errors.New("pipe already exists"), code: 1, stderr: "nook: pipe already exists\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

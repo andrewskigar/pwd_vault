@@ -9,7 +9,7 @@ Accepted. Supersedes the "mlock and `VirtualLock` stay out of scope" part of
 ## Context
 
 The unlock agent holds each vault key for up to its maximum lifetime (24 h at
-most). It is the longest-lived secret save_pwd keeps, and an idle agent's
+most). It is the longest-lived secret nook keeps, and an idle agent's
 pages are good candidates for the OS to write to swap or the page file, where
 the key outlives the agent. Every other command holds its secrets for
 seconds and wipes them; locking memory for those would cost more than it

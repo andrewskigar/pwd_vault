@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // storedText is one entry's text fields: name, username and URL as the

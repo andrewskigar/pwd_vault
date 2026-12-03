@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 func assertZero(t *testing.T, what string, buf []byte) {

@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"io"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // Prompter reads a secret without echo; the prompt goes to stderr. Ctrl+C at
@@ -137,7 +137,7 @@ func (s *secretSource) confirmedMaster(prompt, repeat string) (app.MasterPasswor
 
 // master reads the master password of an existing vault: one prompt or the
 // first stdin line. A typo surfaces as the unlock error, so no confirmation.
-// With a key file (--key-file or SAVE_PWD_KEY_FILE), its digest comes along.
+// With a key file (--key-file or NOOK_KEY_FILE), its digest comes along.
 func (s *secretSource) master() (app.MasterPassword, error) {
 	b, err := s.read(promptMaster)
 	if err != nil {

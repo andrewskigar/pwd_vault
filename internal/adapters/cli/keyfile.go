@@ -13,9 +13,9 @@ const (
 	flagKeyFile    = "key-file"
 	flagNewKeyFile = "new-key-file"
 	flagNoKeyFile  = "no-key-file"
-	envKeyFile     = "SAVE_PWD_KEY_FILE"
+	envKeyFile     = "NOOK_KEY_FILE"
 
-	// keyFileSize is how many random bytes a key file save_pwd creates
+	// keyFileSize is how many random bytes a key file nook creates
 	// holds: 256 bits, as many as the vault key.
 	keyFileSize = 32
 	// maxKeyFileSize bounds what is read, so pointing --key-file at a huge
@@ -26,7 +26,7 @@ const (
 var errKeyFileEmpty = errors.New("the key file is empty")
 
 // keyFilePath is the key file for master-password unlocks: --key-file, else
-// SAVE_PWD_KEY_FILE (empty counts as unset), else none.
+// NOOK_KEY_FILE (empty counts as unset), else none.
 func (s *secretSource) keyFilePath() (string, bool) {
 	if s.opts.keyFile != "" {
 		return s.opts.keyFile, true

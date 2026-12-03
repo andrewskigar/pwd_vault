@@ -15,7 +15,7 @@ const (
 	// runtimeDirVar names the per-login runtime directory, which only its
 	// user can enter and which the system empties at logout.
 	runtimeDirVar = "XDG_RUNTIME_DIR"
-	socketDirName = "save_pwd"
+	socketDirName = "nook"
 	socketName    = "agent.sock"
 )
 
@@ -41,7 +41,7 @@ func userEndpoint(env Env) (socketEndpoint, error) {
 	return socketEndpoint{dir: dir, path: filepath.Join(dir, socketName), owner: uid, peerUID: uid}, nil
 }
 
-// socketDir is save_pwd in the runtime directory when the environment names
+// socketDir is nook in the runtime directory when the environment names
 // an absolute one, else in the user's config directory. A relative runtime
 // directory would depend on the working directory, so client and agent
 // could disagree on it.

@@ -6,7 +6,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 // newTestAgent is an agent on a pipe of the test's own.

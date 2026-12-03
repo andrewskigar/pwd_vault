@@ -45,7 +45,7 @@ func TestCompletionScriptIsAvailable(t *testing.T) {
 	if code := h.run(t, "completion", "bash"); code != 0 {
 		t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
 	}
-	if !strings.Contains(h.stdout.String(), "__start_save_pwd") {
+	if !strings.Contains(h.stdout.String(), "__start_nook") {
 		t.Fatal("no bash completion script")
 	}
 }

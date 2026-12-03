@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 func assertMode(t *testing.T, path string, want os.FileMode) {

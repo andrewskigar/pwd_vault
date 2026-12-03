@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // agentKey stands for a vault key handed in from outside the store, as an

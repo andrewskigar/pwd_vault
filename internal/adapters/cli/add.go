@@ -7,9 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
-	"save_pwd/internal/passgen"
+	"nook/internal/app"
+	"nook/internal/domain"
+	"nook/internal/passgen"
 )
 
 type addOptions struct {

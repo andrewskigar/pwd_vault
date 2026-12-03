@@ -70,7 +70,7 @@ func TestListExpiringRefusesADayCountBeforeAnyPrompt(t *testing.T) {
 	}
 	h := newVaultHarness(t)
 	h.run(t, "--vault", path, "list", "--expiring", "-1")
-	if want := "save_pwd: --expiring must be 0 to 36500 days\n"; !strings.HasPrefix(h.stderr.String(), want) {
+	if want := "nook: --expiring must be 0 to 36500 days\n"; !strings.HasPrefix(h.stderr.String(), want) {
 		t.Fatalf("stderr = %q, want it to start with %q", h.stderr.String(), want)
 	}
 }
@@ -84,7 +84,7 @@ func TestGetNotesAnExpiredEntryOnStderrOnly(t *testing.T) {
 		note string
 	}{
 		{day: time.Date(2027, 1, 31, 23, 0, 0, 0, time.UTC), note: ""},
-		{day: time.Date(2027, 2, 1, 0, 30, 0, 0, time.UTC), note: "save_pwd: note: \"github\" expired after 2027-01-31\n"},
+		{day: time.Date(2027, 2, 1, 0, 30, 0, 0, time.UTC), note: "nook: note: \"github\" expired after 2027-01-31\n"},
 	} {
 		h := newVaultHarness(t, masterPassword)
 		h.deps.Clock = func() time.Time { return tt.day }

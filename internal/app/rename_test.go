@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 func TestRenameKeepsEveryFieldAndStampsTheUpdate(t *testing.T) {

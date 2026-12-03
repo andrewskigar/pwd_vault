@@ -27,7 +27,7 @@ const (
 	// sessionClassPrefix starts the name of each watch's window class. A
 	// random suffix gives every watch a class of its own, so one watch
 	// unregistering its class never races another creating a window.
-	sessionClassPrefix = "save_pwd-agent-session-"
+	sessionClassPrefix = "nook-agent-session-"
 )
 
 var (

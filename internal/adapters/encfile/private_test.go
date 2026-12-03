@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
+	"nook/internal/adapters/encfile"
 )
 
 func TestWritePrivateFileCreatesAnOwnerOnlyFileAndNeverOverwrites(t *testing.T) {

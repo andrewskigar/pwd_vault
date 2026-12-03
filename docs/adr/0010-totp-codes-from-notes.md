@@ -8,14 +8,14 @@ Accepted.
 
 `import` already keeps the TOTP secrets that other managers export, as a
 `TOTP: otpauth://totp/...` line in the entry's notes (ADR-0007). Those
-secrets were dead weight: save_pwd could not turn them into codes, so users
+secrets were dead weight: nook could not turn them into codes, so users
 still needed a separate authenticator.
 
 Keeping a TOTP secret in the same vault as the password changes what the
 second factor protects against: anyone who opens the vault (the master
 password, or the agent's key while unlocked) gets both factors. A second
 factor kept elsewhere still stops them. This is the user's choice to make;
-save_pwd stores nothing new for it.
+nook stores nothing new for it.
 
 ## Decision
 

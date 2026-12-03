@@ -8,9 +8,9 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // inheritedEveryoneACE matches an allow ACE for Everyone (WD) that the file
@@ -57,7 +57,7 @@ func inheritableGrant(sid *windows.SID, mask windows.ACCESS_MASK) windows.EXPLIC
 	}
 }
 
-// copiedIntoSharedDir writes a save_pwd vault's bytes with os.WriteFile into a
+// copiedIntoSharedDir writes a nook vault's bytes with os.WriteFile into a
 // directory granting Everyone read, so the copy carries only inherited ACEs,
 // as after a restore from backup.
 func copiedIntoSharedDir(t *testing.T) string {

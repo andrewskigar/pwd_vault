@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/agent"
+	"nook/internal/app"
 )
 
 func TestClientPeerCheckFailureWritesNothing(t *testing.T) {

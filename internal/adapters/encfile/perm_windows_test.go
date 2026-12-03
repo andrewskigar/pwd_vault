@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // fileFullControl is what Windows stores for GENERIC_ALL on a file or

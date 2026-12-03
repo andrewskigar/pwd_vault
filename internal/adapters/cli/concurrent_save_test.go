@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/cli"
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/cli"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
-const vaultChangedLine = "save_pwd: vault changed since it was unlocked; nothing was saved; run the command again\n"
+const vaultChangedLine = "nook: vault changed since it was unlocked; nothing was saved; run the command again\n"
 
 // hookedPrompter runs hook once, just before the prompt named before, so a
 // test can act while the user would still be typing.
@@ -31,8 +31,8 @@ func (p *hookedPrompter) ReadSecret(prompt string) ([]byte, error) {
 	return p.inner.ReadSecret(prompt)
 }
 
-// commitAsOtherWriter is a second save_pwd process committing in between: its
-// commitChange is a second save_pwd process committing in between: its own
+// commitAsOtherWriter is a second nook process committing in between: its
+// commitChange is a second nook process committing in between: its own
 // store loads the vault, applies change and saves. It returns the file bytes
 // that commit wrote.
 func commitChange(t *testing.T, path string, change func(t *testing.T, store app.VaultStore, v *domain.Vault)) []byte {

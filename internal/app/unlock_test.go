@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // fakeCache is an in-memory KeyCache. It hands out a fresh copy of key on

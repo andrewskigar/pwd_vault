@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/crypto/chacha20poly1305"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // Entry secrets (ADR-0006): each password and each note is sealed on its own
@@ -20,8 +20,8 @@ import (
 // is itself sealed under the vault key, so blobs cannot be dropped, swapped
 // or rolled back one at a time either.
 const (
-	secretInfo    = "save_pwd entry secret v3"
-	secretADMagic = "SAVE_PWD3"
+	secretInfo    = "nook entry secret v3"
+	secretADMagic = "NOOK3"
 	minSecretSize = nonceSize + chacha20poly1305.Overhead
 )
 

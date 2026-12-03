@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 func TestCheckText(t *testing.T) {

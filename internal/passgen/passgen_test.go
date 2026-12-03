@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/domain"
-	"save_pwd/internal/passgen"
+	"nook/internal/domain"
+	"nook/internal/passgen"
 )
 
 // Character sets copied from the spec, independent of the implementation.

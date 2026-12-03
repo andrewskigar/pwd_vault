@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // currentMaster is the password seededForUpdate's vault is opened with.

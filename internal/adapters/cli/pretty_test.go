@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/cli"
+	"nook/internal/adapters/cli"
 )
 
 // readableStyles spells out the colour codes so golden files stay readable:

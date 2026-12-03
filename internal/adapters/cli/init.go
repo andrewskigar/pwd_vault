@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 func newInitCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {

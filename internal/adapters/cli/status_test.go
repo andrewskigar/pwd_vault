@@ -67,7 +67,7 @@ func TestStatusFailures(t *testing.T) {
 	if code := broken.run(t, "--vault", path, "status"); code != 1 {
 		t.Fatalf("agent failure: exit = %d, want 1", code)
 	}
-	if got, want := broken.stderr.String(), "save_pwd: could not reach the unlock agent: the unlock agent endpoint belongs to another user\n"; got != want {
+	if got, want := broken.stderr.String(), "nook: could not reach the unlock agent: the unlock agent endpoint belongs to another user\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 }
@@ -91,14 +91,14 @@ func TestLockVaultLocksOnlyThatVault(t *testing.T) {
 	}
 }
 
-// SAVE_PWD_VAULT picks the vault other commands use, but only an explicit
+// NOOK_VAULT picks the vault other commands use, but only an explicit
 // --vault narrows lock: lock alone still locks everything.
 func TestLockWithOnlyTheEnvironmentVariableLocksEverything(t *testing.T) {
 	t.Parallel()
 
 	path := vaultWithGithub(t)
 	h := unlockedHarness(t, path)
-	h.deps.LookupEnv = mapEnv(map[string]string{"SAVE_PWD_VAULT": path})
+	h.deps.LookupEnv = mapEnv(map[string]string{"NOOK_VAULT": path})
 
 	code := h.run(t, "lock")
 

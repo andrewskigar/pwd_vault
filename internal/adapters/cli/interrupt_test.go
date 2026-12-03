@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/cli"
+	"nook/internal/adapters/cli"
 )
 
-const interruptedLine = "save_pwd: interrupted\n"
+const interruptedLine = "nook: interrupted\n"
 
 // hookedReader runs hook once, just before its first Read, standing in for
 // whatever happens while the user is still deciding what to type.
@@ -34,7 +34,7 @@ func assertInterrupted(t *testing.T, h vaultHarness, code int) {
 	if code != 130 {
 		t.Fatalf("exit = %d, want 130 (stderr %q)", code, h.stderr.String())
 	}
-	if got := h.stderr.String(); !strings.HasSuffix(got, interruptedLine) || strings.Count(got, "save_pwd: ") != 1 {
+	if got := h.stderr.String(); !strings.HasSuffix(got, interruptedLine) || strings.Count(got, "nook: ") != 1 {
 		t.Fatalf("stderr = %q, want it to end with only %q", got, interruptedLine)
 	}
 	if strings.Contains(h.stderr.String(), helpHint) {

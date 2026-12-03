@@ -1,4 +1,4 @@
-# CI for save_pwd. Much of the code is build-tagged per OS (crash-dump
+# CI for nook. Much of the code is build-tagged per OS (crash-dump
 # hardening, peer credentials, the agent transport, file ACLs, clipboard), so
 # every supported OS runs the real tests, and the rest are at least
 # type-checked. Tool versions match ADR-0003 and are built with the module's

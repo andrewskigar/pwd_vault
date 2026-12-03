@@ -45,32 +45,32 @@ func TestAddGenerateHintQuotesTheNameForShells(t *testing.T) {
 		args  []string
 		hint  string
 	}{
-		{name: "bank", added: `"bank"`, hint: `save_pwd get bank --show`},
-		{name: "alice@example.com", added: `"alice@example.com"`, hint: `save_pwd get alice@example.com --show`},
-		{name: "my bank", added: `"my bank"`, hint: `save_pwd get "my bank" --show`},
-		{name: `say "hi"`, added: `"say \"hi\""`, hint: `save_pwd get 'say "hi"' --show`},
-		{name: "$HOME", added: `"$HOME"`, hint: `save_pwd get '$HOME' --show`},
-		{name: "100%", added: `"100%"`, hint: `save_pwd get '100%' --show`},
-		{name: "it's $5", added: `"it's $5"`, hint: `save_pwd get 'it'"'"'s $5' --show`},
+		{name: "bank", added: `"bank"`, hint: `nook get bank --show`},
+		{name: "alice@example.com", added: `"alice@example.com"`, hint: `nook get alice@example.com --show`},
+		{name: "my bank", added: `"my bank"`, hint: `nook get "my bank" --show`},
+		{name: `say "hi"`, added: `"say \"hi\""`, hint: `nook get 'say "hi"' --show`},
+		{name: "$HOME", added: `"$HOME"`, hint: `nook get '$HOME' --show`},
+		{name: "100%", added: `"100%"`, hint: `nook get '100%' --show`},
+		{name: "it's $5", added: `"it's $5"`, hint: `nook get 'it'"'"'s $5' --show`},
 		{
 			name: "x'; $(echo pwned); 'y", added: `"x'; $(echo pwned); 'y"`,
-			hint: `save_pwd get 'x'"'"'; $(echo pwned); '"'"'y' --show`,
+			hint: `nook get 'x'"'"'; $(echo pwned); '"'"'y' --show`,
 		},
 		{
-			name: "-dash", added: `"-dash"`, hint: `save_pwd get --show -- "-dash"`,
+			name: "-dash", added: `"-dash"`, hint: `nook get --show -- "-dash"`,
 			args: []string{"add", "--generate", "--", "-dash"},
 		},
-		{name: "café", added: `"café"`, hint: `save_pwd get "café" --show`},
+		{name: "café", added: `"café"`, hint: `nook get "café" --show`},
 		// PowerShell ends a double-quoted string at any of U+201C U+201D U+201E,
 		// so these names must be single-quoted.
-		{name: "a” ; calc ; “b", added: `"a” ; calc ; “b"`, hint: `save_pwd get 'a” ; calc ; “b' --show`},
-		{name: "„low", added: `"„low"`, hint: `save_pwd get '„low' --show`},
+		{name: "a” ; calc ; “b", added: `"a” ; calc ; “b"`, hint: `nook get 'a” ; calc ; “b' --show`},
+		{name: "„low", added: `"„low"`, hint: `nook get '„low' --show`},
 		// PowerShell ends a single-quoted string at any of U+2018 U+2019 U+201A
 		// U+201B, but treats them as literal inside double quotes.
-		{name: "it’s", added: `"it’s"`, hint: `save_pwd get "it’s" --show`},
-		{name: "it’s $5", added: `"it’s $5"`, hint: `save_pwd get 'it'"’"'s $5' --show`},
-		{name: "‘a‚b‛%", added: `"‘a‚b‛%"`, hint: `save_pwd get ''"‘"'a'"‚"'b'"‛"'%' --show`},
-		{name: "“it’s”", added: `"“it’s”"`, hint: `save_pwd get '“it'"’"'s”' --show`},
+		{name: "it’s", added: `"it’s"`, hint: `nook get "it’s" --show`},
+		{name: "it’s $5", added: `"it’s $5"`, hint: `nook get 'it'"’"'s $5' --show`},
+		{name: "‘a‚b‛%", added: `"‘a‚b‛%"`, hint: `nook get ''"‘"'a'"‚"'b'"‛"'%' --show`},
+		{name: "“it’s”", added: `"“it’s”"`, hint: `nook get '“it'"’"'s”' --show`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

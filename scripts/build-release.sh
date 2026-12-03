@@ -39,13 +39,13 @@ for target in $targets; do
 	goarch=${target#*/}
 	ext=
 	[ "$goos" = windows ] && ext=.exe
-	name="save_pwd_${version}_${goos}_${goarch}${ext}"
+	name="nook_${version}_${goos}_${goarch}${ext}"
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build \
 		-trimpath -buildvcs=true \
 		-ldflags "-buildid= -X main.version=${version}" \
-		-o "$out/$name" ./cmd/save_pwd
+		-o "$out/$name" ./cmd/nook
 	echo "built $out/$name"
 done
 
-(cd "$out" && sha256sum save_pwd_"${version}"_* > SHA256SUMS)
+(cd "$out" && sha256sum nook_"${version}"_* > SHA256SUMS)
 echo "wrote $out/SHA256SUMS"

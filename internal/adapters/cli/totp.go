@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"save_pwd/internal/otp"
+	"nook/internal/otp"
 )
 
 // errNoTOTP means the notes hold no one-time password secret.

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 func mustDate(t *testing.T, s string) domain.Date {

@@ -19,7 +19,7 @@ it, however weak the password.
   that predates this ADR rejects method `2` with the uniform unlock error.
 - With a key file, the key that wraps the vault key is
   `HKDF-SHA256(ikm = Argon2id(password, salt, params), salt = SHA-256(key
-  file), info = "save_pwd vault key wrap with key file v1")`. Both are
+  file), info = "nook vault key wrap with key file v1")`. Both are
   needed; the key file alone is useless without the Argon2id work, and the
   password alone without the file. The payload and per-entry sealing do
   not change: they hang off the vault key.
@@ -27,7 +27,7 @@ it, however weak the password.
   and the bytes are wiped once hashed. `init --key-file PATH` creates a
   missing file with 32 random bytes, owner-only like the vault; an existing
   file is used as it is.
-- The key file comes from `--key-file PATH` or `SAVE_PWD_KEY_FILE`, read with
+- The key file comes from `--key-file PATH` or `NOOK_KEY_FILE`, read with
   every master-password unlock (`app.MasterPassword` carries the digest).
   The unlock agent is unaffected: it holds the vault key, so an unlocked
   vault needs neither the password nor the file.

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/otp"
+	"nook/internal/otp"
 )
 
 // The test vectors of RFC 6238, appendix B: 8 digits, a 30-second step, and

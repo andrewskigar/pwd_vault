@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // VaultStore is the driven port for one vault location.

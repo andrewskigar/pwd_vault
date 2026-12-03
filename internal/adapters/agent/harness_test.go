@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/agent"
+	"nook/internal/app"
 )
 
 // t0 is the fake clock's reading when Serve starts.

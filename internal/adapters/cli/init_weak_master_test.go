@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
 )
 
 // runInitWith creates a vault in a fresh harness, either prompted (typed twice)
@@ -57,7 +57,7 @@ func TestInitWarnsAboutAShortButAcceptedMasterPassword(t *testing.T) {
 				if got, want := h.stdout.String(), "Created vault at "+path+"\n"; got != want {
 					t.Fatalf("stdout = %q, want %q", got, want)
 				}
-				want := fmt.Sprintf("save_pwd: warning: a %d-character master password is weak; use at least 12\n", tt.characters)
+				want := fmt.Sprintf("nook: warning: a %d-character master password is weak; use at least 12\n", tt.characters)
 				if got := h.stderr.String(); got != want {
 					t.Fatalf("stderr = %q, want %q", got, want)
 				}
@@ -98,7 +98,7 @@ func TestInitRejectsASevenCharacterMasterPasswordWithoutWarning(t *testing.T) {
 			h, path, code := runInitWith(t, "abcd123", src.stdin)
 
 			assertFailure(t, h, code, "")
-			if got, want := h.stderr.String(), "save_pwd: master password must be at least 8 characters\n"; got != want {
+			if got, want := h.stderr.String(), "nook: master password must be at least 8 characters\n"; got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}
 			assertNoFile(t, path)
@@ -134,7 +134,7 @@ func TestInitWarnsOnlyAfterReportingTheCreatedVault(t *testing.T) {
 
 	want := []string{
 		"out:Created vault at " + path + "\n",
-		"err:save_pwd: warning: a 8-character master password is weak; use at least 12\n",
+		"err:nook: warning: a 8-character master password is weak; use at least 12\n",
 	}
 	if strings.Join(streams.log, "|") != strings.Join(want, "|") {
 		t.Fatalf("writes = %q, want %q", streams.log, want)

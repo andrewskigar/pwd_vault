@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // The wire protocol: one request and one response per connection, each a

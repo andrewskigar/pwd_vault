@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
 )
 
 const exposurePassword = "exposure password"
 
-// vaultCreatedAt writes an empty vault at path the way save_pwd init does.
+// vaultCreatedAt writes an empty vault at path the way nook init does.
 func vaultCreatedAt(t *testing.T, path string) {
 	t.Helper()
 	if err := encfile.New(path, cheapParams()).Create(t.Context(), master(exposurePassword)); err != nil {
@@ -55,15 +55,15 @@ func TestExposedIsFalseWhenTheVaultIsMissing(t *testing.T) {
 	}
 }
 
-// A vault save_pwd wrote is owner-only on every platform (mode 0600, or the
+// A vault nook wrote is owner-only on every platform (mode 0600, or the
 // protected owner+SYSTEM DACL), so it never counts as exposed.
-func TestVaultCreatedBySavePwdIsNotExposed(t *testing.T) {
+func TestVaultCreatedByNookIsNotExposed(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "v.db")
 	vaultCreatedAt(t, path)
 
 	if exposedAfterLoad(t, path) {
-		t.Fatal("Exposed() = true for a vault save_pwd created, want false")
+		t.Fatal("Exposed() = true for a vault nook created, want false")
 	}
 }

@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 // shortTempDir is a new directory with a short path: a socket's path must
@@ -54,7 +54,7 @@ func testEnv(vars map[string]string, configDir string) agent.Env {
 func runtimeDirEnv(t *testing.T) (env agent.Env, dir, sock string) {
 	t.Helper()
 	runtime := shortTempDir(t)
-	dir = filepath.Join(runtime, "save_pwd")
+	dir = filepath.Join(runtime, "nook")
 	return testEnv(map[string]string{"XDG_RUNTIME_DIR": runtime}, ""), dir, filepath.Join(dir, "agent.sock")
 }
 
@@ -191,10 +191,10 @@ func TestSocketPathSelection(t *testing.T) {
 		vars map[string]string
 		want string
 	}{
-		{"runtime dir", map[string]string{"XDG_RUNTIME_DIR": "/run/user/1000"}, "/run/user/1000/save_pwd/agent.sock"},
-		{"no runtime dir", map[string]string{}, "/home/me/.config/save_pwd/agent.sock"},
-		{"empty runtime dir", map[string]string{"XDG_RUNTIME_DIR": ""}, "/home/me/.config/save_pwd/agent.sock"},
-		{"relative runtime dir", map[string]string{"XDG_RUNTIME_DIR": "run/user/1000"}, "/home/me/.config/save_pwd/agent.sock"},
+		{"runtime dir", map[string]string{"XDG_RUNTIME_DIR": "/run/user/1000"}, "/run/user/1000/nook/agent.sock"},
+		{"no runtime dir", map[string]string{}, "/home/me/.config/nook/agent.sock"},
+		{"empty runtime dir", map[string]string{"XDG_RUNTIME_DIR": ""}, "/home/me/.config/nook/agent.sock"},
+		{"relative runtime dir", map[string]string{"XDG_RUNTIME_DIR": "run/user/1000"}, "/home/me/.config/nook/agent.sock"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -221,15 +221,15 @@ func TestServeAndClientMeetAtTheSelectedPath(t *testing.T) {
 		}},
 		{"no runtime dir", func(t *testing.T) (agent.Env, string) {
 			config := shortTempDir(t)
-			return testEnv(map[string]string{}, config), filepath.Join(config, "save_pwd", "agent.sock")
+			return testEnv(map[string]string{}, config), filepath.Join(config, "nook", "agent.sock")
 		}},
 		{"relative runtime dir", func(t *testing.T) (agent.Env, string) {
 			config := shortTempDir(t)
-			return testEnv(map[string]string{"XDG_RUNTIME_DIR": "run"}, config), filepath.Join(config, "save_pwd", "agent.sock")
+			return testEnv(map[string]string{"XDG_RUNTIME_DIR": "run"}, config), filepath.Join(config, "nook", "agent.sock")
 		}},
 		{"missing config dir", func(t *testing.T) (agent.Env, string) {
 			config := filepath.Join(shortTempDir(t), "cfg")
-			return testEnv(map[string]string{}, config), filepath.Join(config, "save_pwd", "agent.sock")
+			return testEnv(map[string]string{}, config), filepath.Join(config, "nook", "agent.sock")
 		}},
 	}
 	for _, tt := range tests {
@@ -524,7 +524,7 @@ func TestPutStartsADetachedAgent(t *testing.T) {
 	// This process is the client of a separate agent process here.
 	agent.MakeDumpable(t)
 	runtime := shortTempDir(t)
-	sock := filepath.Join(runtime, "save_pwd", "agent.sock")
+	sock := filepath.Join(runtime, "nook", "agent.sock")
 	pidFile := filepath.Join(shortTempDir(t), "pid")
 	t.Setenv("XDG_RUNTIME_DIR", runtime)
 	t.Setenv(helperPIDEnv, pidFile)
@@ -562,7 +562,7 @@ func TestPutStartsADetachedAgent(t *testing.T) {
 
 func TestAgentHandsKeysOnlyToItsOwnExecutable(t *testing.T) {
 	other := filepath.Join(shortTempDir(t), "other-program")
-	if err := os.WriteFile(other, []byte("not save_pwd"), 0o700); err != nil {
+	if err := os.WriteFile(other, []byte("not nook"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {

@@ -9,7 +9,7 @@ import (
 
 // pipePrefix starts the name of every user's agent pipe; the user's SID
 // follows, so each account has a pipe of its own.
-const pipePrefix = `\\.\pipe\save_pwd-agent-`
+const pipePrefix = `\\.\pipe\nook-agent-`
 
 // pipeEndpoint is where an agent listens and whom each end trusts.
 type pipeEndpoint struct {

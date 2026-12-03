@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // A save with the master password re-wraps the vault key with the stronger of

@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // These tests pin how the store answers credentials that are neither the

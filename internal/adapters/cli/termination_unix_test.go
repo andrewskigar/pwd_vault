@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/cli"
+	"nook/internal/adapters/cli"
 )
 
 func TestNotifyTerminationCancelsOnSIGTERM(t *testing.T) {

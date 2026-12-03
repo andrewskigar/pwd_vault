@@ -187,7 +187,7 @@ func TestGetFieldWithJSONIsAUsageErrorBeforeAnyAccess(t *testing.T) {
 	if code != 2 {
 		t.Fatalf("exit = %d, want 2 (stderr %q)", code, h.stderr.String())
 	}
-	want := "save_pwd: --field and --json are mutually exclusive\n" + helpHint + "\n"
+	want := "nook: --field and --json are mutually exclusive\n" + helpHint + "\n"
 	if got := h.stderr.String(); got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}

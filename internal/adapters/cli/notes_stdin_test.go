@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/cli"
+	"nook/internal/adapters/cli"
 )
 
-const notesConflictStderr = "save_pwd: --notes and --notes-stdin are mutually exclusive\n" + helpHint + "\n"
+const notesConflictStderr = "nook: --notes and --notes-stdin are mutually exclusive\n" + helpHint + "\n"
 
 // notesOf reads the named entry back through `get` and returns its Notes value,
 // so tests see what was stored without trusting add's or update's output.
@@ -250,7 +250,7 @@ func TestNotesStdinFailsBeforeNotesOnWrongMasterOrMissingEntry(t *testing.T) {
 	}{
 		{name: "add wrong master", args: []string{"add", "bank", "--notes-stdin"}, want: unlockLine},
 		{name: "update wrong master", args: []string{"update", "github", "--notes-stdin"}, want: unlockLine},
-		{name: "update missing entry", args: []string{"update", "nope", "--notes-stdin"}, want: "save_pwd: entry \"nope\" not found\n"},
+		{name: "update missing entry", args: []string{"update", "nope", "--notes-stdin"}, want: "nook: entry \"nope\" not found\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -324,7 +324,7 @@ func TestNotesPromptFailuresSaveNothing(t *testing.T) {
 			code := h.run(t, append([]string{"--vault", path}, tt.args...)...)
 
 			assertExit(t, h, code, 1)
-			if got, want := h.stderr.String(), "save_pwd: no terminal available; use --password-stdin\n"; got != want {
+			if got, want := h.stderr.String(), "nook: no terminal available; use --password-stdin\n"; got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}
 			if got := h.prompter.prompts[len(h.prompter.prompts)-1]; got != "Notes: " {

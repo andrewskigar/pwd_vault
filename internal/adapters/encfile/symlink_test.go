@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // symlink creates link -> target, skipping the test where the OS does not

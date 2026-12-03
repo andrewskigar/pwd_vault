@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // A master-password Save re-wraps the vault key under whatever password it is

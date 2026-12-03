@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/cli"
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/cli"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 const (
@@ -340,7 +340,7 @@ func TestCopyClearsAnywayWhenTheClipboardCannotBeReadBack(t *testing.T) {
 		t.Fatalf("clipboard text = %q, want empty", h.clip.text)
 	}
 	want := copiedNotice("30s") +
-		"save_pwd: warning: could not read the clipboard back (clipboard busy); clearing it anyway\n" +
+		"nook: warning: could not read the clipboard back (clipboard busy); clearing it anyway\n" +
 		clearedLine
 	if got := h.stderr.String(); got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
@@ -454,7 +454,7 @@ func TestCopyFailureToSetExitsOneWithoutACountdown(t *testing.T) {
 	code := h.run(t, "--vault", path, "get", "github", "--copy")
 
 	assertFailure(t, h.vaultHarness, code, "copy to clipboard")
-	if got, want := h.stderr.String(), "save_pwd: copy to clipboard: clipboard locked\n"; got != want {
+	if got, want := h.stderr.String(), "nook: copy to clipboard: clipboard locked\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 	h.assertOps(t, "Set("+entryPassword+")")
@@ -466,7 +466,7 @@ func TestCopyFailureToSetExitsOneWithoutACountdown(t *testing.T) {
 func TestCopyFailureToClearExitsOne(t *testing.T) {
 	t.Parallel()
 
-	const clearFailed = "save_pwd: could not clear clipboard: access denied\n"
+	const clearFailed = "nook: could not clear clipboard: access denied\n"
 	t.Run("after expiry", func(t *testing.T) {
 		path := vaultWithGithub(t)
 		h := newCopyHarness(t, masterPassword)
@@ -531,7 +531,7 @@ func TestCopyClearsBeforeFailingWhenStdoutCannotBeWritten(t *testing.T) {
 	if len(h.after.durations) != 0 {
 		t.Fatalf("After was called with %v, want no countdown after a failed write", h.after.durations)
 	}
-	if got, want := h.stderr.String(), clearedLine+"save_pwd: write entry: broken pipe\n"; got != want {
+	if got, want := h.stderr.String(), clearedLine+"nook: write entry: broken pipe\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 	h.assertNoPasswordPrinted(t)
@@ -543,7 +543,7 @@ func TestCopyClearsBeforeFailingWhenStdoutCannotBeWritten(t *testing.T) {
 func TestCopyRefusesAPasswordWithANULByte(t *testing.T) {
 	t.Parallel()
 
-	const refusal = "save_pwd: this password cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field password without --copy\n"
+	const refusal = "nook: this password cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field password without --copy\n"
 	path := newVault(t)
 	add := newVaultHarness(t).withStdin(masterPassword + "\n" + "pw\x00with-nul\n")
 	if code := add.run(t, "--password-stdin", "--vault", path, "add", "nul"); code != 0 {
@@ -563,16 +563,16 @@ func TestCopyRefusesAPasswordWithANULByte(t *testing.T) {
 func TestCopyUsageErrorsBeforeAnyAccess(t *testing.T) {
 	t.Parallel()
 
-	const outOfRange = "save_pwd: --clear-after must be greater than 0 and at most 10m\n"
+	const outOfRange = "nook: --clear-after must be greater than 0 and at most 10m\n"
 	tests := []struct {
 		name   string
 		args   []string
 		stderr string // the whole stderr; empty means only the exit code and the hint are checked
 	}{
-		{name: "unknown field", args: []string{"--copy", "--field", "secret"}, stderr: "save_pwd: unknown field \"secret\"; valid fields: " + validFieldsList + "\n"},
-		{name: "json", args: []string{"--copy", "--json"}, stderr: "save_pwd: --json and --copy are mutually exclusive\n"},
-		{name: "show", args: []string{"--copy", "--show"}, stderr: "save_pwd: --show and --copy are mutually exclusive\n"},
-		{name: "clear-after without copy", args: []string{"--clear-after", "45s"}, stderr: "save_pwd: --clear-after requires --copy\n"},
+		{name: "unknown field", args: []string{"--copy", "--field", "secret"}, stderr: "nook: unknown field \"secret\"; valid fields: " + validFieldsList + "\n"},
+		{name: "json", args: []string{"--copy", "--json"}, stderr: "nook: --json and --copy are mutually exclusive\n"},
+		{name: "show", args: []string{"--copy", "--show"}, stderr: "nook: --show and --copy are mutually exclusive\n"},
+		{name: "clear-after without copy", args: []string{"--clear-after", "45s"}, stderr: "nook: --clear-after requires --copy\n"},
 		{name: "zero", args: []string{"--copy", "--clear-after", "0s"}, stderr: outOfRange},
 		{name: "negative", args: []string{"--copy", "--clear-after", "-1s"}, stderr: outOfRange},
 		{name: "too long", args: []string{"--copy", "--clear-after", "11m"}, stderr: outOfRange},

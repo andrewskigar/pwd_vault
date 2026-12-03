@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/cli"
+	"nook/internal/adapters/cli"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 	digitSet     = "0123456789"
 	symbolSet    = "!@#$%^&*()-_=+[]{};:,.?/~"
 	ambiguousSet = "O0o1lI"
-	helpHint     = "Run 'save_pwd --help' for usage."
+	helpHint     = "Run 'nook --help' for usage."
 )
 
 // harness captures one in-process invocation of the CLI.
@@ -134,8 +134,8 @@ func TestGenerateWeakLengthWarnsOnStderr(t *testing.T) {
 	if len(pw) != 10 {
 		t.Fatalf("password %q has length %d, want 10", pw, len(pw))
 	}
-	if !strings.HasPrefix(h.stderr.String(), "save_pwd: ") || !strings.Contains(h.stderr.String(), "warning") {
-		t.Fatalf("stderr = %q, want a save_pwd: weak-length warning", h.stderr.String())
+	if !strings.HasPrefix(h.stderr.String(), "nook: ") || !strings.Contains(h.stderr.String(), "warning") {
+		t.Fatalf("stderr = %q, want a nook: weak-length warning", h.stderr.String())
 	}
 	if strings.Contains(h.stderr.String(), pw) {
 		t.Fatal("the warning must not contain the password")
@@ -170,8 +170,8 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 				t.Fatalf("stdout = %q, want empty", h.stdout.String())
 			}
 			stderr := h.stderr.String()
-			if !strings.HasPrefix(stderr, "save_pwd: ") {
-				t.Fatalf("stderr = %q, want the save_pwd: prefix", stderr)
+			if !strings.HasPrefix(stderr, "nook: ") {
+				t.Fatalf("stderr = %q, want the nook: prefix", stderr)
 			}
 			if !strings.Contains(stderr, helpHint) {
 				t.Fatalf("stderr = %q, want the --help hint", stderr)
@@ -231,8 +231,8 @@ func TestGenerateFailingRandomnessExitsOne(t *testing.T) {
 		t.Fatalf("stdout = %q, want empty", h.stdout.String())
 	}
 	stderr := h.stderr.String()
-	if !strings.HasPrefix(stderr, "save_pwd: ") || !strings.Contains(stderr, "entropy unavailable") {
-		t.Fatalf("stderr = %q, want a save_pwd: message naming the reader failure", stderr)
+	if !strings.HasPrefix(stderr, "nook: ") || !strings.Contains(stderr, "entropy unavailable") {
+		t.Fatalf("stderr = %q, want a nook: message naming the reader failure", stderr)
 	}
 	if strings.Contains(stderr, helpHint) {
 		t.Fatalf("stderr = %q, a runtime failure must not show the usage hint", stderr)

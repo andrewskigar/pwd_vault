@@ -8,7 +8,7 @@ import (
 	"net"
 	"time"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 var (

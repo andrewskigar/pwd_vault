@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // entryJSON is get --json's object. Every key is always present, in this

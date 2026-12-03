@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 const (

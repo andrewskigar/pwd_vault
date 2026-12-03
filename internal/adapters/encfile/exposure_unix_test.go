@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // vaultWithMode creates a vault and then sets mode, as a copy, a restore or a

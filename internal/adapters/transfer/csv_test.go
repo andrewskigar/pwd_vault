@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/transfer"
+	"nook/internal/adapters/transfer"
 )
 
 func read(t *testing.T, csv string) ([]transfer.Record, transfer.Report) {
@@ -48,7 +48,7 @@ func TestReadCSVUnderstandsCommonExports(t *testing.T) {
 			want: transfer.Record{Row: 2, Name: "Bank", Kind: "site", Username: "c", Password: "pw4", Notes: "multi\nline"},
 		},
 		{
-			name: "save_pwd's own export",
+			name: "nook's own export",
 			csv:  "name,kind,username,password,url,notes,expires_on\nVisa,card,Jo,4111,,,2030-01-31\n",
 			want: transfer.Record{Row: 2, Name: "Visa", Kind: "card", Username: "Jo", Password: "4111", Expires: "2030-01-31"},
 		},

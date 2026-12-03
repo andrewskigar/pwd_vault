@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 func sessionWith(t *testing.T, names ...string) *app.Session {

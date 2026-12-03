@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 // testAgent is an agent on an endpoint of the test's own (newTestAgent of

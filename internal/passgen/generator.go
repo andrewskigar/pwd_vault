@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 const (

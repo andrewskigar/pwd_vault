@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 func TestASecretOpensOnlyForItsEntryAndField(t *testing.T) {

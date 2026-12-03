@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"testing"
 
-	"save_pwd/internal/adapters/transfer"
+	"nook/internal/adapters/transfer"
 )
 
 // FuzzReadCSV feeds arbitrary files to the importer. It must never panic,
 // every record it returns has a password and a name, and whatever it reads
-// survives save_pwd's own export and import unchanged.
+// survives nook's own export and import unchanged.
 func FuzzReadCSV(f *testing.F) {
 	f.Add([]byte("name,url,username,password,note\nGitHub,https://github.com,alice,pw,n\n"))
 	f.Add([]byte("url,username,password\nhttps://www.x.org,,pw\n,,\n"))

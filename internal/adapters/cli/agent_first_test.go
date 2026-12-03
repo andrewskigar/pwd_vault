@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // credentialKind names the secret a store call was given.
@@ -247,7 +247,7 @@ func TestUnlockedDeleteAbortsOnAnythingButYes(t *testing.T) {
 	code := h.run(t, "--vault", path, "delete", "github")
 
 	assertExit(t, h, code, 1)
-	if got, want := h.stderr.String(), "Delete entry \"github\"? [y/N] save_pwd: deletion aborted\n"; got != want {
+	if got, want := h.stderr.String(), "Delete entry \"github\"? [y/N] nook: deletion aborted\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 	assertPrompts(t, h)
@@ -340,7 +340,7 @@ func TestAgentKeyForAMissingVaultReportsNoVaultWithoutPrompting(t *testing.T) {
 
 	code := h.run(t, "--vault", path, "get", "github")
 
-	assertFailure(t, h, code, `no vault at `+path+`; run "save_pwd init" first`)
+	assertFailure(t, h, code, `no vault at `+path+`; run "nook init" first`)
 	assertPrompts(t, h)
 	assertAgentCalls(t, h.agent, getCall(t, path))
 	assertHandedOutWiped(t, h.agent)

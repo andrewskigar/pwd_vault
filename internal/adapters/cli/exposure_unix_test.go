@@ -15,7 +15,7 @@ func TestWorldReadableVaultWarnsUntilTheNextSave(t *testing.T) {
 		t.Fatalf("chmod: %v", err)
 	}
 	// t.TempDir paths are bare shell words, so the chmod argument is unquoted.
-	warning := "save_pwd: warning: " + path + " is readable by other users; restrict it with chmod 600 " + path + "\n"
+	warning := "nook: warning: " + path + " is readable by other users; restrict it with chmod 600 " + path + "\n"
 
 	get := newVaultHarness(t, masterPassword)
 	if code := get.run(t, "--vault", path, "get", "github"); code != 0 {

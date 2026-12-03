@@ -52,7 +52,7 @@ jobs:
 
       - name: govulncheck the shipped binaries
         run: |
-          for bin in dist/save_pwd_*_linux_amd64 dist/save_pwd_*_windows_amd64.exe; do
+          for bin in dist/nook_*_linux_amd64 dist/nook_*_windows_amd64.exe; do
             govulncheck -mode=binary "$bin"
           done
 
@@ -60,12 +60,12 @@ jobs:
         working-directory: build-a
         run: |
           go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@${CYCLONEDX_GOMOD_VERSION}
-          cyclonedx-gomod app -json -main cmd/save_pwd -output "$GITHUB_WORKSPACE/dist/save_pwd_${GITHUB_REF_NAME}.cdx.json" .
+          cyclonedx-gomod app -json -main cmd/nook -output "$GITHUB_WORKSPACE/dist/nook_${GITHUB_REF_NAME}.cdx.json" .
 
       - name: attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: dist/save_pwd_*
+          subject-path: dist/nook_*
 
       - name: publish
         env:

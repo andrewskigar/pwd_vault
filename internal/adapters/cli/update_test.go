@@ -120,7 +120,7 @@ func TestUpdateGenerateStoresNewPasswordWithoutPrintingIt(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr %q)", code, h.stderr.String())
 	}
-	wantOut := updatedGithub + "(generated password; view it with: save_pwd get github --show)\n"
+	wantOut := updatedGithub + "(generated password; view it with: nook get github --show)\n"
 	if got := h.stdout.String(); got != wantOut {
 		t.Fatalf("stdout = %q, want %q", got, wantOut)
 	}

@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/crypto/chacha20poly1305"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // The fuzz targets below cover the bytes Load trusts least: a vault file that
@@ -59,7 +59,7 @@ func FuzzOpen(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte(magic))
 	f.Add(sealForFuzz([]byte(`{"entries":[]}`)))
-	// A version 1 header, a format this save_pwd no longer opens.
+	// A version 1 header, a format this nook no longer opens.
 	v1 := make([]byte, minFileSize)
 	copy(v1, magic)
 	v1[offVersion+1] = 1

@@ -13,7 +13,7 @@ import (
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/chacha20poly1305"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // Format 2 (ADR-0005): a random vault key encrypts the payload and the master
@@ -106,8 +106,8 @@ func TestCreateWritesTheFormat3Layout(t *testing.T) {
 	if len(raw) < 134+16 {
 		t.Fatalf("vault is %d bytes, want at least 150", len(raw))
 	}
-	if string(raw[:8]) != "SAVE_PWD" {
-		t.Errorf("magic = %q, want SAVE_PWD", raw[:8])
+	if string(raw[:8]) != "NOOK_VLT" {
+		t.Errorf("magic = %q, want NOOK_VLT", raw[:8])
 	}
 	if got := binary.BigEndian.Uint16(raw[8:10]); got != 3 {
 		t.Errorf("format version = %d, want 3", got)

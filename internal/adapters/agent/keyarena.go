@@ -3,7 +3,7 @@ package agent
 import (
 	"os"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // keyArena hands out the buffers the keyring keeps vault keys in. They are

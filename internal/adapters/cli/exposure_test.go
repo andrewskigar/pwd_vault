@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
-const warningPrefix = "save_pwd: warning: "
+const warningPrefix = "nook: warning: "
 
 // exposedStore is the real encfile store standing in for a vault other
 // accounts can read: Exposed is true once its inner Load succeeded, whatever
@@ -142,7 +142,7 @@ func TestExposedVaultWarnsOnceAndKeepsOutputAndExitCode(t *testing.T) {
 				t.Fatalf("stdout = %q, want %q as without the warning", got, want)
 			}
 			if warnings, _ := warningLines(plain.stderr.String()); len(warnings) != 0 {
-				t.Fatalf("a vault save_pwd created warned: %q", warnings)
+				t.Fatalf("a vault nook created warned: %q", warnings)
 			}
 			warnings, rest := warningLines(h.stderr.String())
 			assertExposureWarning(t, warnings, exposedPath)
@@ -195,7 +195,7 @@ func TestExposedVaultWarnsEvenWhenTheEntryIsMissing(t *testing.T) {
 	}
 	warnings, rest := warningLines(h.stderr.String())
 	assertExposureWarning(t, warnings, path)
-	if want := "save_pwd: entry \"nope\" not found\n"; rest != want {
+	if want := "nook: entry \"nope\" not found\n"; rest != want {
 		t.Fatalf("stderr without the warning = %q, want %q", rest, want)
 	}
 }

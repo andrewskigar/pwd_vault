@@ -1,4 +1,4 @@
-module save_pwd
+module nook
 
 go 1.27
 

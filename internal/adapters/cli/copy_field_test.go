@@ -59,7 +59,7 @@ func TestCopyFieldRefusesAnEmptyValue(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit = %d, want 1 (stderr %q)", code, h.stderr.String())
 	}
-	if got, want := h.stderr.String(), "save_pwd: entry \"bare\" has no username to copy\n"; got != want {
+	if got, want := h.stderr.String(), "nook: entry \"bare\" has no username to copy\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 	h.assertClipboardUntouched(t)

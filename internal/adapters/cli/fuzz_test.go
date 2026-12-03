@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // FuzzReadSecretLine drives the raw-mode secret reader with arbitrary

@@ -1,4 +1,4 @@
-// Package agent is the unlock agent of ADR-0005: a background save_pwd
+// Package agent is the unlock agent of ADR-0005: a background nook
 // process that holds the vault keys of unlocked vaults in memory, and the
 // client that the CLI uses to reach it (it implements cli.Agent).
 //

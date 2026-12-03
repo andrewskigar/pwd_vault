@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const generatedHint = "(generated password; view it with: save_pwd get bank --show)\n"
+const generatedHint = "(generated password; view it with: nook get bank --show)\n"
 
 func TestAddGenerateStoresPasswordWithoutPromptingOrPrinting(t *testing.T) {
 	t.Parallel()
@@ -126,7 +126,7 @@ func TestAddGenerateWeakLengthWarns(t *testing.T) {
 	if got, want := h.stdout.String(), "Added \"bank\"\n"+generatedHint; got != want {
 		t.Fatalf("stdout = %q, want %q", got, want)
 	}
-	want := "save_pwd: warning: a 10-character password is weak; use at least 12\n"
+	want := "nook: warning: a 10-character password is weak; use at least 12\n"
 	if got := h.stderr.String(); got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}

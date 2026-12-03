@@ -1,6 +1,6 @@
 # Security
 
-How save_pwd protects your passwords, and what it does not protect against.
+How nook protects your passwords, and what it does not protect against.
 The full design is in the [ADRs](docs/adr/); commands are described in the
 [command reference](docs/commands.md).
 
@@ -8,7 +8,7 @@ The full design is in the [ADRs](docs/adr/); commands are described in the
 
 Please report security problems privately, through GitHub's
 [private vulnerability reporting](https://github.com/andrewskigar/pwd_vault/security/advisories/new),
-not in a public issue. Include the save_pwd version (`save_pwd --version`),
+not in a public issue. Include the nook version (`nook --version`),
 your OS and the steps to reproduce.
 
 ## Security model
@@ -49,7 +49,7 @@ In short:
   the payload's, so tampering with any of it fails decryption.
 - **Bounded header**: Argon2id parameters are checked before the KDF runs
   (time 1-16, memory at most 256 MiB, threads 1-16), and files over 64 MiB are
-  rejected, so a forged file cannot make save_pwd allocate unbounded memory.
+  rejected, so a forged file cannot make nook allocate unbounded memory.
 - **Fresh payload nonce on every save; fresh salt when saved with the master
   password.** A save made with the vault key (an unlocked vault) keeps the
   salt, parameters and wrapped key and runs no Argon2id. A save made with the
@@ -69,12 +69,12 @@ In short:
   - Windows: a protected DACL (no inherited entries) granting full control to
     the current user and SYSTEM only.
   - Elsewhere: mode `0600` for the file and `0700` for the vault directory.
-  - Only the vault's own directory, and only if save_pwd created it, gets
+  - Only the vault's own directory, and only if nook created it, gets
     owner-only rights; existing directories are left untouched.
 - **Exposure warning**: after the master password or the agent's vault key
   unlocks the vault, `get`, `list`, `audit`, `add`, `update`, `delete`,
   `rename`, `import`, `export`, `passwd` and `unlock` print one
-  `save_pwd: warning: ...` line
+  `nook: warning: ...` line
   on stderr if other accounts can read the vault file (for example after a
   copy, a restore from backup or a sync tool):
   - Windows: the file's DACL has an allow entry for anyone other than you,
@@ -101,7 +101,7 @@ In short:
   and also restores the console.
 - **Concurrent changes are merged or refused, never lost**: a command that
   changes the vault saves only if the file is still the one it unlocked. If
-  another save_pwd process saved in between, the command reloads the vault and,
+  another nook process saved in between, the command reloads the vault and,
   when the entry it changes is exactly as it first saw it, applies its change
   on top and saves again (up to three tries). If that entry itself changed, it
   saves nothing and exits 1.
@@ -125,7 +125,7 @@ In short:
   and a corrupted or tampered file give the same message.
 - **Unlock agent** (`unlock` and `lock`):
   - What it holds: `unlock` hands the vault key, never the master password, to
-    a background save_pwd process. The agent keeps it in memory only, indexed
+    a background nook process. The agent keeps it in memory only, indexed
     by the vault's absolute path with symlinks resolved. It never writes a key
     to disk, never prints or logs one, and zeroes each key buffer before
     dropping it.
@@ -137,17 +137,17 @@ In short:
     sweeps. The agent exits when it holds no key, and within 10 s if it never
     gets one.
   - Who can reach it on Windows: a named pipe
-    `\\.\pipe\save_pwd-agent-<your user SID>` with a protected DACL that
+    `\\.\pipe\nook-agent-<your user SID>` with a protected DACL that
     grants only you. Remote clients are rejected, and the agent refuses to
     start if someone else created the pipe first. The client opens the pipe at
     identification level only, so whoever serves it cannot impersonate you.
   - Who can reach it on Linux, macOS and FreeBSD: a socket `agent.sock`, mode
-    `0600`, in a `0700` directory: `$XDG_RUNTIME_DIR/save_pwd/` when
-    `XDG_RUNTIME_DIR` is set and absolute, otherwise `save_pwd` in the user
+    `0600`, in a `0700` directory: `$XDG_RUNTIME_DIR/nook/` when
+    `XDG_RUNTIME_DIR` is set and absolute, otherwise `nook` in the user
     config directory (the default vault's folder). If that directory is a
     symlink, not a directory, owned by another user or open to group or
     others, the agent does not listen and the client does not connect;
-    save_pwd never repairs it.
+    nook never repairs it.
   - Peer checks both ways: before it sends anything, the client checks that
     the process at the other end runs as you (on Windows through the pipe
     server's process token; on Unix through `SO_PEERCRED` on Linux and
@@ -177,7 +177,7 @@ In short:
   - Threat model, changed and accepted: while a vault is unlocked, a process
     running as you can get the key and decrypt the whole vault, as with
     ssh-agent: pinning stops it from simply reading the key, but it can run
-    save_pwd itself. Such a process could already record the master password
+    nook itself. Such a process could already record the master password
     as you type it; what the agent adds is the time window, which the idle
     timeout, the maximum lifetime and the Windows lock and suspend wipe bound.
   - Locked memory: the agent keeps its keys in pages it locks in RAM
@@ -230,7 +230,7 @@ These are accepted trade-offs, documented in
 - Entry passwords, usernames, URLs and notes must be valid UTF-8 (exit 2
   otherwise): usernames and URLs are stored as JSON text, and passwords and
   notes must print, copy and export exactly. On Windows, a flag value with an
-  unpaired UTF-16 surrogate reaches save_pwd already turned into U+FFFD by the
+  unpaired UTF-16 surrogate reaches nook already turned into U+FFFD by the
   Go runtime, so it cannot be detected and is stored as U+FFFD.
 - A vault created on a fast machine has a high Argon2id cost (up to 16 passes
   and 256 MiB), so unlocking it with the master password on a much slower
@@ -244,16 +244,16 @@ These are accepted trade-offs, documented in
   ([ADR-0011](docs/adr/0011-key-file-unlock.md)).
 - While a vault is unlocked, a process running as you can still get the
   vault key, as with ssh-agent: the agent hands keys only to clients that run
-  its own executable file, but such a process can run `save_pwd get` itself,
-  or start save_pwd and hand it a connection. The check only stops programs
+  its own executable file, but such a process can run `nook get` itself,
+  or start nook and hand it a connection. The check only stops programs
   that connect to the agent and read a key directly. `lock`, `--idle` and
   `--max` bound the window. On FreeBSD the agent cannot tell which program a
   client runs and hands keys to any process of yours.
-- The agent hands keys only to the save_pwd executable file it was started
-  from. Another save_pwd build (a copy elsewhere, or `go run`) cannot read
+- The agent hands keys only to the nook executable file it was started
+  from. Another nook build (a copy elsewhere, or `go run`) cannot read
   them and asks for the master password instead; `lock`, which any of your
   processes may send, then `unlock` with that build switches over. Upgrading
-  save_pwd in place keeps working. On Linux, a client that is not dumpable
+  nook in place keeps working. On Linux, a client that is not dumpable
   (for example one run setuid) cannot be identified and gets no key.
 - The vault key in the agent's memory can reach the hibernation file, and
   the page file or swap too if the OS refuses to lock its page (for example
@@ -271,7 +271,7 @@ These are accepted trade-offs, documented in
   NetBSD) have no unlock agent: `unlock` exits 1 and every other command asks
   for the master password as usual.
 - Without `XDG_RUNTIME_DIR` (macOS, and Linux sessions that do not set it), the
-  agent's socket lives in the `save_pwd` folder of the user config directory,
+  agent's socket lives in the `nook` folder of the user config directory,
   which also holds the default vault. That folder must be yours alone (mode
   `0700`); if it is not, `unlock` fails until you `chmod 700` it.
 - On Unix, two agents started at the same instant while a crashed agent's
@@ -295,7 +295,7 @@ These are accepted trade-offs, documented in
   except quoted names containing `'` or a typographic single quote (these are
   rejected by `get`, nothing runs); and in cmd.exe only for bare or
   double-quoted names.
-- Vaults written with more than 256 MiB of Argon2 memory do not open (save_pwd
+- Vaults written with more than 256 MiB of Argon2 memory do not open (nook
   never writes such vaults).
 - Concurrent changes are detected and merged, not prevented: there is no
   file lock. Only the entries a command changes are compared (one for `add`,
@@ -315,7 +315,7 @@ These are accepted trade-offs, documented in
 - Clipboard managers and clipboard history on macOS and Linux (for example
   KDE Klipper, GNOME extensions, Maccy, Alfred) are not told to skip the copy,
   so they may keep their own copy of the password; some even put the previous
-  item back after save_pwd clears the clipboard. Only Windows clipboard
+  item back after nook clears the clipboard. Only Windows clipboard
   history, cloud sync and monitors are excluded.
 - On Linux and the BSDs, `get --copy` needs a graphical session
   (`WAYLAND_DISPLAY` or `DISPLAY`) and one of `wl-clipboard`, `xclip` or

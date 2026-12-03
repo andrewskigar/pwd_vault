@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // The same text in two Unicode forms: "café" composed (U+00E9) and

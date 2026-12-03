@@ -1,6 +1,6 @@
 # Command reference
 
-Every save_pwd command, the scripting interface and the exit codes. For an
+Every nook command, the scripting interface and the exit codes. For an
 overview and installation, see the [README](../README.md); for the security
 model and limitations, see [SECURITY.md](../SECURITY.md).
 
@@ -13,9 +13,9 @@ Every vault command accepts the global flags:
 | `--vault string`   | path of the vault file                                               |
 | `--password-stdin` | read the master password from the first line of stdin instead of prompting |
 | `--no-agent`       | never use the unlock agent; always ask for the master password (a usage error with `unlock`, `lock` and `status`) |
-| `--key-file string` | key file the vault needs besides the master password ([key file](#key-file)); `SAVE_PWD_KEY_FILE` when not given |
+| `--key-file string` | key file the vault needs besides the master password ([key file](#key-file)); `NOOK_KEY_FILE` when not given |
 | `-h`, `--help`     | help for the command                                                 |
-| `-v`, `--version`  | print the version (root command only): `save_pwd version dev`        |
+| `-v`, `--version`  | print the version (root command only): `nook version dev`        |
 
 The examples below use `--password-stdin` with the obviously fake master
 password `correct-horse-demo` so that the output shown is exactly what the
@@ -28,11 +28,11 @@ the vault [unlocked](#unlock), `get`, `list`, `audit`, `add`, `update`,
 Create a new encrypted vault. No command-specific flags.
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd init --password-stdin
+$ printf '%s\n' correct-horse-demo | nook init --password-stdin
 Created vault at /tmp/demo/vault.db
-save_pwd: note: key derivation: Argon2id with 256 MiB of memory, 16 passes and 4 threads, about 620ms on this machine
-$ printf '%s\n' correct-horse-demo | save_pwd init --password-stdin
-save_pwd: vault already exists at /tmp/demo/vault.db
+nook: note: key derivation: Argon2id with 256 MiB of memory, 16 passes and 4 threads, about 620ms on this machine
+$ printf '%s\n' correct-horse-demo | nook init --password-stdin
+nook: vault already exists at /tmp/demo/vault.db
 ```
 
 `init` tunes the cost of deriving the key from the master password to the
@@ -43,7 +43,7 @@ lower it ([ADR-0008](adr/0008-argon2-calibration.md)).
 
 Interactively, the master password is asked for twice. A master password
 shorter than 8 characters fails with
-`save_pwd: master password must be at least 8 characters`.
+`nook: master password must be at least 8 characters`.
 
 A master password of 8-11 characters still creates the vault and exits 0, but
 `init` then prints a warning to stderr. Stdout is unchanged, and the same
@@ -51,9 +51,9 @@ applies with `--password-stdin`. Characters are counted, not bytes. At 12 or
 more characters, nothing is printed.
 
 ```console
-$ printf '%s\n' demo-pw1 | save_pwd init --password-stdin
+$ printf '%s\n' demo-pw1 | nook init --password-stdin
 Created vault at /tmp/demo/vault.db
-save_pwd: warning: a 8-character master password is weak; use at least 12
+nook: warning: a 8-character master password is weak; use at least 12
 ```
 
 #### Key file
@@ -66,25 +66,25 @@ it ([ADR-0011](adr/0011-key-file-unlock.md)). An existing file of any kind
 
 ```console
 $ printf '%s
-' correct-horse-demo | save_pwd init --key-file /media/usb/vault.key --password-stdin
+' correct-horse-demo | nook init --key-file /media/usb/vault.key --password-stdin
 Created vault at /tmp/demo/vault.db
-save_pwd: note: key derivation: ...
-save_pwd: note: created key file /media/usb/vault.key; the vault cannot be opened without it, so keep a copy somewhere safe, apart from the vault
+nook: note: key derivation: ...
+nook: note: created key file /media/usb/vault.key; the vault cannot be opened without it, so keep a copy somewhere safe, apart from the vault
 ```
 
 Every later master-password unlock then needs `--key-file PATH` or the
-`SAVE_PWD_KEY_FILE` environment variable. An unlocked vault needs neither:
+`NOOK_KEY_FILE` environment variable. An unlocked vault needs neither:
 the agent holds the vault key. Without the key file a command exits 1 with
-`save_pwd: this vault needs its key file; pass --key-file PATH`, a key file
+`nook: this vault needs its key file; pass --key-file PATH`, a key file
 for a vault that uses none gives
-`save_pwd: this vault does not use a key file; leave out --key-file`, and a
+`nook: this vault does not use a key file; leave out --key-file`, and a
 wrong key file gives the usual unlock error. `passwd` can switch or drop the
 key file, or add one to an existing vault ([passwd](#passwd)). Losing the key
 file loses the vault: keep a copy apart from the vault.
 
 ### add
 
-`save_pwd add <name> [flags]`: add an entry. Its password is prompted (twice)
+`nook add <name> [flags]`: add an entry. Its password is prompted (twice)
 or generated, never taken from flags.
 
 | Flag                | Default | Meaning                                         |
@@ -102,29 +102,29 @@ or generated, never taken from flags.
 | `--words int`       | `6`     | generate a passphrase of this many words (4 to 20) instead (requires `--generate`; not with `--length`, `--no-symbols` or `--no-ambiguous`) |
 
 ```console
-$ printf '%s\n%s\n' correct-horse-demo example-entry-pw | save_pwd add github --username alice --url https://github.com --expires 2027-01-31 --password-stdin
+$ printf '%s\n%s\n' correct-horse-demo example-entry-pw | nook add github --username alice --url https://github.com --expires 2027-01-31 --password-stdin
 Added "github"
-$ printf '%s\n' correct-horse-demo | save_pwd add bank --generate --length 24 --kind card --password-stdin
+$ printf '%s\n' correct-horse-demo | nook add bank --generate --length 24 --kind card --password-stdin
 Added "bank"
-(generated password; view it with: save_pwd get bank --show)
+(generated password; view it with: nook get bank --show)
 ```
 
 A generated password is never printed by `add`; use the hint to view it. Adding
-a name that already exists fails with `save_pwd: entry "Bank" already exists`.
+a name that already exists fails with `nook: entry "Bank" already exists`.
 Names match ignoring case and how accents are encoded: `bank` and `Bank`,
 `StraÃe` and `STRASSE`, or `cafÃ©` typed either way are the same entry.
 
 The entry password, username, URL and notes must be valid UTF-8, whether they
 come from a flag, a stdin line or a prompt. Anything else is a usage error
 (exit 2) and nothing is saved, for example
-`save_pwd: password must be valid UTF-8: invalid input`; the value itself is
+`nook: password must be valid UTF-8: invalid input`; the value itself is
 never printed. A bad `--username`, `--url` or `--notes` is rejected before any
 prompt. NUL bytes are allowed and stored exactly. The same rules apply to
 `update`.
 
 ### get
 
-`save_pwd get <name> [flags]`: print an entry, with the password masked.
+`nook get <name> [flags]`: print an entry, with the password masked.
 Timestamps are RFC 3339 in UTC. On a terminal it shows a styled card instead
 (see [Terminal view](#terminal-view)); the format below is what scripts and
 pipes get.
@@ -147,12 +147,12 @@ valid names, and so is `--show` with `--field`, or `--field` with `--json`.
 With `--json` (see [Machine-readable output](#machine-readable-output)):
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd get github --json --password-stdin
+$ printf '%s\n' correct-horse-demo | nook get github --json --password-stdin
 {"name":"github","kind":"site","username":"alice","password":"********","url":"https://github.com","notes":"","created":"2026-11-20T20:34:28Z","updated":"2026-11-20T20:34:28Z","expires":"2027-01-31"}
 ```
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd get github --password-stdin
+$ printf '%s\n' correct-horse-demo | nook get github --password-stdin
 Name:     github
 Kind:     site
 Username: alice
@@ -170,7 +170,7 @@ With `--show`, the `Password:` line holds the real password
 With `--copy`, the password goes to the clipboard instead of the screen:
 
 ```console
-$ save_pwd get github --copy
+$ nook get github --copy
 Master password:
 Name:     github
 Kind:     site
@@ -192,19 +192,19 @@ Clipboard cleared.
   to stderr. The password itself is never printed.
 - The command stays in the foreground for `--clear-after` (one notice, no
   ticker), then reads the clipboard back. If it still holds the password
-  (one trailing newline is ignored), save_pwd clears it and prints
+  (one trailing newline is ignored), nook clears it and prints
   `Clipboard cleared.`. If you copied something else in the meantime, it is
-  left alone and save_pwd prints
+  left alone and nook prints
   `The clipboard changed since the copy, so it was not cleared.`. If the
   clipboard cannot be read back, it is cleared anyway, after a
-  `save_pwd: warning: could not read the clipboard back (...); clearing it anyway`
+  `nook: warning: could not read the clipboard back (...); clearing it anyway`
   line.
 - Ctrl+C, SIGTERM or SIGHUP during the countdown clears the clipboard at once
-  (with the same rule), prints `save_pwd: interrupted` and exits 130, 143 or
+  (with the same rule), prints `nook: interrupted` and exits 130, 143 or
   129. A second signal ends the process without clearing.
-- A failure to copy exits 1 with `save_pwd: copy to clipboard: <reason>`,
+- A failure to copy exits 1 with `nook: copy to clipboard: <reason>`,
   before anything is printed. A failure to clear exits 1 with
-  `save_pwd: could not clear clipboard: <reason>`, even after Ctrl+C, because
+  `nook: could not clear clipboard: <reason>`, even after Ctrl+C, because
   the password is still on the clipboard.
 - A password containing a NUL byte is refused with exit 1, because the
   clipboard would not hold it exactly; use `--field password` or `--show` for
@@ -217,7 +217,7 @@ Clipboard cleared.
   `Username copied to the clipboard; ...`. It opens only the secret it copies,
   and the countdown and the clear work as for the password. A field with no
   value is refused with exit 1:
-  `save_pwd: entry "github" has no username to copy`.
+  `nook: entry "github" has no username to copy`.
 - `--copy` with `--json` or `--show`, `--clear-after` without `--copy`, and a
   `--clear-after` of 0 or less or over `10m` are usage errors (exit 2), so
   the clear can never be turned off.
@@ -229,7 +229,7 @@ Clipboard cleared.
   fails with exit 1.
 
 When the entry is past its expiry date, every form of `get` also prints
-`save_pwd: note: "github" expired after 2027-01-31` on stderr. The expiry
+`nook: note: "github" expired after 2027-01-31` on stderr. The expiry
 date is the last valid day, and today is your computer's local day; stdout
 and the exit code are unchanged, so scripts reading a field are not
 affected.
@@ -249,10 +249,10 @@ command line (it replaces the entry's notes, so include anything you want to
 keep):
 
 ```console
-$ save_pwd update github --notes-stdin
+$ nook update github --notes-stdin
 Notes:
 Updated "github"
-$ save_pwd get github --field totp
+$ nook get github --field totp
 <the current 6-digit code>
 ```
 
@@ -260,7 +260,7 @@ Codes follow RFC 6238: SHA1, SHA256 or SHA512, 6 to 8 digits, any period, with
 the usual SHA1, 6 digits and 30 seconds unless the URI says otherwise. On a
 terminal, stderr adds how long the code stays valid, and the card from a plain
 `get` shows it as a `One-time` row. An entry without a secret exits 1 with
-`save_pwd: entry "github" has no TOTP secret in its notes ...`; an unusable
+`nook: entry "github" has no TOTP secret in its notes ...`; an unusable
 one (a counter-based `otpauth://hotp/` key, a secret that is not base32, a
 digit count outside 6 to 8) exits 1 naming why. Keeping the second factor in
 the same vault as the password is a trade-off; see
@@ -269,7 +269,7 @@ the same vault as the password is a trade-off; see
 
 ### list
 
-`save_pwd list [query] [flags]`: list entries as a table sorted by name.
+`nook list [query] [flags]`: list entries as a table sorted by name.
 On a terminal the table is styled (see [Terminal view](#terminal-view)).
 Passwords are never shown; dates are `YYYY-MM-DD`. With a query, only entries
 whose name, username or URL contains it, ignoring case, are listed; notes are
@@ -282,15 +282,15 @@ never searched.
 | `--expiring int` | only list entries whose expiry date is at most this many days from today, expired ones included: `0` lists those expired or expiring today, `30` adds the next 30 days (0 to 36500) |
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd list --password-stdin
+$ printf '%s\n' correct-horse-demo | nook list --password-stdin
 NAME    KIND  USERNAME  UPDATED     EXPIRES
 bank    card            2026-11-20
 github  site  alice     2026-11-20  2027-01-31
-$ printf '%s\n' correct-horse-demo | save_pwd list --kind note --password-stdin
+$ printf '%s\n' correct-horse-demo | nook list --kind note --password-stdin
 No entries.
-$ printf '%s\n' correct-horse-demo | save_pwd list --kind card --json --password-stdin
+$ printf '%s\n' correct-horse-demo | nook list --kind card --json --password-stdin
 [{"name":"bank","kind":"card","username":"","url":"","created":"2026-11-20T20:35:02Z","updated":"2026-11-20T20:35:02Z","expires":""}]
-$ printf '%s\n' correct-horse-demo | save_pwd list --expiring 90 --password-stdin
+$ printf '%s\n' correct-horse-demo | nook list --expiring 90 --password-stdin
 NAME    KIND  USERNAME  UPDATED     EXPIRES
 github  site  alice     2026-11-20  2027-01-31
 ```
@@ -300,11 +300,11 @@ With `--json`, no matches print `[]` on stdout and no notice.
 
 When `get`, `update`, `delete` or `rename` find no entry by the name given,
 the error names up to three similar ones:
-`save_pwd: entry "githb" not found; did you mean "github"?`
+`nook: entry "githb" not found; did you mean "github"?`
 
 ### audit
 
-`save_pwd audit [flags]`: check the vault offline and list what to fix:
+`nook audit [flags]`: check the vault offline and list what to fix:
 
 - **Reused passwords**: entries that share one password, one group per line.
 - **Short passwords**: fewer than 12 characters (characters, not bytes).
@@ -323,7 +323,7 @@ agent's key like `get`. No arguments. It exits 0 whatever it finds; use
 | `--json` | print the findings as one JSON object on one line: `checked`, `reused` (arrays of names), `short` (names) and `expired` (objects with `name` and `expires`), each always present, `[]` when empty |
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd audit --password-stdin
+$ printf '%s\n' correct-horse-demo | nook audit --password-stdin
 Checked 3 passwords.
 
 Reused passwords (each line shares one password):
@@ -334,7 +334,7 @@ Short passwords (under 12 characters):
 
 Expired:
   bank (expired after 2026-10-31)
-$ printf '%s\n' correct-horse-demo | save_pwd audit --json --password-stdin
+$ printf '%s\n' correct-horse-demo | nook audit --json --password-stdin
 {"checked":3,"reused":[["github","gitlab"]],"short":["router"],"expired":[{"name":"bank","expires":"2026-10-31"}]}
 ```
 
@@ -343,7 +343,7 @@ A vault with nothing to fix prints `Checked N passwords.` and
 
 ### update
 
-`save_pwd update <name> [flags]`: change an entry. Only the flags you give are
+`nook update <name> [flags]`: change an entry. Only the flags you give are
 changed; an explicitly empty value (for example `--notes ""`) clears that
 field.
 
@@ -362,27 +362,27 @@ field.
 | `--no-ambiguous`    | off     | leave out look-alike characters `O0o1lI` (requires `--generate`) |
 | `--words int`       | `6`     | generate a passphrase of this many words (4 to 20) instead (requires `--generate`; not with `--length`, `--no-symbols` or `--no-ambiguous`) |
 
-`--change-password` and `--generate` are mutually exclusive. save_pwd unlocks
+`--change-password` and `--generate` are mutually exclusive. nook unlocks
 the vault and finds the entry first, so a wrong master password, a missing vault
 or an unknown name fails before you are asked for (or it generates) the new
 password.
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd update github --username bob --password-stdin
+$ printf '%s\n' correct-horse-demo | nook update github --username bob --password-stdin
 Updated "github"
-$ printf '%s\n%s\n' correct-horse-demo new-entry-pw | save_pwd update github --change-password --password-stdin
+$ printf '%s\n%s\n' correct-horse-demo new-entry-pw | nook update github --change-password --password-stdin
 Updated "github"
-$ printf '%s\n' correct-horse-demo | save_pwd update github --generate --password-stdin
+$ printf '%s\n' correct-horse-demo | nook update github --generate --password-stdin
 Updated "github"
-(generated password; view it with: save_pwd get github --show)
-$ printf '%s\n' correct-horse-demo | save_pwd update github --password-stdin
-save_pwd: no changes requested; give a field flag, --change-password or --generate
-Run 'save_pwd --help' for usage.
+(generated password; view it with: nook get github --show)
+$ printf '%s\n' correct-horse-demo | nook update github --password-stdin
+nook: no changes requested; give a field flag, --change-password or --generate
+Run 'nook --help' for usage.
 ```
 
 ### delete
 
-`save_pwd delete <name> [flags]`: delete an entry after a `y/N` confirmation.
+`nook delete <name> [flags]`: delete an entry after a `y/N` confirmation.
 The vault is unlocked and the entry found before the question is asked.
 
 | Flag    | Meaning                                  |
@@ -390,35 +390,35 @@ The vault is unlocked and the entry found before the question is asked.
 | `--yes` | delete without asking for confirmation   |
 
 ```console
-$ printf '%s\ny\n' correct-horse-demo | save_pwd delete bank --password-stdin
+$ printf '%s\ny\n' correct-horse-demo | nook delete bank --password-stdin
 Delete entry "bank"? [y/N] Deleted "bank"
-$ printf '%s\n' correct-horse-demo | save_pwd delete github --yes --password-stdin
+$ printf '%s\n' correct-horse-demo | nook delete github --yes --password-stdin
 Deleted "github"
 ```
 
 The question is written to stderr. Only `y` or `yes` (any case) confirms;
-anything else, including no answer, fails with `save_pwd: deletion aborted`
+anything else, including no answer, fails with `nook: deletion aborted`
 (exit 1).
 
 ### rename
 
-`save_pwd rename <name> <new-name>`: give an entry a new name, keeping its
+`nook rename <name> <new-name>`: give an entry a new name, keeping its
 password, every other field and its creation time; the update time is
 stamped. A change of case alone (`github` to `GitHub`) is a rename. Renaming
 onto another entry's name fails (exit 1) and saves nothing.
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd rename github "GitHub Work" --password-stdin
+$ printf '%s\n' correct-horse-demo | nook rename github "GitHub Work" --password-stdin
 Renamed "github" to "GitHub Work"
 ```
 
 ### import
 
-`save_pwd import <file.csv> [flags]`: add the entries of a CSV export from
+`nook import <file.csv> [flags]`: add the entries of a CSV export from
 another password manager. Columns are matched by their header names, in any
 order and case, so the exports of Chrome, Edge, Firefox, Safari, Bitwarden,
 KeePassXC, 1Password and LastPass work as they are, and so does a
-`save_pwd export`.
+`nook export`.
 
 | Flag                    | Meaning |
 |-------------------------|---------|
@@ -439,15 +439,15 @@ KeePassXC, 1Password and LastPass work as they are, and so does a
   [concurrent-change rule](../SECURITY.md#security-model) as other commands.
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd import chrome.csv --password-stdin
-Imported 2 entries into /home/me/.config/save_pwd/vault.db.
+$ printf '%s\n' correct-horse-demo | nook import chrome.csv --password-stdin
+Imported 2 entries into /home/me/.config/nook/vault.db.
   "github" added as "github (2)"
-save_pwd: warning: chrome.csv holds your passwords in plain text; delete it when you are done
+nook: warning: chrome.csv holds your passwords in plain text; delete it when you are done
 ```
 
 ### export
 
-`save_pwd export <file.csv>`: write every entry, passwords and notes
+`nook export <file.csv>`: write every entry, passwords and notes
 included, to a new CSV file with the columns
 `name,kind,username,password,url,notes,expires_on`.
 
@@ -463,7 +463,7 @@ included, to a new CSV file with the columns
 
 ### passwd
 
-`save_pwd passwd [flags]`: change the master password and re-encrypt the
+`nook passwd [flags]`: change the master password and re-encrypt the
 vault. No arguments.
 
 | Flag                    | Meaning |
@@ -477,7 +477,7 @@ Without either flag, a vault that needs a key file keeps needing the same one
 counts as a change.
 
 ```console
-$ printf '%s\n%s\n' correct-horse-demo new-horse-demo-pw | save_pwd passwd --password-stdin
+$ printf '%s\n%s\n' correct-horse-demo new-horse-demo-pw | nook passwd --password-stdin
 Master password changed for vault at /tmp/demo/vault.db
 ```
 
@@ -505,19 +505,19 @@ the agent alone: the stale key it may still hold is forgotten the next time a
 command tries it.
 
 The new password follows the `init` rules. Under 8 characters it fails with
-`save_pwd: master password must be at least 8 characters` (exit 1). With 8-11
+`nook: master password must be at least 8 characters` (exit 1). With 8-11
 characters the change is made and a warning is printed to stderr afterwards:
 
 ```console
-$ printf '%s\n%s\n' correct-horse-demo demo-pw2 | save_pwd passwd --password-stdin
+$ printf '%s\n%s\n' correct-horse-demo demo-pw2 | nook passwd --password-stdin
 Master password changed for vault at /tmp/demo/vault.db
-save_pwd: warning: a 8-character master password is weak; use at least 12
+nook: warning: a 8-character master password is weak; use at least 12
 ```
 
 The new password must also differ from the current one. Otherwise `passwd`
-fails with `save_pwd: new master password is the same as the current one`
+fails with `nook: new master password is the same as the current one`
 (exit 1) and writes nothing. Two different new passwords at the prompts fail
-with `save_pwd: master passwords do not match`.
+with `nook: master passwords do not match`.
 
 `passwd` changes only the vault file at the vault path. Older copies of it
 (backups, sync-folder versions, snapshots) still open with the old password;
@@ -525,9 +525,9 @@ see [Limitations](../SECURITY.md#limitations).
 
 ### unlock
 
-`save_pwd unlock [flags]`: unlock the vault for a while. `unlock` asks for the
+`nook unlock [flags]`: unlock the vault for a while. `unlock` asks for the
 master password once and hands the vault key to the unlock agent, a background
-save_pwd process that it starts when none is running. Until the vault locks
+nook process that it starts when none is running. Until the vault locks
 again, `get`, `list`, `audit`, `add`, `update`, `delete`, `rename` and
 `import` run with no master-password prompt, and shell completion offers entry names.
 `passwd` and `export` always ask for the master password. No arguments.
@@ -538,13 +538,13 @@ again, `get`, `list`, `audit`, `add`, `update`, `delete`, `rename` and
 | `--max duration`  | `8h`    | lock again this long after `unlock` at the latest, however often the vault is used: above 0 and at most `24h`, and not below `--idle` |
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd unlock --password-stdin
+$ printf '%s\n' correct-horse-demo | nook unlock --password-stdin
 Unlocked vault at /tmp/demo/vault.db; it locks after 15m idle or 8h at most.
-$ save_pwd list
+$ nook list
 NAME    KIND  USERNAME  UPDATED     EXPIRES
 bank    card            2026-11-20
 github  site  alice     2026-11-20  2027-01-31
-$ printf '%s\n' correct-horse-demo | save_pwd unlock --idle 30m --max 1h30m --password-stdin
+$ printf '%s\n' correct-horse-demo | nook unlock --idle 30m --max 1h30m --password-stdin
 Unlocked vault at /tmp/demo/vault.db; it locks after 30m idle or 1h30m at most.
 ```
 
@@ -553,18 +553,18 @@ Unlocked vault at /tmp/demo/vault.db; it locks after 30m idle or 1h30m at most.
   command where `--password-stdin` still talks to the agent.
 - The flags are checked before any prompt or file access. These are usage
   errors (exit 2) and nothing reaches the agent:
-  - `save_pwd: --idle must be greater than 0 and at most 8h`
-  - `save_pwd: --max must be greater than 0 and at most 24h`
-  - `save_pwd: --idle must not be greater than --max`
+  - `nook: --idle must be greater than 0 and at most 8h`
+  - `nook: --max must be greater than 0 and at most 24h`
+  - `nook: --idle must not be greater than --max`
   - an unparsable value, for example
-    `save_pwd: invalid argument "abc" for "--idle" flag: time: invalid duration "abc"`
-  - `save_pwd: --no-agent cannot be used with unlock`
+    `nook: invalid argument "abc" for "--idle" flag: time: invalid duration "abc"`
+  - `nook: --no-agent cannot be used with unlock`
 - The vault is then opened as `get` opens it: a wrong master password or a
   missing vault fails with the same message (exit 1), and no agent is started
   or told anything. The exposure warning is printed as with other commands.
 - If the agent cannot be started or reached, or its pipe or socket belongs to
   another user, `unlock` exits 1 with
-  `save_pwd: could not start or reach the unlock agent: <reason>`. On Unix
+  `nook: could not start or reach the unlock agent: <reason>`. On Unix
   systems other than Linux, macOS and FreeBSD there is no agent, so `unlock`
   always fails this way.
 - Running `unlock` again replaces the key and restarts both timers. Each
@@ -586,62 +586,62 @@ With the vault unlocked:
   or an older file restored), the command tells the agent to forget it and
   asks for the master password as usual.
 - If the vault file is gone, the command fails with
-  `save_pwd: no vault at <path>; run "save_pwd init" first` without prompting.
+  `nook: no vault at <path>; run "nook init" first` without prompting.
 - With no agent running, no key for this vault, or an agent that cannot be
   reached, the command asks for the master password and prints nothing extra.
 - `init`, `passwd` and `export` never use the key, and no command run with
   `--password-stdin` or `--no-agent` contacts the agent.
-- The agent hands the key only to the save_pwd executable file it was started
-  from (not on FreeBSD). Another save_pwd build gets no key and asks for the
+- The agent hands the key only to the nook executable file it was started
+  from (not on FreeBSD). Another nook build gets no key and asks for the
   master password; run `lock`, then `unlock` with that build, to switch.
 
 ### lock
 
-`save_pwd lock`: lock every unlocked vault. The agent wipes every key and
+`nook lock`: lock every unlocked vault. The agent wipes every key and
 exits. No command-specific flags and no arguments.
 
 ```console
-$ save_pwd lock
+$ nook lock
 All vaults locked.
-$ save_pwd lock --vault ~/work.db
+$ nook lock --vault ~/work.db
 Locked vault at /home/alice/work.db.
 ```
 
 With `--vault PATH`, only that vault is locked: the agent wipes its key and
-keeps the others (it exits if that was its last key). `SAVE_PWD_VAULT` alone
+keeps the others (it exits if that was its last key). `NOOK_VAULT` alone
 does not narrow `lock`; without `--vault` it always locks everything.
 
 With no agent running, nothing is unlocked: `lock` prints the same line and
 exits 0. If the agent cannot be reached, for example because its pipe or
 socket belongs to another user, `lock` exits 1 with
-`save_pwd: could not reach the unlock agent: <reason>`.
-`save_pwd: --no-agent cannot be used with lock` is a usage error (exit 2).
+`nook: could not reach the unlock agent: <reason>`.
+`nook: --no-agent cannot be used with lock` is a usage error (exit 2).
 
 ### status
 
-`save_pwd status`: tell whether the vault is unlocked and when it locks. It
+`nook status`: tell whether the vault is unlocked and when it locks. It
 asks for no password, does not count as a use (the idle timer keeps
 running), and works without the vault file. No command-specific flags and no
 arguments.
 
 ```console
-$ save_pwd status
-Vault at /home/alice/.config/save_pwd/vault.db is unlocked; it locks in 14m32s if unused, in 7h59m at the latest.
-$ save_pwd lock
+$ nook status
+Vault at /home/alice/.config/nook/vault.db is unlocked; it locks in 14m32s if unused, in 7h59m at the latest.
+$ nook lock
 All vaults locked.
-$ save_pwd status
-Vault at /home/alice/.config/save_pwd/vault.db is locked.
+$ nook status
+Vault at /home/alice/.config/nook/vault.db is locked.
 ```
 
 When both deadlines fall together it prints `it locks in <time>.` A vault
 with no agent running, or on a platform without one, is locked (exit 0). An
 agent that cannot be reached exits 1 with
-`save_pwd: could not reach the unlock agent: <reason>`, and `--no-agent` is a
+`nook: could not reach the unlock agent: <reason>`, and `--no-agent` is a
 usage error (exit 2).
 
 ### generate
 
-`save_pwd generate [flags]`: print a random password or passphrase. Needs no vault and no
+`nook generate [flags]`: print a random password or passphrase. Needs no vault and no
 master password.
 
 | Flag             | Default | Meaning                                   |
@@ -652,32 +652,32 @@ master password.
 | `--words int`    | `6`     | print a passphrase of this many words, 4 to 20, instead of a password; not with the three flags above |
 
 ```console
-$ save_pwd generate --length 16
+$ nook generate --length 16
 <16 random characters>
-$ save_pwd generate --length 6
-save_pwd: length 6 must be between 8 and 256: invalid input
-Run 'save_pwd --help' for usage.
+$ nook generate --length 6
+nook: length 6 must be between 8 and 256: invalid input
+Run 'nook --help' for usage.
 ```
 
 Lengths 8 to 11 are accepted with a warning on stderr, for example
-`save_pwd: warning: a 10-character password is weak; use at least 12`. The
+`nook: warning: a 10-character password is weak; use at least 12`. The
 same rules apply to `--length` on `add` and `update`.
 
 With `--words`, the passphrase is that many words drawn uniformly from a
 built-in list of 2048 common English words (3 to 8 letters, so 11 bits per
 word) and joined by `-`, for example `maple-orbit-velvet-canyon-pledge-sunny`.
 The default 6 words give 66 bits; 4 words are accepted with
-`save_pwd: warning: a 4-word passphrase is weak; use at least 5 words`. A
+`nook: warning: a 4-word passphrase is weak; use at least 5 words`. A
 passphrase is easier to type and remember, for a master password or a Wi-Fi
 key. `add --generate --words N` and `update --generate --words N` store one
 as the entry password; `--words` without `--generate` there is a usage error.
 
 ### completion
 
-`save_pwd completion bash|zsh|fish|powershell`: print a shell completion
+`nook completion bash|zsh|fish|powershell`: print a shell completion
 script. Load it as your shell expects, for example
-`source <(save_pwd completion bash)` in `~/.bashrc`, or
-`save_pwd completion powershell | Out-String | Invoke-Expression` in your
+`source <(nook completion bash)` in `~/.bashrc`, or
+`nook completion powershell | Out-String | Invoke-Expression` in your
 PowerShell profile. Commands and flags then complete, and while the vault is
 [unlocked](#unlock), so do entry names for `get`, `update`, `delete` and
 `rename`. Completion never asks for the master password: with the vault
@@ -685,7 +685,7 @@ locked, or with `--no-agent`, it offers no names.
 
 ## Scripting
 
-With `--password-stdin`, save_pwd reads secrets from stdin, one per line, in
+With `--password-stdin`, nook reads secrets from stdin, one per line, in
 this order:
 
 | Command                                    | Line 1          | Line 2                        | Line 3 |
@@ -711,7 +711,7 @@ this order:
   which hands the key to the agent.
 - A trailing `\r` is stripped, so CRLF input works.
 - An empty or missing secret line is an error:
-  `save_pwd: no password provided on stdin`.
+  `nook: no password provided on stdin`.
 - An entry password or notes line that is not valid UTF-8 is a usage error
   (exit 2): nothing is saved and no later line is read after a rejected
   password. NUL bytes are kept.
@@ -723,7 +723,7 @@ this order:
 - Prompts and notices go to stderr, so stdout carries only results.
 - Without `--password-stdin`, secrets are read from a hidden terminal prompt.
   If stdin is not a terminal the command fails with
-  `save_pwd: no terminal available; use --password-stdin`. (For `delete`
+  `nook: no terminal available; use --password-stdin`. (For `delete`
   without `--password-stdin`, the confirmation answer is read from stdin.)
   The same holds for `--notes-stdin`, which then asks once at a hidden
   `Notes: ` prompt after the passwords, with no confirmation. With the vault
@@ -734,11 +734,11 @@ this order:
 Example:
 
 ```sh
-export SAVE_PWD_VAULT=/tmp/demo/vault.db
-printf '%s\n' "$MASTER" | save_pwd init --password-stdin
-printf '%s\n%s\n' "$MASTER" "$ENTRY_PW" | save_pwd add github --username alice --password-stdin
-printf '%s\n%s\n%s\n' "$MASTER" "$CARD_PW" "$PIN" | save_pwd add bank --kind card --password-stdin --notes-stdin
-printf '%s\n' "$MASTER" | save_pwd list --password-stdin
+export NOOK_VAULT=/tmp/demo/vault.db
+printf '%s\n' "$MASTER" | nook init --password-stdin
+printf '%s\n%s\n' "$MASTER" "$ENTRY_PW" | nook add github --username alice --password-stdin
+printf '%s\n%s\n%s\n' "$MASTER" "$CARD_PW" "$PIN" | nook add bank --kind card --password-stdin --notes-stdin
+printf '%s\n' "$MASTER" | nook list --password-stdin
 ```
 
 Keep real secrets out of shell history: load `$MASTER`, `$ENTRY_PW` and `$PIN`
@@ -772,7 +772,7 @@ to a non-empty value or `TERM=dumb`. Scripts therefore never see colour codes.
 parsing:
 
 ```console
-$ printf '%s\n' correct-horse-demo | save_pwd get github --field username --password-stdin
+$ printf '%s\n' correct-horse-demo | nook get github --field username --password-stdin
 alice
 ```
 
@@ -807,7 +807,7 @@ ending in a newline, for `jq` and other tools:
   exits 1.
 
 ```sh
-printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].name'
+printf '%s\n' "$MASTER" | nook list --json --password-stdin | jq -r '.[].name'
 ```
 
 ## Exit codes and errors
@@ -821,37 +821,37 @@ printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].nam
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 
-Errors are printed to stderr as `save_pwd: <message>`; usage errors add
-`Run 'save_pwd --help' for usage.` Common messages:
+Errors are printed to stderr as `nook: <message>`; usage errors add
+`Run 'nook --help' for usage.` Common messages:
 
 ```text
-save_pwd: cannot unlock vault: wrong master password or corrupted file
-save_pwd: no vault at /tmp/demo/vault.db; run "save_pwd init" first
-save_pwd: entry "nope" not found
-save_pwd: entry "githb" not found; did you mean "github"?
-save_pwd: vault changed since it was unlocked; nothing was saved; run the command again
-save_pwd: out.csv already exists; export never overwrites a file
-save_pwd: copy to clipboard: no clipboard tool found; install wl-clipboard, xclip or xsel
-save_pwd: could not clear clipboard: <reason>
-save_pwd: could not start or reach the unlock agent: <reason>
-save_pwd: could not reach the unlock agent: <reason>
-save_pwd: interrupted
+nook: cannot unlock vault: wrong master password or corrupted file
+nook: no vault at /tmp/demo/vault.db; run "nook init" first
+nook: entry "nope" not found
+nook: entry "githb" not found; did you mean "github"?
+nook: vault changed since it was unlocked; nothing was saved; run the command again
+nook: out.csv already exists; export never overwrites a file
+nook: copy to clipboard: no clipboard tool found; install wl-clipboard, xclip or xsel
+nook: could not clear clipboard: <reason>
+nook: could not start or reach the unlock agent: <reason>
+nook: could not reach the unlock agent: <reason>
+nook: interrupted
 ```
 
 The unlock message is the same for a wrong password and a damaged or tampered
 file, by design.
 
-The "vault changed" message (exit 1) means another save_pwd process changed
+The "vault changed" message (exit 1) means another nook process changed
 the same entry after this command unlocked the vault, for example an `update`
 of `github` in a second terminal while this one waited for a password to
 delete it, or kept saving through three tries. Nothing was saved, so the other
 change is kept; look at the entry and run the command again if you still want
 yours. A change to a different entry is not a conflict: it is kept and yours
 is saved on top of it.
-`save_pwd: interrupted` means you pressed Ctrl+C (exit 130), or the process
+`nook: interrupted` means you pressed Ctrl+C (exit 130), or the process
 received SIGTERM (exit 143) or SIGHUP (exit 129); nothing was saved. During
 the `get --copy` countdown, `Clipboard cleared.` comes first: the clipboard was
 cleared before the exit. If that clear fails, the exit code is 1 with
-`save_pwd: could not clear clipboard: <reason>` instead, because the password
+`nook: could not clear clipboard: <reason>` instead, because the password
 is still on the clipboard.
 

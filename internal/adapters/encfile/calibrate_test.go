@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // linearCost is a fake clock for Argon2id: time proportional to passes times

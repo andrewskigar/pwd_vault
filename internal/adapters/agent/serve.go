@@ -58,7 +58,7 @@ func detachedStart(env Env) func(context.Context) error {
 	return func(context.Context) error {
 		exe, err := env.Executable()
 		if err != nil {
-			return fmt.Errorf("find the save_pwd executable: %w", err)
+			return fmt.Errorf("find the nook executable: %w", err)
 		}
 		return startDetached(exe)
 	}

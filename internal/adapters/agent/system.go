@@ -3,7 +3,7 @@ package agent
 import "time"
 
 const (
-	// agentCommand is the hidden save_pwd subcommand that runs Serve.
+	// agentCommand is the hidden nook subcommand that runs Serve.
 	agentCommand = "agent"
 	// sweepEvery is how often a running agent drops expired keys.
 	sweepEvery = time.Second

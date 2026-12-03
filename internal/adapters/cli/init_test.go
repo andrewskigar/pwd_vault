@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/cli"
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
+	"nook/internal/adapters/cli"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
 )
 
 const masterPassword = "correct horse battery"
@@ -67,7 +67,7 @@ func newVaultHarness(t *testing.T, secrets ...string) vaultHarness {
 	h.deps.Prompter = p
 	h.deps.NewStore = func(path string) app.VaultStore { return encfile.New(path, cheapParams) }
 	h.deps.Clock = func() time.Time { return time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC) }
-	// SAVE_PWD_VAULT is unset and the config dir is private to the test, so no
+	// NOOK_VAULT is unset and the config dir is private to the test, so no
 	// test can touch the real user config dir.
 	h.deps.LookupEnv = mapEnv(map[string]string{})
 	configDir := t.TempDir()
@@ -105,8 +105,8 @@ func assertFailure(t *testing.T, h vaultHarness, code int, wantInStderr string) 
 		t.Fatalf("stdout = %q, want empty", h.stdout.String())
 	}
 	stderr := h.stderr.String()
-	if !strings.HasPrefix(stderr, "save_pwd: ") || !strings.Contains(stderr, wantInStderr) {
-		t.Fatalf("stderr = %q, want a save_pwd: message containing %q", stderr, wantInStderr)
+	if !strings.HasPrefix(stderr, "nook: ") || !strings.Contains(stderr, wantInStderr) {
+		t.Fatalf("stderr = %q, want a nook: message containing %q", stderr, wantInStderr)
 	}
 	if strings.Contains(stderr, helpHint) {
 		t.Fatalf("stderr = %q, a runtime failure must not show the usage hint", stderr)
@@ -168,8 +168,8 @@ func TestInitWritesVersionedHeaderWithConfiguredParams(t *testing.T) {
 	if len(raw) < 134+16 {
 		t.Fatalf("vault is %d bytes, want at least 150", len(raw))
 	}
-	if got := string(raw[0:8]); got != "SAVE_PWD" {
-		t.Errorf("magic = %q, want SAVE_PWD", got)
+	if got := string(raw[0:8]); got != "NOOK_VLT" {
+		t.Errorf("magic = %q, want NOOK_VLT", got)
 	}
 	if got := binary.BigEndian.Uint16(raw[8:10]); got != 3 {
 		t.Errorf("format version = %d, want 3", got)
@@ -341,7 +341,7 @@ func TestInitNotesTheTunedKeyDerivationCostOnStderr(t *testing.T) {
 	if got, want := h.stdout.String(), "Created vault at "+path+"\n"; got != want {
 		t.Fatalf("stdout = %q, want %q", got, want)
 	}
-	if got, want := h.stderr.String(), "save_pwd: note: key derivation: "+summary+"\n"; got != want {
+	if got, want := h.stderr.String(), "nook: note: key derivation: "+summary+"\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 }

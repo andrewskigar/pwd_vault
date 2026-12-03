@@ -98,15 +98,15 @@ func TestOpenWithRetryStopsWhenTheContextIsCancelled(t *testing.T) {
 }
 
 // The test below writes to the real system clipboard, so it only runs when
-// SAVE_PWD_TEST_CLIPBOARD=1. It checks the formats through its own Win32
+// NOOK_TEST_CLIPBOARD=1. It checks the formats through its own Win32
 // calls rather than the adapter's, so the adapter cannot vouch for itself.
 
 const cfUnicodeTextForTest = 13
 
 func requireRealClipboard(t *testing.T) {
 	t.Helper()
-	if os.Getenv("SAVE_PWD_TEST_CLIPBOARD") != "1" {
-		t.Skip("set SAVE_PWD_TEST_CLIPBOARD=1 to run against the real clipboard")
+	if os.Getenv("NOOK_TEST_CLIPBOARD") != "1" {
+		t.Skip("set NOOK_TEST_CLIPBOARD=1 to run against the real clipboard")
 	}
 }
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"path/filepath"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 // openVault opens the vault at path for one command through Service.Unlock,

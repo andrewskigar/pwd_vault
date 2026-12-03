@@ -5,7 +5,7 @@ package passgen
 import (
 	"fmt"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // Classes is a bit set of character classes.

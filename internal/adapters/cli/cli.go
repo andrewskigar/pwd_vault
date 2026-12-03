@@ -11,8 +11,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 const (
@@ -23,8 +23,8 @@ const (
 	// SIGINT: 128 + 2.
 	exitInterrupted = 130
 
-	programName = "save_pwd"
-	helpHint    = "Run 'save_pwd --help' for usage."
+	programName = "nook"
+	helpHint    = "Run 'nook --help' for usage."
 )
 
 // Streams are the process's standard streams.
@@ -196,7 +196,7 @@ func newRootCommand(d Deps) *cobra.Command {
 	root.AddCommand(newLockCommand(d, locator))
 	root.AddCommand(newStatusCommand(d, locator))
 	root.AddCommand(newAgentCommand(d))
-	// save_pwd completion bash|zsh|fish|powershell prints a completion script;
+	// nook completion bash|zsh|fish|powershell prints a completion script;
 	// these commands complete entry names while the vault is unlocked.
 	names := entryNameCompletion(d, locator, secrets)
 	for _, c := range root.Commands() {

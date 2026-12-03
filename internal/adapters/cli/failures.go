@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // vaultFailure turns vault-level use-case errors into the spec's user-facing
@@ -26,7 +26,7 @@ func vaultFailure(err error, path string) error {
 		// Bare sentinel: "save vault:" adds nothing the message lacks.
 		return app.ErrVaultChanged
 	case errors.Is(err, app.ErrVaultNotFound):
-		return fmt.Errorf("no vault at %s; run \"save_pwd init\" first", path)
+		return fmt.Errorf("no vault at %s; run \"nook init\" first", path)
 	case errors.Is(err, app.ErrVaultExists):
 		return fmt.Errorf("vault already exists at %s", path)
 	}

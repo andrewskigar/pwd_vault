@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"testing"
 
-	"save_pwd/internal/adapters/cli"
+	"nook/internal/adapters/cli"
 )
 
 // newMasterPassword is a 12+ character replacement, so no weak warning.
@@ -114,7 +114,7 @@ func TestPasswdRejectsASevenCharacterNewPassword(t *testing.T) {
 			code := h.run(t, passwdArgs(path, src.stdin)...)
 
 			assertFailure(t, h, code, "")
-			if got, want := h.stderr.String(), "save_pwd: master password must be at least 8 characters\n"; got != want {
+			if got, want := h.stderr.String(), "nook: master password must be at least 8 characters\n"; got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}
 			assertUnchanged(t, path, before)
@@ -170,7 +170,7 @@ func TestPasswdWarnsAboutAShortButAcceptedNewPassword(t *testing.T) {
 				if got := h.stdout.String(); got != passwdChanged(path) {
 					t.Fatalf("stdout = %q, want %q", got, passwdChanged(path))
 				}
-				want := fmt.Sprintf("save_pwd: warning: a %d-character master password is weak; use at least 12\n", tt.characters)
+				want := fmt.Sprintf("nook: warning: a %d-character master password is weak; use at least 12\n", tt.characters)
 				if got := h.stderr.String(); got != want {
 					t.Fatalf("stderr = %q, want %q", got, want)
 				}
@@ -195,7 +195,7 @@ func TestPasswdWarnsOnlyAfterReportingTheChange(t *testing.T) {
 
 	want := []string{
 		"out:" + passwdChanged(path),
-		"err:save_pwd: warning: a 8-character master password is weak; use at least 12\n",
+		"err:nook: warning: a 8-character master password is weak; use at least 12\n",
 	}
 	if strings.Join(streams.log, "|") != strings.Join(want, "|") {
 		t.Fatalf("writes = %q, want %q", streams.log, want)
@@ -216,7 +216,7 @@ func TestPasswdToTheCurrentPasswordIsRefusedBeforeAnyWrite(t *testing.T) {
 			code := h.run(t, passwdArgs(path, src.stdin)...)
 
 			assertFailure(t, h, code, "")
-			if got, want := h.stderr.String(), "save_pwd: new master password is the same as the current one\n"; got != want {
+			if got, want := h.stderr.String(), "nook: new master password is the same as the current one\n"; got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}
 			assertStoreCalls(t, calls, 1, 0)
@@ -281,7 +281,7 @@ func TestPasswdAgainstAMissingVaultFailsBeforeTheNewPassword(t *testing.T) {
 		code := h.run(t, "--vault", path, "passwd")
 
 		assertFailure(t, h, code, "")
-		if got, want := h.stderr.String(), `save_pwd: no vault at `+path+`; run "save_pwd init" first`+"\n"; got != want {
+		if got, want := h.stderr.String(), `nook: no vault at `+path+`; run "nook init" first`+"\n"; got != want {
 			t.Fatalf("stderr = %q, want %q", got, want)
 		}
 		assertPrompts(t, h, "Master password: ")
@@ -294,7 +294,7 @@ func TestPasswdAgainstAMissingVaultFailsBeforeTheNewPassword(t *testing.T) {
 		code := h.run(t, "--password-stdin", "--vault", path, "passwd")
 
 		assertFailure(t, h, code, "")
-		if got, want := h.stderr.String(), `save_pwd: no vault at `+path+`; run "save_pwd init" first`+"\n"; got != want {
+		if got, want := h.stderr.String(), `nook: no vault at `+path+`; run "nook init" first`+"\n"; got != want {
 			t.Fatalf("stderr = %q, want %q", got, want)
 		}
 		assertNoFile(t, path)
@@ -311,7 +311,7 @@ func TestPasswdWithMismatchedNewPasswordsSavesNothing(t *testing.T) {
 	code := h.run(t, "--vault", path, "passwd")
 
 	assertFailure(t, h, code, "")
-	if got, want := h.stderr.String(), "save_pwd: master passwords do not match\n"; got != want {
+	if got, want := h.stderr.String(), "nook: master passwords do not match\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 	assertUnchanged(t, path, before)
@@ -335,7 +335,7 @@ func TestPasswdWithAMissingOrEmptyStdinLineTwoSavesNothing(t *testing.T) {
 			code := h.run(t, "--password-stdin", "--vault", path, "passwd")
 
 			assertFailure(t, h, code, "")
-			if got, want := h.stderr.String(), "save_pwd: no password provided on stdin\n"; got != want {
+			if got, want := h.stderr.String(), "nook: no password provided on stdin\n"; got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}
 			assertUnchanged(t, path, before)

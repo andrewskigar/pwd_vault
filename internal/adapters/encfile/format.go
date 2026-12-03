@@ -13,7 +13,7 @@ import (
 // header, the payload's the whole header. This is the only format: a file
 // with any other version is the uniform unlock error.
 const (
-	magic = "SAVE_PWD"
+	magic = "NOOK_VLT"
 
 	formatVersion  uint16 = 3
 	unlockPassword byte   = 1

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 func vaultOf(t *testing.T, names ...string) domain.Vault {

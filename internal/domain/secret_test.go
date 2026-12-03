@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 func TestSecretIsMaskedInFormattingAndSlog(t *testing.T) {

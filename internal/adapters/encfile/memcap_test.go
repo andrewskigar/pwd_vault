@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 func TestMemoryCapLeavesRoomForTheDefault(t *testing.T) {

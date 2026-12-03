@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 func TestOpenLoadsOnceAndFindNeverTouchesTheStore(t *testing.T) {

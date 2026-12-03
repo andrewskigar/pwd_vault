@@ -13,7 +13,7 @@ func newLockCommand(d Deps, locator vaultLocator) *cobra.Command {
 		Short: "Lock every unlocked vault and stop the unlock agent; with --vault, lock only that vault",
 		Long: "Lock every unlocked vault and stop the unlock agent.\n" +
 			"With --vault PATH, lock only that vault and keep the others unlocked; " +
-			"SAVE_PWD_VAULT does not narrow it.",
+			"NOOK_VAULT does not narrow it.",
 		Args: cobra.NoArgs,
 		RunE: action(func(cmd *cobra.Command, _ []string) error {
 			if locator.opts.noAgent {

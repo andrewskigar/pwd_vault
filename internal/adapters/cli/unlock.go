@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 const (

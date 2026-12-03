@@ -1,5 +1,5 @@
 // Package transfer reads the CSV exports of other password managers and
-// writes save_pwd's own CSV export. It works on bytes and strings only; the
+// writes nook's own CSV export. It works on bytes and strings only; the
 // CLI turns records into entries, so every domain rule still applies.
 package transfer
 
@@ -18,7 +18,7 @@ import (
 const MaxFileSize = 64 << 20
 
 // Record is one credential as a CSV row holds it. Row is the record's line
-// in the file, counting the header as line 1. Kind is save_pwd's kind name.
+// in the file, counting the header as line 1. Kind is nook's kind name.
 type Record struct {
 	Row                                        int
 	Name, Kind, Username, Password, URL, Notes string
@@ -28,7 +28,7 @@ type Record struct {
 // Report says what ReadCSV left out or changed, so the CLI can tell the user.
 type Report struct {
 	// NoPassword lists the rows skipped for an empty password, such as
-	// secure notes, which save_pwd cannot store without one.
+	// secure notes, which nook cannot store without one.
 	NoPassword []int
 	// Ignored lists header columns no field takes, such as folder or group.
 	Ignored []string
@@ -64,7 +64,7 @@ const (
 // Bitwarden (type,name,notes,login_uri,login_username,login_password,
 // login_totp), KeePassXC (Title,Username,Password,URL,Notes,TOTP), 1Password
 // (Title,Url,Username,Password,Notes,OTPAuth), LastPass (url,username,
-// password,totp,extra,name) and save_pwd's own export.
+// password,totp,extra,name) and nook's own export.
 var aliases = map[string]field{
 	"name": fieldName, "title": fieldName,
 	"kind": fieldKind, "type": fieldKind,
@@ -185,7 +185,7 @@ func toRecord(line int, columns []field, row []string) (Record, bool) {
 	return rec, totp != ""
 }
 
-// kindOf maps the type names of common exports to save_pwd's kinds.
+// kindOf maps the type names of common exports to nook's kinds.
 func kindOf(v string) string {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "", "site", "login", "1":

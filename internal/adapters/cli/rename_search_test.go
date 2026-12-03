@@ -37,16 +37,16 @@ func TestRenameFailures(t *testing.T) {
 		unlocked bool // whether the master password was asked for
 	}{
 		{name: "onto another entry", args: []string{"rename", "github", "other"}, code: 1,
-			stderr: "save_pwd: entry \"other\" already exists\n", unlocked: true},
+			stderr: "nook: entry \"other\" already exists\n", unlocked: true},
 		{name: "a typo in the old name", args: []string{"rename", "githb", "x"}, code: 1,
-			stderr: "save_pwd: entry \"githb\" not found; did you mean \"github\"?\n", unlocked: true},
+			stderr: "nook: entry \"githb\" not found; did you mean \"github\"?\n", unlocked: true},
 		{name: "to the same name", args: []string{"rename", "github", "github"}, code: 2,
-			stderr: "save_pwd: entry is already named \"github\"\n", unlocked: true},
+			stderr: "nook: entry is already named \"github\"\n", unlocked: true},
 		{name: "an invalid new name", args: []string{"rename", "github", ""}, code: 2,
-			stderr: "save_pwd: new name must be 1 to 128 characters"},
+			stderr: "nook: new name must be 1 to 128 characters"},
 		// The message says which of the two names is wrong.
 		{name: "an invalid old name", args: []string{"rename", "", "x"}, code: 2,
-			stderr: "save_pwd: name must be 1 to 128 characters"},
+			stderr: "nook: name must be 1 to 128 characters"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -89,7 +89,7 @@ func TestNotFoundSuggestsSimilarNamesInEveryCommand(t *testing.T) {
 			if code != 1 {
 				t.Fatalf("exit = %d, want 1 (stderr %q)", code, h.stderr.String())
 			}
-			if got, want := h.stderr.String(), "save_pwd: entry \"githb\" not found; did you mean \"github\"?\n"; got != want {
+			if got, want := h.stderr.String(), "nook: entry \"githb\" not found; did you mean \"github\"?\n"; got != want {
 				t.Fatalf("stderr = %q, want %q", got, want)
 			}
 		})
@@ -105,7 +105,7 @@ func TestNotFoundWithNothingSimilarKeepsThePlainMessage(t *testing.T) {
 	if code := h.run(t, "--vault", path, "get", "zzzzzzzz"); code != 1 {
 		t.Fatalf("exit = %d, want 1", code)
 	}
-	if got, want := h.stderr.String(), "save_pwd: entry \"zzzzzzzz\" not found\n"; got != want {
+	if got, want := h.stderr.String(), "nook: entry \"zzzzzzzz\" not found\n"; got != want {
 		t.Fatalf("stderr = %q, want %q", got, want)
 	}
 }

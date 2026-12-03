@@ -11,7 +11,7 @@ Status: accepted
 
 ### The port lives in `cli`, not the core
 - Copying is presentation, not a vault use case, so `internal/app` and `internal/domain` gain nothing. The port is `cli.Clipboard` (`Set(ctx, text) error`, `Get(ctx) (string, error)`, where `Set` with `""` clears), declared in `internal/adapters/cli` beside the other consumer-defined ports.
-- `cli.Deps` gains two required ports: `Clipboard`, and `After func(time.Duration) <-chan time.Time`, which times the countdown. `cmd/save_pwd/main.go` wires `clipboard.New(os.LookupEnv)` and `time.After`. Tests pass an in-memory clipboard and an `After` that returns a test-controlled channel, so no test sleeps and no test touches the real clipboard.
+- `cli.Deps` gains two required ports: `Clipboard`, and `After func(time.Duration) <-chan time.Time`, which times the countdown. `cmd/nook/main.go` wires `clipboard.New(os.LookupEnv)` and `time.After`. Tests pass an in-memory clipboard and an `After` that returns a test-controlled channel, so no test sleeps and no test touches the real clipboard.
 - `internal/architecture_test.go` is unchanged: `os/exec`, `unsafe` and `golang.org/x/sys/windows` appear only in the new driven adapter `internal/adapters/clipboard`.
 
 ### Mechanism per OS (`internal/adapters/clipboard`)
@@ -37,7 +37,7 @@ All policy is in one platform-neutral file, tested at `cli.Execute` on every hos
 - `--copy` is a usage error with `--field`, `--json` or `--show`; `--clear-after` without `--copy`, or outside (0, 10m], is a usage error. No value turns the clear off.
 
 ### Signals
-The countdown uses the context `main` gets from `cli.NotifyTermination`, which the first Ctrl+C, SIGTERM or SIGHUP cancels with cause `SignalError`. The clear then runs at once, and `save_pwd: interrupted` follows `Clipboard cleared.`. `NotifyTermination` releases its handler after the first signal, so a second signal kills the process without clearing: the user's escape hatch if the clear itself hangs (it is capped at 5 s anyway). A clear failure after a signal exits 1, not 130/143/129, because the user must learn the password is still on the clipboard.
+The countdown uses the context `main` gets from `cli.NotifyTermination`, which the first Ctrl+C, SIGTERM or SIGHUP cancels with cause `SignalError`. The clear then runs at once, and `nook: interrupted` follows `Clipboard cleared.`. `NotifyTermination` releases its handler after the first signal, so a second signal kills the process without clearing: the user's escape hatch if the clear itself hangs (it is capped at 5 s anyway). A clear failure after a signal exits 1, not 130/143/129, because the user must learn the password is still on the clipboard.
 
 ## Alternatives rejected
 - `github.com/atotto/clipboard`: pure Go and BSD-3, but a new module (and `govulncheck` surface), apparently unmaintained, no context or timeout, and it cannot mark data as excluded from Windows clipboard history.
@@ -53,7 +53,7 @@ The countdown uses the context `main` gets from `cli.NotifyTermination`, which t
 - Clipboard managers and history on macOS and Linux are not told to skip the copy and may keep it, and some restore the previous item after the clear. Only Windows history, cloud sync and monitors are excluded.
 - Linux and the BSDs need a graphical session and `wl-clipboard`, `xclip` or `xsel`.
 - Secret handling (ADR-0002): the master password is wiped before the copy; the read-back is an unwipeable Go string; Windows frees the clipboard block without zeroing it. Since ADR-0006 the password is opened from its sealed form only for the copy, and `Clipboard.Set` receives it as one string copy, which cannot be wiped either.
-- The Windows real-clipboard test runs only with `SAVE_PWD_TEST_CLIPBOARD=1`, and the exec backend's tests run on Unix (Docker on the dev host) with fake tools on `PATH`; macOS is vet-only.
+- The Windows real-clipboard test runs only with `NOOK_TEST_CLIPBOARD=1`, and the exec backend's tests run on Unix (Docker on the dev host) with fake tools on `PATH`; macOS is vet-only.
 
 ## Later: copying another field
 

@@ -29,7 +29,7 @@ func TestInitResolvesVaultLocation(t *testing.T) {
 	tests := []struct {
 		name string
 		flag bool
-		env  *string // nil: SAVE_PWD_VAULT unset; "<env>" is replaced by the env path
+		env  *string // nil: NOOK_VAULT unset; "<env>" is replaced by the env path
 		want where
 	}{
 		{name: "default when neither flag nor env is set", want: atDefault},
@@ -45,13 +45,13 @@ func TestInitResolvesVaultLocation(t *testing.T) {
 			paths := map[where]string{
 				atFlag:    filepath.Join(h.dir, "flag.db"),
 				atEnv:     filepath.Join(h.dir, "env.db"),
-				atDefault: filepath.Join(configDir, "save_pwd", "vault.db"),
+				atDefault: filepath.Join(configDir, "nook", "vault.db"),
 			}
 			env := map[string]string{}
 			if tt.env != nil {
-				env["SAVE_PWD_VAULT"] = *tt.env
+				env["NOOK_VAULT"] = *tt.env
 				if *tt.env == "<env>" {
-					env["SAVE_PWD_VAULT"] = paths[atEnv]
+					env["NOOK_VAULT"] = paths[atEnv]
 				}
 			}
 			h.deps.LookupEnv = mapEnv(env)
@@ -79,7 +79,7 @@ func TestInitResolvesVaultLocation(t *testing.T) {
 				}
 			}
 			if tt.want != atDefault {
-				assertNoFile(t, filepath.Join(configDir, "save_pwd"))
+				assertNoFile(t, filepath.Join(configDir, "nook"))
 			}
 		})
 	}
@@ -91,7 +91,7 @@ func TestInitCreatesDefaultDirectoryPrivately(t *testing.T) {
 	h := newVaultHarness(t, masterPassword, masterPassword)
 	configDir := t.TempDir()
 	h.deps.ConfigDir = func() (string, error) { return configDir, nil }
-	path := filepath.Join(configDir, "save_pwd", "vault.db")
+	path := filepath.Join(configDir, "nook", "vault.db")
 
 	if code := h.run(t, "init"); code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr %q)", code, h.stderr.String())
@@ -124,7 +124,7 @@ func TestInitErrorNamesEnvResolvedPath(t *testing.T) {
 	if err := os.WriteFile(path, []byte("existing"), 0o600); err != nil {
 		t.Fatalf("seed file: %v", err)
 	}
-	h.deps.LookupEnv = mapEnv(map[string]string{"SAVE_PWD_VAULT": path})
+	h.deps.LookupEnv = mapEnv(map[string]string{"NOOK_VAULT": path})
 
 	code := h.run(t, "init")
 
@@ -140,7 +140,7 @@ func TestInitWithoutConfigDirSuggestsExplicitLocation(t *testing.T) {
 	code := h.run(t, "init")
 
 	assertFailure(t, h, code, "--vault")
-	assertFailure(t, h, code, "SAVE_PWD_VAULT")
+	assertFailure(t, h, code, "NOOK_VAULT")
 	if len(h.prompter.prompts) != 0 {
 		t.Fatalf("prompter was called with %q before the path was known", h.prompter.prompts)
 	}

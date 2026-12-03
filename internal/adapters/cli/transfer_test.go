@@ -87,19 +87,19 @@ func TestImportRefusesBadInputBeforeSavingAnything(t *testing.T) {
 		noFile   bool   // name a file that does not exist
 	}{
 		{name: "invalid date, before any prompt", csv: "name,password,expires_on\na,p,31/01/2030\n",
-			code: 2, stderr: "save_pwd: row 2: date must be a real day written YYYY-MM-DD"},
+			code: 2, stderr: "nook: row 2: date must be a real day written YYYY-MM-DD"},
 		{name: "no password column", csv: "name,url\na,b\n",
 			code: 2, stderr: "the file has no password column"},
 		{name: "a field too long, found after unlock", csv: "name,password,username\na,p," + strings.Repeat("u", 300) + "\n",
-			code: 2, stderr: "save_pwd: row 2: username must be at most 256 bytes", unlocked: true},
+			code: 2, stderr: "nook: row 2: username must be at most 256 bytes", unlocked: true},
 		{name: "a clash under fail", csv: chromeCSV, args: []string{"--on-duplicate", "fail"},
-			code: 1, stderr: "save_pwd: row 3: entry \"github\" already exists", unlocked: true},
+			code: 1, stderr: "nook: row 3: entry \"github\" already exists", unlocked: true},
 		{name: "unknown policy", csv: chromeCSV, args: []string{"--on-duplicate", "merge"},
-			code: 2, stderr: "save_pwd: --on-duplicate must be rename, skip or fail"},
+			code: 2, stderr: "nook: --on-duplicate must be rename, skip or fail"},
 		{name: "a missing file, before any prompt", noFile: true,
-			code: 1, stderr: "save_pwd: open "},
+			code: 1, stderr: "nook: open "},
 		{name: "a name too long, before any prompt", csv: "name,password\n" + strings.Repeat("n", 129) + ",p\n",
-			code: 2, stderr: "save_pwd: row 2: name must be 1 to 128 characters"},
+			code: 2, stderr: "nook: row 2: name must be 1 to 128 characters"},
 		{name: "the wrong master password", csv: chromeCSV,
 			code: 1, stderr: unlockLine, unlocked: true, master: "not the master"},
 	}
@@ -181,7 +181,7 @@ func TestExportNeverOverwritesAndNeverUsesTheAgentKey(t *testing.T) {
 	if got := h.prompter.prompts; len(got) != 1 || got[0] != "Master password: " {
 		t.Fatalf("prompts = %q, want the master password", got)
 	}
-	if got := h.stderr.String(); got != "save_pwd: "+existing+" already exists; export never overwrites a file\n" {
+	if got := h.stderr.String(); got != "nook: "+existing+" already exists; export never overwrites a file\n" {
 		t.Fatalf("stderr = %q", got)
 	}
 	if data, _ := os.ReadFile(existing); string(data) != "keep me" {
@@ -208,10 +208,10 @@ func TestImportTellsWhatItLeftOutOrMoved(t *testing.T) {
 	if got, want := h.stdout.String(), "Imported 1 entry into "+path+".\n"; got != want {
 		t.Fatalf("stdout = %q, want %q", got, want)
 	}
-	want := "save_pwd: note: skipped rows without a password: 2, 4\n" +
-		"save_pwd: note: ignored column: folder\n" +
-		"save_pwd: note: kept 1 one-time-password secret in the notes\n" +
-		"save_pwd: warning: " + in + " holds your passwords in plain text; delete it when you are done\n"
+	want := "nook: note: skipped rows without a password: 2, 4\n" +
+		"nook: note: ignored column: folder\n" +
+		"nook: note: kept 1 one-time-password secret in the notes\n" +
+		"nook: warning: " + in + " holds your passwords in plain text; delete it when you are done\n"
 	if got := h.stderr.String(); got != want {
 		t.Fatalf("stderr =\n%s\nwant\n%s", got, want)
 	}

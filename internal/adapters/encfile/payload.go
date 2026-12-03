@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"time"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // payload is the persistence DTO inside the payload ciphertext. It holds no

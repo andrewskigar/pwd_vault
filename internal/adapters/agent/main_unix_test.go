@@ -10,14 +10,14 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 // helperPIDEnv marks a re-executed test binary as a detached agent: it
 // writes its pid to the file the variable names and runs the production
 // agent instead of the tests. The detached start passes the environment on,
 // so the test sets it, and XDG_RUNTIME_DIR, before Put.
-const helperPIDEnv = "SAVE_PWD_AGENT_TEST_PIDFILE"
+const helperPIDEnv = "NOOK_AGENT_TEST_PIDFILE"
 
 // Exit codes of a helper agent whose start was not the production one.
 const (

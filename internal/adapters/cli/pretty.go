@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/term"
 
-	"save_pwd/internal/domain"
+	"nook/internal/domain"
 )
 
 // PrettyOutput reports whether get and list may style their output for a

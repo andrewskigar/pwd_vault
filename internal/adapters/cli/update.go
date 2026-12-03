@@ -9,9 +9,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
-	"save_pwd/internal/passgen"
+	"nook/internal/app"
+	"nook/internal/domain"
+	"nook/internal/passgen"
 )
 
 const (

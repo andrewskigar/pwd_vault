@@ -117,7 +117,7 @@ func TestDeleteAbortsUnlessConfirmed(t *testing.T) {
 				t.Fatalf("stdout = %q, want empty", h.stdout.String())
 			}
 			stderr := h.stderr.String()
-			if !strings.HasPrefix(stderr, confirmQuestion) || !strings.Contains(stderr, "save_pwd: deletion aborted\n") {
+			if !strings.HasPrefix(stderr, confirmQuestion) || !strings.Contains(stderr, "nook: deletion aborted\n") {
 				t.Fatalf("stderr = %q, want the question then the aborted message", stderr)
 			}
 			if strings.Contains(stderr, helpHint) {

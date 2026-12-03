@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to save_pwd. The format follows
+All notable changes to nook. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
@@ -22,7 +22,7 @@ The first release.
 - Atomic, durable saves; concurrent changes are merged or refused, never
   lost; the vault file is owner-only.
 - `unlock` keeps the vault key in a background agent for a limited time, in
-  memory locked in RAM, handed only to save_pwd itself
+  memory locked in RAM, handed only to nook itself
   ([ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md),
   [ADR-0009](docs/adr/0009-agent-keys-in-locked-memory.md)); `status` shows
   when it locks, and `lock` (or `lock --vault`) locks it now.

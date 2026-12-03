@@ -86,10 +86,10 @@ func TestGetFieldTOTPFailures(t *testing.T) {
 	for _, tt := range []struct {
 		name, notes, stderr string
 	}{
-		{name: "no secret", notes: "just notes", stderr: "save_pwd: entry \"github\" has no TOTP secret in its notes"},
-		{name: "a counter key", notes: "otpauth://hotp/x?secret=" + b32(rfcSecret), stderr: "save_pwd: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: only time-based (otpauth://totp/) keys are supported"},
-		{name: "not base32", notes: "TOTP: not*base32!", stderr: "save_pwd: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: the secret is not base32"},
-		{name: "5 digits", notes: "otpauth://totp/x?digits=5&secret=" + b32(rfcSecret), stderr: "save_pwd: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: digits must be 6 to 8"},
+		{name: "no secret", notes: "just notes", stderr: "nook: entry \"github\" has no TOTP secret in its notes"},
+		{name: "a counter key", notes: "otpauth://hotp/x?secret=" + b32(rfcSecret), stderr: "nook: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: only time-based (otpauth://totp/) keys are supported"},
+		{name: "not base32", notes: "TOTP: not*base32!", stderr: "nook: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: the secret is not base32"},
+		{name: "5 digits", notes: "otpauth://totp/x?digits=5&secret=" + b32(rfcSecret), stderr: "nook: the TOTP secret in the notes of \"github\" is unusable: invalid one-time password key: digits must be 6 to 8"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			path := vaultWithNotes(t, tt.notes)

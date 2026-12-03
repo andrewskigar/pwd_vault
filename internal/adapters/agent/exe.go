@@ -16,13 +16,13 @@ var errOtherExecutable = errors.New("the client runs another executable")
 // runsExecutable is the agent's key-reader check: the client's executable
 // file, which peerExe names, is the file now at self, the agent's own
 // executable path. File identity (os.SameFile) is compared at each check, so
-// another spelling of the path matches, and so does a save_pwd upgraded in
+// another spelling of the path matches, and so does a nook upgraded in
 // place, while a copy elsewhere or any other program does not. With no self
 // or no way to find the peer's executable, every client may read.
 //
 // This is a speed bump, not a boundary: a process running as the same user
-// could still start save_pwd and pass it a connection, or simply run
-// save_pwd get. It stops the cheap theft of connecting to the endpoint and
+// could still start nook and pass it a connection, or simply run
+// nook get. It stops the cheap theft of connecting to the endpoint and
 // reading the key.
 func runsExecutable(self string, peerExe func(net.Conn) (string, error)) func(net.Conn) error {
 	if self == "" || peerExe == nil {

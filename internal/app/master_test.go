@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"save_pwd/internal/app"
+	"nook/internal/app"
 )
 
 func TestMasterPasswordIsMasked(t *testing.T) {

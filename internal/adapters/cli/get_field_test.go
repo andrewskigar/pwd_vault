@@ -141,17 +141,17 @@ func TestGetFieldUsageErrorsBeforeAnyPromptStdinOrStoreCall(t *testing.T) {
 		{
 			name:   "unknown field",
 			args:   []string{"--field", "pass"},
-			stderr: `save_pwd: unknown field "pass"; valid fields: ` + validFieldsList + "\n",
+			stderr: `nook: unknown field "pass"; valid fields: ` + validFieldsList + "\n",
 		},
 		{
 			name:   "empty field",
 			args:   []string{"--field", ""},
-			stderr: `save_pwd: unknown field ""; valid fields: ` + validFieldsList + "\n",
+			stderr: `nook: unknown field ""; valid fields: ` + validFieldsList + "\n",
 		},
 		{
 			name:   "show with field",
 			args:   []string{"--show", "--field", "username"},
-			stderr: "save_pwd: --show and --field are mutually exclusive\n",
+			stderr: "nook: --show and --field are mutually exclusive\n",
 		},
 	}
 	for _, tt := range tests {
@@ -200,7 +200,7 @@ func TestGetFieldFailuresLeaveStdoutEmpty(t *testing.T) {
 		code := h.run(t, "--vault", path, "get", "nope", "--field", "username")
 
 		assertFailure(t, h, code, `entry "nope" not found`)
-		if got, want := h.stderr.String(), "save_pwd: entry \"nope\" not found\n"; got != want {
+		if got, want := h.stderr.String(), "nook: entry \"nope\" not found\n"; got != want {
 			t.Fatalf("stderr = %q, want %q", got, want)
 		}
 	})

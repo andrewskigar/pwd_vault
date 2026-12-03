@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // These tests cover the version check from inside the package: through the

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 const (
@@ -275,7 +275,7 @@ func TestOnlyGetIsPinnedToTheExecutable(t *testing.T) {
 	key := newKey(t, 0x11)
 
 	// put, forget and lock cannot leak a key, so any same-user process may
-	// send them: lock must work from another save_pwd build too.
+	// send them: lock must work from another nook build too.
 	h.put(vaultA, key, 15*time.Minute, 8*time.Hour)
 	h.put(vaultB, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
 	if err := h.client.Forget(t.Context(), vaultB); err != nil {

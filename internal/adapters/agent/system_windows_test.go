@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"save_pwd/internal/adapters/agent"
+	"nook/internal/adapters/agent"
 )
 
 // localSystem is a SID that is never the test's user, for the peer checks.
@@ -22,7 +22,7 @@ const localSystem = "S-1-5-18"
 
 // testPipeName is a pipe name no other test or agent uses.
 func testPipeName() string {
-	return `\\.\pipe\save_pwd-agent-test-` + rand.Text()
+	return `\\.\pipe\nook-agent-test-` + rand.Text()
 }
 
 func currentUserSID(t *testing.T) *windows.SID {
@@ -139,7 +139,7 @@ func TestPipeNameIsThePrefixAndTheUserSID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PipeName: %v", err)
 	}
-	if want := `\\.\pipe\save_pwd-agent-` + currentUserSID(t).String(); got != want {
+	if want := `\\.\pipe\nook-agent-` + currentUserSID(t).String(); got != want {
 		t.Fatalf("PipeName = %q, want %q", got, want)
 	}
 }
@@ -414,7 +414,7 @@ func TestPipeAgentHandsKeysOnlyToItsOwnExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := filepath.Join(t.TempDir(), "other-program.exe")
-	if err := os.WriteFile(other, []byte("not save_pwd"), 0o700); err != nil {
+	if err := os.WriteFile(other, []byte("not nook"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {

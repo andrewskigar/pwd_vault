@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"save_pwd/internal/adapters/encfile"
-	"save_pwd/internal/app"
-	"save_pwd/internal/domain"
+	"nook/internal/adapters/encfile"
+	"nook/internal/app"
+	"nook/internal/domain"
 )
 
 // The benchmarks run at the production Argon2id cost, so they measure what a

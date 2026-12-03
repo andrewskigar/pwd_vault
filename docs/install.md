@@ -1,6 +1,6 @@
-# Installing and building save_pwd
+# Installing and building nook
 
-How to get a save_pwd binary you can trust, or build one. For what save_pwd
+How to get a nook binary you can trust, or build one. For what nook
 does, see the [README](../README.md).
 
 ## Contents
@@ -19,7 +19,7 @@ tagged yet. Before you trust a binary with your passwords, check it:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify save_pwd_v1.2.3_linux_amd64 --repo andrewskigar/pwd_vault
+gh attestation verify nook_v1.2.3_linux_amd64 --repo andrewskigar/pwd_vault
 ```
 
 The attestation proves the file was built by this repository's release
@@ -27,20 +27,20 @@ workflow from the tagged commit. The builds are also reproducible: from a
 clean checkout of the tag, `scripts/build-release.sh v1.2.3 dist` with the
 toolchain `go.mod` names gives byte-identical files, so `dist/SHA256SUMS`
 matches the published one. Each release also carries a CycloneDX SBOM
-(`save_pwd_<version>.cdx.json`).
+(`nook_<version>.cdx.json`).
 
 ## Build from source
 
 From a clone of this repository:
 
 ```sh
-go install ./cmd/save_pwd
+go install ./cmd/nook
 ```
 
 or build a binary in the current directory:
 
 ```sh
-go build -o save_pwd ./cmd/save_pwd
+go build -o nook ./cmd/nook
 ```
 
 `go.mod` declares `go 1.27` with `toolchain go1.27.4`; a recent Go downloads
@@ -48,32 +48,32 @@ that toolchain automatically. The version string defaults to `dev` and can be
 set at build time:
 
 ```sh
-go build -ldflags "-X main.version=1.0.0" -o save_pwd ./cmd/save_pwd
-save_pwd --version
-# save_pwd version 1.0.0
+go build -ldflags "-X main.version=1.0.0" -o nook ./cmd/nook
+nook --version
+# nook version 1.0.0
 ```
 
 ## Windows
 
-The build needs no C compiler. Name the output `save_pwd.exe`: Windows does
+The build needs no C compiler. Name the output `nook.exe`: Windows does
 not run a file without the extension.
 
 ```powershell
-go build -o save_pwd.exe ./cmd/save_pwd
-.\save_pwd.exe --version
+go build -o nook.exe ./cmd/nook
+.\nook.exe --version
 ```
 
-`go install ./cmd/save_pwd` puts `save_pwd.exe` in `%USERPROFILE%\go\bin`
-(or `$(go env GOPATH)\bin`); add that folder to `PATH` to run `save_pwd` from
+`go install ./cmd/nook` puts `nook.exe` in `%USERPROFILE%\go\bin`
+(or `$(go env GOPATH)\bin`); add that folder to `PATH` to run `nook` from
 anywhere.
 
 To build for another OS from Windows, set `GOOS` for that one build:
 
 ```powershell
-$env:GOOS = "linux"; go build -o save_pwd ./cmd/save_pwd; Remove-Item Env:GOOS
+$env:GOOS = "linux"; go build -o nook ./cmd/nook; Remove-Item Env:GOOS
 ```
 
-`.gitignore` excludes `save_pwd` and `save_pwd.exe` at the repository root, so
+`.gitignore` excludes `nook` and `nook.exe` at the repository root, so
 a local build is never committed.
 
 ## Reproducible release builds
