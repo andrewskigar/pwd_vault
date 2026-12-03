@@ -138,7 +138,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go run ./scripts/linkcheck README.md SECURITY.md CONTEXT.md docs/*.md docs/adr/*.md
+      - run: go run ./scripts/linkcheck README.md SECURITY.md CONTEXT.md CHANGELOG.md docs/*.md docs/adr/*.md
 
   vuln:
     runs-on: ubuntu-latest

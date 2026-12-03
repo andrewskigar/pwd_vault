@@ -28,6 +28,7 @@ More documentation:
 - [SECURITY.md](SECURITY.md): the security model, its limitations, and how
   to report a vulnerability.
 - [Architecture decisions](docs/adr/) and the [domain terms](CONTEXT.md).
+- [CHANGELOG.md](CHANGELOG.md): what each release changed.
 
 ## Security at a glance
 

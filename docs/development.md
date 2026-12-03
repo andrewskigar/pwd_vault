@@ -69,3 +69,17 @@ outside the standard library, except `golang.org/x/text/unicode/norm` and
 `golang.org/x/text/cases` for matching names
 ([ADR-0001](adr/0001-hexagonal-layout.md)). Terms are defined in
 [CONTEXT.md](../CONTEXT.md).
+
+## Releasing
+
+1. Make sure `main` is green in CI and the [CHANGELOG](../CHANGELOG.md)
+   describes the release; replace its "not yet tagged" with the date.
+2. Optionally check reproducibility first: `scripts/build-release.sh v0.1.0
+   dist` twice, or on two machines, gives the same `dist/SHA256SUMS`.
+3. Tag and push the tag: `git tag -a v0.1.0 -m "save_pwd v0.1.0"`, then
+   `git push origin v0.1.0`. The release workflow
+   ([release.yml](../.github/workflows/release.yml)) builds twice, refuses to
+   publish if the builds differ, and creates the GitHub release with the
+   binaries, `SHA256SUMS`, the SBOM and build provenance.
+4. Drop "no version has been tagged yet" from the README and
+   [install.md](install.md).
