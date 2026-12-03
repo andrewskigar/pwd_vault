@@ -25,6 +25,12 @@ In short:
   derivation takes about a second there, at least 3 passes and 64 MiB, and
   never lowered by later saves; [ADR-0008](docs/adr/0008-argon2-calibration.md))
   only wraps (encrypts) the vault key.
+- **Key file** (optional, [ADR-0011](docs/adr/0011-key-file-unlock.md)): a
+  vault made with `init --key-file PATH` also needs that file. The Argon2id
+  output is combined with the file's SHA-256 through HKDF-SHA256 before it
+  wraps the vault key, so a stolen vault file is useless without the key file,
+  however weak the master password. A wrong key file is the same unlock error
+  as a wrong password.
 - **Per-entry encryption** (format 3, [ADR-0006](docs/adr/0006-per-entry-sealing.md)):
   inside the encrypted payload, each entry's password and notes are sealed
   again, separately, under a key derived for that entry (HKDF-SHA256 of the
@@ -193,8 +199,9 @@ These are accepted trade-offs, documented in
 [ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md),
 [ADR-0006](docs/adr/0006-per-entry-sealing.md),
 [ADR-0008](docs/adr/0008-argon2-calibration.md),
-[ADR-0009](docs/adr/0009-agent-keys-in-locked-memory.md) and
-[ADR-0010](docs/adr/0010-totp-codes-from-notes.md):
+[ADR-0009](docs/adr/0009-agent-keys-in-locked-memory.md),
+[ADR-0010](docs/adr/0010-totp-codes-from-notes.md) and
+[ADR-0011](docs/adr/0011-key-file-unlock.md):
 
 - Names, usernames, URLs and dates are not secret: every command decrypts
   them, as immutable Go strings that cannot be wiped. Passwords and notes are
@@ -232,7 +239,9 @@ These are accepted trade-offs, documented in
   it (backups, sync-folder versions, snapshots, a copy on another machine)
   still open with the old master password, and `passwd` does not touch them.
   If the old password leaked, delete or re-create those copies too.
-- No key-file unlock (the header reserves a field for it).
+- Losing the key file of a vault that uses one loses the vault, exactly like
+  forgetting the master password; keep a copy of it apart from the vault
+  ([ADR-0011](docs/adr/0011-key-file-unlock.md)).
 - While a vault is unlocked, a process running as you can still get the
   vault key, as with ssh-agent: the agent hands keys only to clients that run
   its own executable file, but such a process can run `save_pwd get` itself,

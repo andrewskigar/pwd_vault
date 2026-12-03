@@ -15,9 +15,13 @@ const minMasterRunes = 8
 // password is accepted at init but flagged as weak.
 const WeakMasterBelow = 12
 
-// MasterPassword wraps the bytes read from a prompt. It never formats its
-// value, and Wipe zeroes the buffer once the command is done with it.
-type MasterPassword struct{ b []byte }
+// MasterPassword wraps the bytes read from a prompt and, for a vault that
+// uses one, the SHA-256 digest of its key file (ADR-0011). It never formats
+// its value, and Wipe zeroes both buffers once the command is done with them.
+type MasterPassword struct {
+	b       []byte
+	keyFile []byte
+}
 
 // NewMasterPassword takes ownership of b without copying, so Wipe also clears
 // the caller's buffer.
@@ -26,6 +30,19 @@ func NewMasterPassword(b []byte) MasterPassword { return MasterPassword{b: b} }
 // Bytes returns the secret for key derivation.
 func (m MasterPassword) Bytes() []byte { return m.b }
 
+// WithKeyFile returns m with the digest of a key file, taking ownership of
+// digest: Wipe clears it too.
+func (m MasterPassword) WithKeyFile(digest []byte) MasterPassword {
+	m.keyFile = digest
+	return m
+}
+
+// KeyFile returns the key file digest, or nil when m has none.
+func (m MasterPassword) KeyFile() []byte { return m.keyFile }
+
+// HasKeyFile reports whether m carries a key file digest.
+func (m MasterPassword) HasKeyFile() bool { return len(m.keyFile) > 0 }
+
 // Length returns the number of characters (runes) in m; each invalid UTF-8
 // byte counts as one, as utf8.RuneCount does.
 func (m MasterPassword) Length() int { return utf8.RuneCount(m.b) }
@@ -33,14 +50,19 @@ func (m MasterPassword) Length() int { return utf8.RuneCount(m.b) }
 // IsWeak reports whether m is shorter than WeakMasterBelow characters.
 func (m MasterPassword) IsWeak() bool { return m.Length() < WeakMasterBelow }
 
-// Equal reports whether m and o hold the same bytes, in time that does not
-// depend on where they first differ.
+// Equal reports whether m and o hold the same password and the same key file
+// (or none), in time that does not depend on where they first differ.
 func (m MasterPassword) Equal(o MasterPassword) bool {
-	return subtle.ConstantTimeCompare(m.b, o.b) == 1
+	samePassword := subtle.ConstantTimeCompare(m.b, o.b)
+	sameKeyFile := subtle.ConstantTimeCompare(m.keyFile, o.keyFile)
+	return samePassword&sameKeyFile == 1
 }
 
-// Wipe zeroes the secret in place.
-func (m MasterPassword) Wipe() { clear(m.b) }
+// Wipe zeroes the password and the key file digest in place.
+func (m MasterPassword) Wipe() {
+	clear(m.b)
+	clear(m.keyFile)
+}
 
 func (m MasterPassword) String() string { return masterMask }
 

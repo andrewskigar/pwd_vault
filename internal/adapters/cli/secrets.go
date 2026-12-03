@@ -46,6 +46,7 @@ type rootOptions struct {
 	vaultPath     string
 	passwordStdin bool
 	noAgent       bool
+	keyFile       string
 }
 
 // lineReader hands out stdin lines in order. One instance is shared by a whole
@@ -88,6 +89,12 @@ type secretSource struct {
 	opts     *rootOptions
 	prompter Prompter
 	lines    *lineReader
+	// For the key file (keyfile.go): where to look it up, how to read it,
+	// and how to create one.
+	lookupEnv    func(string) (string, bool)
+	readFile     func(path string) ([]byte, error)
+	writePrivate func(path string, data []byte) error
+	random       io.Reader
 }
 
 // agentAllowed reports whether a command may talk to the unlock agent:
@@ -130,12 +137,23 @@ func (s *secretSource) confirmedMaster(prompt, repeat string) (app.MasterPasswor
 
 // master reads the master password of an existing vault: one prompt or the
 // first stdin line. A typo surfaces as the unlock error, so no confirmation.
+// With a key file (--key-file or SAVE_PWD_KEY_FILE), its digest comes along.
 func (s *secretSource) master() (app.MasterPassword, error) {
 	b, err := s.read(promptMaster)
 	if err != nil {
 		return app.MasterPassword{}, err
 	}
-	return app.NewMasterPassword(b), nil
+	mp := app.NewMasterPassword(b)
+	path, ok := s.keyFilePath()
+	if !ok {
+		return mp, nil
+	}
+	digest, err := s.keyFileDigest(path)
+	if err != nil {
+		mp.Wipe()
+		return app.MasterPassword{}, err
+	}
+	return mp.WithKeyFile(digest), nil
 }
 
 // newEntryPassword reads an entry password: two matching prompts, or the next

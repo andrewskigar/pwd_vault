@@ -44,6 +44,8 @@ More documentation:
 - `unlock` hands the vault key to a background agent for a limited time, so
   later commands need no master password; it holds keys only in memory and
   gives them only to its own executable.
+- An optional key file (`init --key-file`) makes a stolen vault file useless
+  without it, however weak the master password.
 - Concurrent changes from two terminals are merged when they touch different
   entries and refused when they touch the same one; nothing is lost silently.
 - The vault file is owner-only, and release binaries are reproducible and
@@ -234,7 +236,9 @@ of it.
   you changed it because it leaked, replace or delete those copies as well
   ([Limitations](SECURITY.md#limitations)).
 - **There is no way to recover a forgotten master password**: no reset, no
-  hint, no recovery key, and the encryption has no back door. Keep the master
+  hint, no recovery key, and the encryption has no back door. The same goes
+  for the key file of a vault made with `--key-file`: back it up too, on
+  another medium than the vault. Keep the master
   password somewhere safe outside the vault, such as written down and stored
   where you keep important documents.
 - **`export` is not a backup.** It writes every password in plain text. Keep

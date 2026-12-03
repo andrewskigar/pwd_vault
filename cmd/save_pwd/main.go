@@ -59,5 +59,6 @@ func run() int {
 		OpenImport:   func(path string) (io.ReadCloser, error) { return os.Open(path) },
 		WritePrivate: encfile.WritePrivateFile,
 		Pretty:       cli.StdoutIsPretty(os.Stdout, os.LookupEnv),
+		ReadFile:     cli.ReadKeyFile,
 	})
 }

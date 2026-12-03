@@ -19,4 +19,9 @@ var (
 	// ErrMasterRequired keeps a cached vault key from replacing the master
 	// password: whoever holds only the key must not lock the owner out.
 	ErrMasterRequired = errors.New("changing the master password requires the current master password")
+	// ErrKeyFileRequired and ErrKeyFileUnused say that the vault's header and
+	// the credential disagree about a key file (ADR-0011). They are checked
+	// before any KDF run and reveal only what the header already shows.
+	ErrKeyFileRequired = errors.New("this vault needs its key file; pass --key-file PATH")
+	ErrKeyFileUnused   = errors.New("this vault does not use a key file; leave out --key-file")
 )

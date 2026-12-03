@@ -4,6 +4,7 @@ save_pwd is a command-line password vault. Terms used in code and docs:
 
 - **Vault**: the single encrypted file holding all entries (format 3: a 134-byte header, then the payload, with each entry's secrets sealed again inside it; ADR-0005, ADR-0006). Located by `--vault`, then `SAVE_PWD_VAULT`, then `os.UserConfigDir()/save_pwd/vault.db`.
 - **Master password**: the one secret that unlocks the vault. Read from a hidden prompt or the first stdin line with `--password-stdin`; never from argv or env.
+- **Key file**: an optional file a vault needs besides the master password (`init --key-file`, header unlock method 2, ADR-0011). Its SHA-256 rides in `app.MasterPassword` (`WithKeyFile`) and is mixed into the wrapping key with HKDF; `--key-file` or `SAVE_PWD_KEY_FILE` supply it, and `passwd --new-key-file` / `--no-key-file` change it.
 - **Entry**: a named credential: an entry id, name, kind, username, URL, created/updated timestamps, an optional expiry date, and a sealed password and optional sealed notes.
 - **Name**: entry identity. Display keeps the spelling typed; uniqueness and lookup use `Name.Key()`, Unicode's canonical caseless match (`domain.Fold`), so case and accent encoding do not matter.
 - **Kind**: one of `site`, `card`, `note`, `other`.

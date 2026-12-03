@@ -90,6 +90,8 @@ type Deps struct {
 	// how far off an expiry is). main sets it from PrettyOutput; false keeps
 	// the plain format scripts and pipes rely on.
 	Pretty bool
+	// ReadFile reads a key file; main wires a size-capped os.ReadFile.
+	ReadFile func(path string) ([]byte, error)
 }
 
 // usageError marks a problem with how the command was invoked (exit 2).
@@ -169,7 +171,12 @@ func newRootCommand(d Deps) *cobra.Command {
 		"read the master password from the first line of stdin instead of prompting")
 	root.PersistentFlags().BoolVar(&opts.noAgent, flagNoAgent, false,
 		"never use the unlock agent; always ask for the master password")
-	secrets := &secretSource{opts: &opts, prompter: d.Prompter, lines: newLineReader(d.Streams.In)}
+	root.PersistentFlags().StringVar(&opts.keyFile, flagKeyFile, "",
+		"key file the vault needs besides the master password (or "+envKeyFile+")")
+	secrets := &secretSource{
+		opts: &opts, prompter: d.Prompter, lines: newLineReader(d.Streams.In),
+		lookupEnv: d.LookupEnv, readFile: d.ReadFile, writePrivate: d.WritePrivate, random: d.Random,
+	}
 
 	root.AddCommand(newGenerateCommand(d))
 	locator := vaultLocator{opts: &opts, lookupEnv: d.LookupEnv, configDir: d.ConfigDir}

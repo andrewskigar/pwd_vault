@@ -6,6 +6,7 @@ package encfile
 import (
 	"bytes"
 	"context"
+	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -373,6 +374,9 @@ func (s *Store) Load(ctx context.Context, c app.Credential) (domain.Vault, app.V
 	if err != nil {
 		return domain.Vault{}, app.VaultKey{}, err
 	}
+	if err := keyFileMismatch(c, raw); err != nil {
+		return domain.Vault{}, app.VaultKey{}, err
+	}
 	o, ok := s.open(c, raw)
 	if !ok {
 		return domain.Vault{}, app.VaultKey{}, app.ErrUnlock
@@ -527,7 +531,7 @@ func (s *Store) seal(mp app.MasterPassword, key []byte, p payload) ([]byte, head
 // wrap seals key under the key mp derives with the store's params over a
 // fresh salt, with a fresh wrap nonce; bytes [0,62) are authenticated.
 func (s *Store) wrap(mp app.MasterPassword, key []byte) (header, error) {
-	h := header{params: s.wrapParams()}
+	h := header{params: s.wrapParams(), keyFile: mp.HasKeyFile()}
 	if _, err := rand.Read(h.salt[:]); err != nil {
 		return header{}, fmt.Errorf("generate salt: %w", err)
 	}
@@ -564,8 +568,51 @@ func sealPayload(envelope header, key []byte, p payload) ([]byte, error) {
 	return append(hdr, aead.Seal(nil, envelope.payloadNonce[:], plain, hdr)...), nil
 }
 
+// deriveKey is the key that wraps the vault key: Argon2id of the master
+// password, and for a key-file vault that output combined with the key
+// file's digest through HKDF-SHA256 (the digest as salt), so both are needed
+// and neither alone helps (ADR-0011). It returns nil, which opens nothing,
+// when the header and mp disagree about a key file.
 func deriveKey(mp app.MasterPassword, h header) []byte {
-	return argon2.IDKey(mp.Bytes(), h.salt[:], h.params.Time, h.params.MemoryKiB, h.params.Threads, keySize)
+	if h.keyFile != mp.HasKeyFile() {
+		return nil
+	}
+	stretched := argon2.IDKey(mp.Bytes(), h.salt[:], h.params.Time, h.params.MemoryKiB, h.params.Threads, keySize)
+	if !h.keyFile {
+		return stretched
+	}
+	defer clear(stretched)
+	key, err := hkdf.Key(sha256.New, stretched, mp.KeyFile(), keyFileInfo, keySize)
+	if err != nil {
+		return nil
+	}
+	return key
+}
+
+// keyFileInfo binds the key-file derivation to its purpose and version.
+const keyFileInfo = "save_pwd vault key wrap with key file v1"
+
+// keyFileMismatch tells, before any KDF run, a master password without the
+// key file its vault needs (app.ErrKeyFileRequired) from one with a key file
+// its vault does not use (app.ErrKeyFileUnused). The header says which; it
+// is authenticated only by the unwrap, so a tampered byte can at most change
+// which message a wrong credential gets. A vault key, or a header this
+// version cannot read, is left to open.
+func keyFileMismatch(c app.Credential, raw []byte) error {
+	mp, ok := c.Master()
+	if !ok {
+		return nil
+	}
+	h, ok := decodeHeader(raw)
+	switch {
+	case !ok:
+		return nil
+	case h.keyFile && !mp.HasKeyFile():
+		return app.ErrKeyFileRequired
+	case !h.keyFile && mp.HasKeyFile():
+		return app.ErrKeyFileUnused
+	}
+	return nil
 }
 
 // writeAtomic writes data to a temp file in the vault's directory and renames

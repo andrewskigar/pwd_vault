@@ -17,8 +17,11 @@ const (
 
 	formatVersion  uint16 = 3
 	unlockPassword byte   = 1
-	kdfArgon2id    byte   = 1
-	aeadXChaCha    byte   = 1
+	// unlockPasswordKeyFile: the wrapping key also needs a key file's
+	// digest (ADR-0011).
+	unlockPasswordKeyFile byte = 2
+	kdfArgon2id           byte = 1
+	aeadXChaCha           byte = 1
 
 	saltSize       = 16
 	nonceSize      = chacha20poly1305.NonceSizeX
@@ -54,7 +57,10 @@ const (
 // header is a decoded file header. nonce, at offset 38, seals the wrapped
 // vault key; payloadNonce seals the payload.
 type header struct {
-	params       Params
+	params Params
+	// keyFile records unlockPasswordKeyFile: the wrapping key mixes in the
+	// digest of a key file.
+	keyFile      bool
 	salt         [saltSize]byte
 	nonce        [nonceSize]byte
 	wrappedKey   [wrappedKeySize]byte
@@ -67,6 +73,9 @@ func (h header) encode() []byte {
 	copy(b, magic)
 	binary.BigEndian.PutUint16(b[offVersion:], formatVersion)
 	b[offUnlock] = unlockPassword
+	if h.keyFile {
+		b[offUnlock] = unlockPasswordKeyFile
+	}
 	b[offKDF] = kdfArgon2id
 	binary.BigEndian.PutUint32(b[offTime:], h.params.Time)
 	binary.BigEndian.PutUint32(b[offMemory:], h.params.MemoryKiB)
@@ -86,10 +95,11 @@ func decodeHeader(b []byte) (header, bool) {
 		return header{}, false
 	}
 	if binary.BigEndian.Uint16(b[offVersion:]) != formatVersion ||
-		b[offUnlock] != unlockPassword || b[offKDF] != kdfArgon2id || b[offAEAD] != aeadXChaCha {
+		(b[offUnlock] != unlockPassword && b[offUnlock] != unlockPasswordKeyFile) ||
+		b[offKDF] != kdfArgon2id || b[offAEAD] != aeadXChaCha {
 		return header{}, false
 	}
-	h := header{params: Params{
+	h := header{keyFile: b[offUnlock] == unlockPasswordKeyFile, params: Params{
 		Time:      binary.BigEndian.Uint32(b[offTime:]),
 		MemoryKiB: binary.BigEndian.Uint32(b[offMemory:]),
 		Threads:   b[offThreads],

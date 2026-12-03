@@ -77,6 +77,7 @@ func FuzzOpen(f *testing.F) {
 		creds := []app.Credential{
 			app.KeyCredential(key),
 			app.MasterCredential(app.NewMasterPassword([]byte("fuzz master"))),
+			app.MasterCredential(app.NewMasterPassword([]byte("fuzz master")).WithKeyFile(bytes.Repeat([]byte{7}, 32))),
 			{},
 		}
 		for _, c := range creds {

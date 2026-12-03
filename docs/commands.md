@@ -13,6 +13,7 @@ Every vault command accepts the global flags:
 | `--vault string`   | path of the vault file                                               |
 | `--password-stdin` | read the master password from the first line of stdin instead of prompting |
 | `--no-agent`       | never use the unlock agent; always ask for the master password (a usage error with `unlock`, `lock` and `status`) |
+| `--key-file string` | key file the vault needs besides the master password ([key file](#key-file)); `SAVE_PWD_KEY_FILE` when not given |
 | `-h`, `--help`     | help for the command                                                 |
 | `-v`, `--version`  | print the version (root command only): `save_pwd version dev`        |
 
@@ -54,6 +55,32 @@ $ printf '%s\n' demo-pw1 | save_pwd init --password-stdin
 Created vault at /tmp/demo/vault.db
 save_pwd: warning: a 8-character master password is weak; use at least 12
 ```
+
+#### Key file
+
+With the global `--key-file PATH`, the new vault also needs that file to
+open, besides the master password, so a stolen vault file is useless without
+it ([ADR-0011](adr/0011-key-file-unlock.md)). An existing file of any kind
+(1 byte to 1 MiB) is used as it is; a missing one is created, owner-only, with
+32 random bytes:
+
+```console
+$ printf '%s
+' correct-horse-demo | save_pwd init --key-file /media/usb/vault.key --password-stdin
+Created vault at /tmp/demo/vault.db
+save_pwd: note: key derivation: ...
+save_pwd: note: created key file /media/usb/vault.key; the vault cannot be opened without it, so keep a copy somewhere safe, apart from the vault
+```
+
+Every later master-password unlock then needs `--key-file PATH` or the
+`SAVE_PWD_KEY_FILE` environment variable. An unlocked vault needs neither:
+the agent holds the vault key. Without the key file a command exits 1 with
+`save_pwd: this vault needs its key file; pass --key-file PATH`, a key file
+for a vault that uses none gives
+`save_pwd: this vault does not use a key file; leave out --key-file`, and a
+wrong key file gives the usual unlock error. `passwd` can switch or drop the
+key file, or add one to an existing vault ([passwd](#passwd)). Losing the key
+file loses the vault: keep a copy apart from the vault.
 
 ### add
 
@@ -436,8 +463,18 @@ included, to a new CSV file with the columns
 
 ### passwd
 
-`save_pwd passwd`: change the master password and re-encrypt the vault. No
-command-specific flags and no arguments.
+`save_pwd passwd [flags]`: change the master password and re-encrypt the
+vault. No arguments.
+
+| Flag                    | Meaning |
+|-------------------------|---------|
+| `--new-key-file string` | the vault needs this key file from now on (created if missing); also adds a key file to a vault that had none |
+| `--no-key-file`         | the vault stops needing a key file |
+
+Without either flag, a vault that needs a key file keeps needing the same one
+(give it with `--key-file` as usual). The two flags together are a usage error
+(exit 2). Changing only the key file, with the same password typed again,
+counts as a change.
 
 ```console
 $ printf '%s\n%s\n' correct-horse-demo new-horse-demo-pw | save_pwd passwd --password-stdin

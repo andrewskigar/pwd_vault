@@ -79,4 +79,4 @@ Mutating commands load the vault, wait for human input (entry password, y/N), th
 - Out of scope: SIGQUIT (keeps Go's goroutine dump), SIGTSTP (job control is left to the shell) and SIGKILL (cannot be caught).
 
 ## Consequences
-Key-file unlock is not in v1 (header has an unlock-method field for it). Decrypted entry fields are strings that cannot be wiped; see "Secret handling" for what is wiped and the residual limits. Vaults written with more than 256 MiB of Argon2 memory no longer open; the CLI never wrote such params (default 64 MiB), and the format version stays 1.
+Key-file unlock is not in v1 (header has an unlock-method field for it); [ADR-0011](0011-key-file-unlock.md) later adds it as method 2. Decrypted entry fields are strings that cannot be wiped; see "Secret handling" for what is wiped and the residual limits. Vaults written with more than 256 MiB of Argon2 memory no longer open; the CLI never wrote such params (default 64 MiB), and the format version stays 1.

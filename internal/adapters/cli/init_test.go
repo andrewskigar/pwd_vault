@@ -76,6 +76,7 @@ func newVaultHarness(t *testing.T, secrets ...string) vaultHarness {
 	h.deps.Agent = agent
 	h.deps.OpenImport = func(path string) (io.ReadCloser, error) { return os.Open(path) }
 	h.deps.WritePrivate = encfile.WritePrivateFile
+	h.deps.ReadFile = cli.ReadKeyFile
 	h.deps.ServeAgent = func(context.Context) error {
 		t.Error("ServeAgent called; only the hidden agent subcommand runs it")
 		return errors.New("unexpected ServeAgent")

@@ -113,3 +113,30 @@ func TestWeakMasterBelowIsTwelve(t *testing.T) {
 		t.Fatalf("WeakMasterBelow = %d, want 12", app.WeakMasterBelow)
 	}
 }
+
+func TestMasterPasswordKeyFileIsPartOfEqualityAndWipe(t *testing.T) {
+	t.Parallel()
+
+	digest := func(b byte) []byte { return bytes.Repeat([]byte{b}, 32) }
+	plain := app.NewMasterPassword([]byte("correct horse"))
+	withA := app.NewMasterPassword([]byte("correct horse")).WithKeyFile(digest(0xA))
+	withA2 := app.NewMasterPassword([]byte("correct horse")).WithKeyFile(digest(0xA))
+	withB := app.NewMasterPassword([]byte("correct horse")).WithKeyFile(digest(0xB))
+
+	if plain.HasKeyFile() || !withA.HasKeyFile() {
+		t.Fatal("HasKeyFile does not follow WithKeyFile")
+	}
+	if !withA.Equal(withA2) {
+		t.Fatal("the same password and key file are not equal")
+	}
+	// Adding or changing only the key file is a real change for passwd.
+	if plain.Equal(withA) || withA.Equal(withB) {
+		t.Fatal("a different key file compared equal")
+	}
+
+	kf := withA.KeyFile()
+	withA.Wipe()
+	if !bytes.Equal(kf, make([]byte, 32)) || !bytes.Equal(withA.Bytes(), make([]byte, len("correct horse"))) {
+		t.Fatal("Wipe left the password or the key file digest")
+	}
+}

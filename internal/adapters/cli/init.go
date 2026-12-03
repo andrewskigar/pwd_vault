@@ -13,7 +13,11 @@ func newInitCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 	return &cobra.Command{
 		Use:   "init",
 		Short: "Create a new encrypted vault",
-		Args:  cobra.NoArgs,
+		Long: "Create a new encrypted vault, protected by a master password.\n" +
+			"With --key-file PATH it also needs that file to open: an existing file is used as it is, " +
+			"and a missing one is created with 32 random bytes. Keep a copy of the key file; " +
+			"without it the vault cannot be opened.",
+		Args: cobra.NoArgs,
 		RunE: action(func(cmd *cobra.Command, _ []string) error {
 			path, err := locator.resolve()
 			if err != nil {
@@ -24,7 +28,26 @@ func newInitCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 				return err
 			}
 			defer mp.Wipe()
-			return runInit(cmd, d, path, mp)
+			// A key file is settled after the password, so a mistyped
+			// confirmation creates no file.
+			created := ""
+			if kf, ok := secrets.keyFilePath(); ok {
+				digest, made, err := secrets.keyFileForNewVault(kf)
+				if err != nil {
+					return err
+				}
+				mp = mp.WithKeyFile(digest)
+				if made {
+					created = kf
+				}
+			}
+			if err := runInit(cmd, d, path, mp); err != nil {
+				return err
+			}
+			if created != "" {
+				noteCreatedKeyFile(d.Streams.Err, created)
+			}
+			return nil
 		}),
 	}
 }

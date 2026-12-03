@@ -18,6 +18,10 @@ func vaultFailure(err error, path string) error {
 	case errors.Is(err, app.ErrUnlock):
 		// Bare sentinel: the message must not reveal which step failed.
 		return app.ErrUnlock
+	case errors.Is(err, app.ErrKeyFileRequired):
+		return app.ErrKeyFileRequired
+	case errors.Is(err, app.ErrKeyFileUnused):
+		return app.ErrKeyFileUnused
 	case errors.Is(err, app.ErrVaultChanged):
 		// Bare sentinel: "save vault:" adds nothing the message lacks.
 		return app.ErrVaultChanged
