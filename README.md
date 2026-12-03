@@ -303,4 +303,4 @@ outside the standard library, except `golang.org/x/text/unicode/norm` and
 
 ## License
 
-There is no license yet.
+save_pwd is released under the [MIT License](LICENSE).
