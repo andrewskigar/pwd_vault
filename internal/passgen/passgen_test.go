@@ -3,6 +3,8 @@ package passgen_test
 import (
 	"crypto/rand"
 	"errors"
+	"io"
+	mathrand "math/rand/v2"
 	"strings"
 	"testing"
 
@@ -196,5 +198,63 @@ func assertOnlyFrom(t *testing.T, s, alphabet string) {
 		if !strings.ContainsRune(alphabet, r) {
 			t.Fatalf("%q contains %q, which is outside the allowed alphabet", s, r)
 		}
+	}
+}
+
+// cutoffReader serves the first n bytes of src, then fails.
+type cutoffReader struct {
+	src  io.Reader
+	n    int
+	read int
+}
+
+func (r *cutoffReader) Read(p []byte) (int, error) {
+	if r.read >= r.n {
+		return 0, errors.New("entropy unavailable")
+	}
+	p = p[:min(len(p), r.n-r.read)]
+	n, err := r.src.Read(p)
+	r.read += n
+	return n, err
+}
+
+func seeded() io.Reader { return mathrand.NewChaCha8([32]byte{7}) }
+
+// The source can run dry at any point: picking per class, filling, or
+// shuffling. Each must fail outright, never hand back a short or unshuffled
+// password.
+func TestGenerateFailsWhereverTheSourceRunsDry(t *testing.T) {
+	t.Parallel()
+
+	p := passgen.DefaultPolicy()
+	full := &cutoffReader{src: seeded(), n: 1 << 20}
+	want, err := passgen.New(full).Generate(p)
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	needed := full.read
+	// One byte per draw at least: a class pick each, the fill, and the shuffle.
+	if needed < 2*p.Length()-1 {
+		t.Fatalf("a full generation read %d bytes, want at least %d", needed, 2*p.Length()-1)
+	}
+
+	for n := range needed {
+		got, err := passgen.New(&cutoffReader{src: seeded(), n: n}).Generate(p)
+		if err == nil || !strings.Contains(err.Error(), "entropy unavailable") {
+			t.Fatalf("cut off after %d of %d bytes: err = %v, want the reader's error", n, needed, err)
+		}
+		if !got.IsZero() {
+			t.Fatalf("cut off after %d of %d bytes: got a %d-byte password along with the error", n, needed, len(got.Bytes()))
+		}
+	}
+
+	// The injected reader is the only source of randomness: the same stream
+	// yields the same password.
+	again, err := passgen.New(seeded()).Generate(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !again.Equal(want) {
+		t.Fatal("the same random stream generated a different password")
 	}
 }

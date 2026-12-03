@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,6 +83,8 @@ func TestImportRefusesBadInputBeforeSavingAnything(t *testing.T) {
 		code     int
 		stderr   string
 		unlocked bool
+		master   string // typed at the prompt when unlocked; masterPassword if empty
+		noFile   bool   // name a file that does not exist
 	}{
 		{name: "invalid date, before any prompt", csv: "name,password,expires_on\na,p,31/01/2030\n",
 			code: 2, stderr: "save_pwd: row 2: date must be a real day written YYYY-MM-DD"},
@@ -93,6 +96,12 @@ func TestImportRefusesBadInputBeforeSavingAnything(t *testing.T) {
 			code: 1, stderr: "save_pwd: row 3: entry \"github\" already exists", unlocked: true},
 		{name: "unknown policy", csv: chromeCSV, args: []string{"--on-duplicate", "merge"},
 			code: 2, stderr: "save_pwd: --on-duplicate must be rename, skip or fail"},
+		{name: "a missing file, before any prompt", noFile: true,
+			code: 1, stderr: "save_pwd: open "},
+		{name: "a name too long, before any prompt", csv: "name,password\n" + strings.Repeat("n", 129) + ",p\n",
+			code: 2, stderr: "save_pwd: row 2: name must be 1 to 128 characters"},
+		{name: "the wrong master password", csv: chromeCSV,
+			code: 1, stderr: unlockLine, unlocked: true, master: "not the master"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -100,11 +109,15 @@ func TestImportRefusesBadInputBeforeSavingAnything(t *testing.T) {
 			before := readFile(t, path)
 			var secrets []string
 			if tt.unlocked {
-				secrets = []string{masterPassword}
+				secrets = []string{cmp.Or(tt.master, masterPassword)}
 			}
 			h := newVaultHarness(t, secrets...)
+			in := filepath.Join(t.TempDir(), "absent.csv")
+			if !tt.noFile {
+				in = writeCSV(t, tt.csv)
+			}
 
-			args := append([]string{"--vault", path, "import", writeCSV(t, tt.csv)}, tt.args...)
+			args := append([]string{"--vault", path, "import", in}, tt.args...)
 			code := h.run(t, args...)
 
 			if code != tt.code {
@@ -173,5 +186,93 @@ func TestExportNeverOverwritesAndNeverUsesTheAgentKey(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(existing); string(data) != "keep me" {
 		t.Fatalf("existing file changed to %q", data)
+	}
+}
+
+// What the file held but the vault did not take is told on stderr, so the
+// user can carry it over by hand; stdout stays the one result line.
+func TestImportTellsWhatItLeftOutOrMoved(t *testing.T) {
+	t.Parallel()
+
+	path := newVault(t)
+	in := writeCSV(t, "type,name,login_password,folder,login_totp\n"+
+		"note,Secret note,,Work,\n"+
+		"login,mail,pw-mail,Work,otpauth://totp/x\n"+
+		"login,bare,,,\n")
+	h := newVaultHarness(t, masterPassword)
+
+	if code := h.run(t, "--vault", path, "import", in); code != 0 {
+		t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
+	}
+
+	if got, want := h.stdout.String(), "Imported 1 entry into "+path+".\n"; got != want {
+		t.Fatalf("stdout = %q, want %q", got, want)
+	}
+	want := "save_pwd: note: skipped rows without a password: 2, 4\n" +
+		"save_pwd: note: ignored column: folder\n" +
+		"save_pwd: note: kept 1 one-time-password secret in the notes\n" +
+		"save_pwd: warning: " + in + " holds your passwords in plain text; delete it when you are done\n"
+	if got := h.stderr.String(); got != want {
+		t.Fatalf("stderr =\n%s\nwant\n%s", got, want)
+	}
+	get := newVaultHarness(t, masterPassword)
+	if code := get.run(t, "--vault", path, "get", "mail", "--field", "notes"); code != 0 || get.stdout.String() != "TOTP: otpauth://totp/x\n" {
+		t.Fatalf("mail notes = %q (exit %d), want the TOTP secret", get.stdout.String(), code)
+	}
+}
+
+func TestImportSkipLeavesTheStoredEntryAlone(t *testing.T) {
+	t.Parallel()
+
+	path := vaultWithGithub(t)
+	h := newVaultHarness(t, masterPassword)
+
+	if code := h.run(t, "--vault", path, "import", writeCSV(t, chromeCSV), "--on-duplicate", "skip"); code != 0 {
+		t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
+	}
+
+	if got, want := h.stdout.String(), "Imported 1 entry into "+path+" (1 skipped because the name is taken).\n"; got != want {
+		t.Fatalf("stdout = %q, want %q", got, want)
+	}
+	v := loadEntries(t, path)
+	if hasEntry(t, v, "github (2)") || !hasEntry(t, v, "gitlab") {
+		t.Fatal("want gitlab added and carol's github row left out")
+	}
+	if got := shownPasswordOf(t, path, "github"); got != entryPassword {
+		t.Fatalf("github password = %q, want the stored one kept", got)
+	}
+}
+
+func TestExportWithTheWrongMasterPasswordWritesNothing(t *testing.T) {
+	t.Parallel()
+
+	path := vaultWithGithub(t)
+	out := filepath.Join(t.TempDir(), "export.csv")
+	h := newVaultHarness(t, "not the master")
+
+	code := h.run(t, "--vault", path, "export", out)
+
+	if code != 1 || h.stderr.String() != unlockLine {
+		t.Fatalf("exit = %d, stderr = %q; want 1 and %q", code, h.stderr.String(), unlockLine)
+	}
+	assertNoFile(t, out)
+}
+
+func TestExportOfAnEmptyVaultIsAHeaderThatImportsAsNothing(t *testing.T) {
+	t.Parallel()
+
+	path := newVault(t)
+	out := filepath.Join(t.TempDir(), "export.csv")
+	h := newVaultHarness(t, masterPassword)
+
+	if code := h.run(t, "--vault", path, "export", out); code != 0 {
+		t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
+	}
+	if got, want := h.stdout.String(), "Exported 0 entries to "+out+"\n"; got != want {
+		t.Fatalf("stdout = %q, want %q", got, want)
+	}
+	imp := newVaultHarness(t, masterPassword)
+	if code := imp.run(t, "--vault", newVault(t), "import", out); code != 0 || !strings.HasPrefix(imp.stdout.String(), "Imported 0 entries") {
+		t.Fatalf("re-import exit = %d, stdout = %q (stderr %q)", code, imp.stdout.String(), imp.stderr.String())
 	}
 }

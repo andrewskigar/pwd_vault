@@ -44,6 +44,9 @@ func TestRenameFailures(t *testing.T) {
 			stderr: "save_pwd: entry is already named \"github\"\n", unlocked: true},
 		{name: "an invalid new name", args: []string{"rename", "github", ""}, code: 2,
 			stderr: "save_pwd: new name must be 1 to 128 characters"},
+		// The message says which of the two names is wrong.
+		{name: "an invalid old name", args: []string{"rename", "", "x"}, code: 2,
+			stderr: "save_pwd: name must be 1 to 128 characters"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -2,6 +2,7 @@ package encfile
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -204,4 +205,120 @@ func TestRekeyReSealsEverySecretForTheNewKey(t *testing.T) {
 	if _, err := fresh.Open(old[1].ID(), domain.FieldPassword, old[1].Password()); !errors.Is(err, app.ErrUnlock) {
 		t.Fatalf("an old blob opened under the new key: %v", err)
 	}
+}
+
+// A failed Rekey must leave the file as it was and the store holding the key
+// that still opens it; otherwise a failed passwd would lose every secret.
+func TestFailedRekeyKeepsTheFileAndTheOldKey(t *testing.T) {
+	t.Parallel()
+
+	foreignEntry := func(t *testing.T) domain.Entry {
+		t.Helper()
+		id := domain.NewEntryID()
+		blob, err := sealSecret(bytes.Repeat([]byte{0x42}, keySize), id, domain.FieldPassword, []byte("not our key"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		name, err := domain.NewName("foreign")
+		if err != nil {
+			t.Fatal(err)
+		}
+		stamp := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+		e, err := domain.NewEntry(domain.EntryFields{ID: id, Name: name, Kind: domain.KindSite,
+			Password: domain.NewSealed(blob), CreatedAt: stamp, UpdatedAt: stamp})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	tests := []struct {
+		name string
+		// arrange may change the context, the vault to rekey or the store.
+		arrange func(t *testing.T, s *Store, v *domain.Vault) context.Context
+		want    error
+	}{
+		{
+			name:    "a cancelled context",
+			arrange: func(t *testing.T, _ *Store, _ *domain.Vault) context.Context { return cancelled(t) },
+			want:    context.Canceled,
+		},
+		{
+			name: "a secret the store's key cannot open",
+			arrange: func(t *testing.T, _ *Store, v *domain.Vault) context.Context {
+				if err := v.Add(foreignEntry(t)); err != nil {
+					t.Fatal(err)
+				}
+				return t.Context()
+			},
+			want: app.ErrUnlock,
+		},
+		{
+			name: "a failed rename",
+			arrange: func(t *testing.T, s *Store, _ *domain.Vault) context.Context {
+				s.rename = func(string, string) error { return errInjected }
+				return t.Context()
+			},
+			want: errInjected,
+		},
+		// Another writer's commit: TestRekeyRefusesAVaultChangedSinceItsLoad.
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, fields := rekeyVault(t)
+			store := New(path, rekeySaveParams)
+			v, _, err := store.Load(t.Context(), app.MasterCredential(rekeyMaster("old master pw")))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			ctx := tt.arrange(t, store, &v)
+			before := mustRead(t, path)
+
+			_, key, err := store.Rekey(ctx, rekeyMaster("new master pw"), v)
+
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("Rekey error = %v, want %v", err, tt.want)
+			}
+			if len(key.Bytes()) != 0 {
+				t.Fatal("a failed Rekey handed out a key")
+			}
+			if !bytes.Equal(mustRead(t, path), before) {
+				t.Fatal("a failed Rekey changed the vault file")
+			}
+			assertNoTemp(t, filepath.Dir(path))
+			assertUnlockError(t, path, app.MasterCredential(rekeyMaster("new master pw")))
+			// The store still holds the old key: it opens the stored secret.
+			pw, err := store.Open(fields.ID, domain.FieldPassword, fields.Password)
+			if err != nil {
+				t.Fatalf("Open after the failed Rekey: %v", err)
+			}
+			defer pw.Wipe()
+			if string(pw.Bytes()) != "entry pw" {
+				t.Fatalf("password = %q, want the stored one", pw.Bytes())
+			}
+		})
+	}
+}
+
+func TestRekeyWithoutALoadedKeyIsTheUnlockError(t *testing.T) {
+	t.Parallel()
+
+	path, _ := rekeyVault(t)
+	before := mustRead(t, path)
+
+	_, _, err := New(path, rekeySaveParams).Rekey(t.Context(), rekeyMaster("new master pw"), domain.NewVault())
+
+	if !errors.Is(err, app.ErrUnlock) {
+		t.Fatalf("Rekey error = %v, want app.ErrUnlock", err)
+	}
+	if !bytes.Equal(mustRead(t, path), before) {
+		t.Fatal("Rekey without a key changed the vault file")
+	}
+}
+
+var errInjected = errors.New("injected rename failure")
+
+func cancelled(t *testing.T) context.Context {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	return ctx
 }

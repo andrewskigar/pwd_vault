@@ -187,3 +187,74 @@ func TestPlanImportFindsARenamedCopyFromAnEarlierImport(t *testing.T) {
 		t.Fatalf("add %d, present %q; want carol's row recognised in \"github (2)\"", len(again.Add), names(again.Present))
 	}
 }
+
+// A row that matches a stored entry in everything but a secret is a changed
+// credential, not a copy: calling it Present would drop the new password.
+func TestPlanImportTreatsAChangedSecretAsADifferentEntry(t *testing.T) {
+	t.Parallel()
+
+	withNotes := func(t *testing.T, it app.ImportItem, notes string) app.ImportItem {
+		it.Draft.Notes = secretOf(t, domain.FieldNotes, notes)
+		return it
+	}
+	tests := []struct {
+		name   string
+		stored func(t *testing.T) domain.Entry
+		row    func(t *testing.T) app.ImportItem
+	}{
+		{
+			name:   "another password",
+			stored: func(t *testing.T) domain.Entry { return entryNamed(t, "github", "alice") }, // pw-github
+			row:    func(t *testing.T) app.ImportItem { return item(t, "row 2", "github", "alice", "pw-rotated") },
+		},
+		{
+			name:   "other notes",
+			stored: func(t *testing.T) domain.Entry { return entryWithNotes(t, "github", "alice", "old notes") },
+			row: func(t *testing.T) app.ImportItem {
+				return withNotes(t, item(t, "row 2", "github", "alice", "pw-github"), "new notes")
+			},
+		},
+		{
+			name:   "notes where the stored entry has none",
+			stored: func(t *testing.T) domain.Entry { return entryNamed(t, "github", "alice") },
+			row: func(t *testing.T) app.ImportItem {
+				return withNotes(t, item(t, "row 2", "github", "alice", "pw-github"), "added")
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &writerStore{stored: domain.NewVault()}
+			if err := store.stored.Add(tt.stored(t)); err != nil {
+				t.Fatal(err)
+			}
+
+			renamed, err := openWriter(t, store, masterCred()).PlanImport([]app.ImportItem{tt.row(t)}, app.DuplicateRename)
+			if err != nil {
+				t.Fatalf("PlanImport rename: %v", err)
+			}
+			if len(renamed.Present) != 0 || len(renamed.Add) != 1 || renamed.Add[0].Name().String() != "github (2)" {
+				t.Fatalf("rename: add %d, present %q; want the row added as \"github (2)\"", len(renamed.Add), names(renamed.Present))
+			}
+
+			skipped, err := openWriter(t, store, masterCred()).PlanImport([]app.ImportItem{tt.row(t)}, app.DuplicateSkip)
+			if err != nil {
+				t.Fatalf("PlanImport skip: %v", err)
+			}
+			if names(skipped.Skipped) != "github" || len(skipped.Present) != 0 {
+				t.Fatalf("skip: skipped %q, present %q; want the row reported as skipped", names(skipped.Skipped), names(skipped.Present))
+			}
+		})
+	}
+}
+
+func entryWithNotes(t *testing.T, name, username, notes string) domain.Entry {
+	t.Helper()
+	f := entryNamed(t, name, username).Fields()
+	f.Notes = sealedFor(t, f.ID, domain.FieldNotes, notes)
+	e, err := domain.NewEntry(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}

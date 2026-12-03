@@ -148,3 +148,37 @@ func TestWriteCSVRoundTripsThroughReadCSV(t *testing.T) {
 		}
 	}
 }
+
+// Exports name their kinds in words or, like Bitwarden's numeric types, in
+// digits; anything else is kept as other rather than refused.
+func TestReadCSVMapsKindNames(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"":            "site",
+		"Login":       "site",
+		"1":           "site",
+		" card ":      "card",
+		"3":           "card",
+		"Secure Note": "note",
+		"securenote":  "note",
+		"2":           "note",
+		"identity":    "other",
+		"4":           "other",
+	}
+	for in, want := range tests {
+		recs, _ := read(t, "type,name,password\n\""+in+"\",x,pw\n")
+		if len(recs) != 1 || recs[0].Kind != want {
+			t.Errorf("type %q: records = %+v, want kind %q", in, recs, want)
+		}
+	}
+}
+
+func TestReadCSVRefusesAMalformedHeader(t *testing.T) {
+	t.Parallel()
+
+	_, _, err := transfer.ReadCSV(strings.NewReader("name,\"pass\"word\na,b\n"))
+	if err == nil || !strings.Contains(err.Error(), "read CSV header") {
+		t.Fatalf("ReadCSV = %v, want a header error", err)
+	}
+}
