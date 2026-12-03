@@ -50,9 +50,14 @@ In short:
   of the stored Argon2id parameters and the defaults, field by field, so the
   cost `init` chose is never lowered. `passwd` also makes a new vault key, so
   an older key, in the agent or leaked, no longer opens the vault.
-- **Atomic saves**: each save writes a temp file in the same directory, fsyncs
-  it and renames it over the vault. A new vault is created exclusively
-  (`O_EXCL`), so `init` never overwrites an existing file.
+- **Atomic, durable saves**: each save writes a temp file in the same
+  directory, fsyncs it and renames it over the vault, then makes the rename
+  itself durable: on Unix it syncs the directory (best effort: some
+  filesystems refuse, and the save has already taken effect), on Windows the
+  rename is write-through. A crash or power loss leaves the old vault or the
+  new one, never a mix; once that sync succeeds, a finished save is not
+  rolled back. A new vault is created exclusively (`O_EXCL`), so `init` never
+  overwrites an existing file.
 - **Owner-only permissions**, applied before any data is written:
   - Windows: a protected DACL (no inherited entries) granting full control to
     the current user and SYSTEM only.

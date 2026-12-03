@@ -39,8 +39,9 @@ func DefaultParams() Params { return Params{Time: 3, MemoryKiB: 64 * 1024, Threa
 type Store struct {
 	path   string
 	params Params
-	// rename replaces the vault with the finished temp file; tests swap it
-	// to inject a failure at the last step of a save.
+	// rename replaces the vault with the finished temp file and makes that
+	// durable (replaceFile); tests swap it to inject a failure at the last
+	// step of a save.
 	rename func(oldpath, newpath string) error
 	// derive runs Argon2id; tests swap it to observe which header params
 	// reach the KDF, which a wall-clock budget could only infer.
@@ -73,7 +74,7 @@ type Store struct {
 
 // New returns a store for path that encrypts with p.
 func New(path string, p Params) *Store {
-	return &Store{path: path, params: p, rename: os.Rename, derive: deriveKey, resolve: filepath.EvalSymlinks, measure: measureKDF}
+	return &Store{path: path, params: p, rename: replaceFile, derive: deriveKey, resolve: filepath.EvalSymlinks, measure: measureKDF}
 }
 
 // Create reserves the path with O_EXCL, so an existing vault is never
