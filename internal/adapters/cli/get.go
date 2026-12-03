@@ -76,8 +76,9 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			if err != nil {
 				return usageError{err: err}
 			}
+			// --field names what to print, or with --copy what to copy.
 			var field entryField
-			if mode == modeField {
+			if cmd.Flags().Changed(flagField) {
 				if field, err = parseEntryField(opts.field); err != nil {
 					return usageError{err: err}
 				}
@@ -103,18 +104,18 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			case modeJSON:
 				return writeEntryJSON(d.Streams.Out, e, r, opts.show)
 			case modeCopy:
-				return newPasswordCopy(d).run(cmd.Context(), e, r, opts.clearAfter)
+				return newClipboardCopy(d).run(cmd.Context(), e, r, field, opts.clearAfter)
 			}
 			return nil
 		}),
 	}
 	cmd.Flags().BoolVar(&opts.show, flagShow, false, "print the password in clear text")
 	cmd.Flags().StringVar(&opts.field, flagField, "",
-		"print only this field's value: "+fieldNames()+"; password is printed in clear text")
+		"print only this field's value, or copy it with --copy: "+fieldNames()+"; password is printed in clear text")
 	cmd.Flags().BoolVar(&opts.json, flagJSON, false,
 		"print the entry as one JSON object, with the password masked unless --show")
 	cmd.Flags().BoolVar(&opts.copy, flagCopy, false,
-		"copy the password to the clipboard and clear it after --clear-after")
+		"copy the password (or the --field value) to the clipboard and clear it after --clear-after")
 	cmd.Flags().DurationVar(&opts.clearAfter, flagClearAfter, defaultClearAfter,
 		"how long --copy keeps the password on the clipboard, e.g. 45s; at most 10m")
 	return cmd
@@ -128,8 +129,6 @@ func (o getOptions) mode(fs *pflag.FlagSet) (getMode, error) {
 	switch {
 	case field && o.json:
 		return modeBlock, mutuallyExclusive(flagField, flagJSON)
-	case field && o.copy:
-		return modeBlock, mutuallyExclusive(flagField, flagCopy)
 	case o.json && o.copy:
 		return modeBlock, mutuallyExclusive(flagJSON, flagCopy)
 	case field && o.show:
@@ -145,12 +144,13 @@ func (o getOptions) mode(fs *pflag.FlagSet) (getMode, error) {
 		// No value turns the clear off: the password always leaves the
 		// clipboard again.
 		return modeBlock, fmt.Errorf("--%s must be greater than 0 and at most 10m", flagClearAfter)
+	case o.copy:
+		// With --field, the copy is of that field instead of the password.
+		return modeCopy, nil
 	case field:
 		return modeField, nil
 	case o.json:
 		return modeJSON, nil
-	case o.copy:
-		return modeCopy, nil
 	}
 	return modeBlock, nil
 }
@@ -172,12 +172,13 @@ func (r revealed) Wipe() {
 // needs reports which secrets mode prints (ADR-0006: a command opens exactly
 // what it outputs). The block and --json show notes and, with --show, the
 // password; --copy copies the password and shows the masked block with notes;
-// --field opens only the field it prints.
+// --field opens only the field it prints, and --copy --field only the field
+// it copies.
 func (o getOptions) needs(mode getMode, field entryField) (password, notes bool) {
-	switch mode {
-	case modeCopy:
+	switch {
+	case mode == modeCopy && field == "":
 		return true, true
-	case modeField:
+	case mode == modeCopy, mode == modeField:
 		return field == fieldPassword, field == fieldNotes
 	}
 	return o.show, true

@@ -1,9 +1,9 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -21,38 +21,47 @@ const (
 	clearTimeout = 5 * time.Second
 )
 
-// errUncopyable is a password the clipboard would not hold byte for byte. A
-// mangled copy would read back as "changed" and so never be cleared.
-var errUncopyable = errors.New("this password cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field password")
+// uncopyable is the error for a value the clipboard would not hold byte for
+// byte. A mangled copy would read back as "changed" and so never be cleared.
+func uncopyable(what entryField) error {
+	return fmt.Errorf("this %s cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field %s without --copy", what, what)
+}
 
-// passwordCopy is get --copy: it puts an entry password on the clipboard,
-// waits, and clears the clipboard again if it still holds that password.
+// clipboardCopy is get --copy: it puts an entry's password, or with --field
+// another field, on the clipboard, waits, and clears the clipboard again if
+// it still holds that value.
 //
-// Invariants: once Set may have put the password on the clipboard, every
-// return goes through clearIfOurs (only a second signal, which kills the
-// process, skips it); and the password reaches only Set and the compare,
-// never a stream or an error.
-type passwordCopy struct {
+// Invariants: once Set may have put the value on the clipboard, every return
+// goes through clearIfOurs (only a second signal, which kills the process,
+// skips it); and the value reaches only Set and the compare, never a stream
+// or an error.
+type clipboardCopy struct {
 	clipboard Clipboard
 	after     func(d time.Duration) <-chan time.Time
 	out       io.Writer
 	errOut    io.Writer
 }
 
-func newPasswordCopy(d Deps) passwordCopy {
-	return passwordCopy{clipboard: d.Clipboard, after: d.After, out: d.Streams.Out, errOut: d.Streams.Err}
+func newClipboardCopy(d Deps) clipboardCopy {
+	return clipboardCopy{clipboard: d.Clipboard, after: d.After, out: d.Streams.Out, errOut: d.Streams.Err}
 }
 
-// run copies e's password and blocks for clearAfter or until ctx is
-// cancelled. It returns nil after the countdown and ctx.Err() after a
-// cancellation, so Execute reports the signal's exit code; a clear failure
-// wins over both, because the password is still on the clipboard.
-func (c passwordCopy) run(ctx context.Context, e domain.Entry, r revealed, clearAfter time.Duration) error {
+// run copies e's password, or field when it is set, and blocks for
+// clearAfter or until ctx is cancelled. It returns nil after the countdown
+// and ctx.Err() after a cancellation, so Execute reports the signal's exit
+// code; a clear failure wins over both, because the value is still on the
+// clipboard. An empty field is refused: copying "" would only clear the
+// clipboard.
+func (c clipboardCopy) run(ctx context.Context, e domain.Entry, r revealed, field entryField, clearAfter time.Duration) error {
+	what := cmp.Or(field, fieldPassword)
 	// The clipboard takes text: this string, which cannot be wiped, is the one
-	// copy of the password made for it (a residual SECURITY.md lists).
-	pw := string(r.password.Bytes())
+	// copy of the value made for it (a residual SECURITY.md lists).
+	pw := string(what.bytes(e, r))
+	if pw == "" {
+		return fmt.Errorf("entry %q has no %s to copy", e.Name().String(), what)
+	}
 	if !copyable(pw) {
-		return errUncopyable
+		return uncopyable(what)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -60,24 +69,28 @@ func (c passwordCopy) run(ctx context.Context, e domain.Entry, r revealed, clear
 	if err := c.clipboard.Set(ctx, pw); err != nil && ctx.Err() == nil {
 		return fmt.Errorf("copy to clipboard: %w", err)
 	}
-	waitErr := c.showAndWait(ctx, e, r, clearAfter)
+	waitErr := c.showAndWait(ctx, e, r, field, clearAfter)
 	if err := c.clearIfOurs(ctx, pw); err != nil {
 		return err
 	}
 	return waitErr
 }
 
-// showAndWait prints the masked block and the notice, then blocks until
-// clearAfter passes or ctx is done. A cancellation that came during Set, or a
-// failed stdout write, returns at once so the clipboard is cleared now.
-func (c passwordCopy) showAndWait(ctx context.Context, e domain.Entry, r revealed, clearAfter time.Duration) error {
+// showAndWait prints the masked block (for a password copy without --field;
+// a --field copy prints nothing on stdout, so copied notes never reach the
+// screen) and the notice, then blocks until clearAfter passes or ctx is done.
+// A cancellation that came during Set, or a failed stdout write, returns at
+// once so the clipboard is cleared now.
+func (c clipboardCopy) showAndWait(ctx context.Context, e domain.Entry, r revealed, field entryField, clearAfter time.Duration) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := writeEntry(c.out, e, r, false); err != nil {
-		return fmt.Errorf("write entry: %w", err)
+	if field == "" {
+		if err := writeEntry(c.out, e, r, false); err != nil {
+			return fmt.Errorf("write entry: %w", err)
+		}
 	}
-	fmt.Fprintf(c.errOut, "Password copied to the clipboard; it will be cleared in %s (Ctrl+C clears it now)\n", clearAfter)
+	fmt.Fprintf(c.errOut, "%s copied to the clipboard; it will be cleared in %s (Ctrl+C clears it now)\n", cmp.Or(field, fieldPassword).label(), clearAfter)
 	select {
 	case <-c.after(clearAfter):
 		return nil
@@ -91,7 +104,7 @@ func (c passwordCopy) showAndWait(ctx context.Context, e domain.Entry, r reveale
 // exposed is worse than losing what the user may have copied. It runs on a
 // context detached from ctx's cancellation, because a signal is exactly when
 // the clear must still happen.
-func (c passwordCopy) clearIfOurs(ctx context.Context, pw string) error {
+func (c clipboardCopy) clearIfOurs(ctx context.Context, pw string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), clearTimeout)
 	defer cancel()
 	got, err := c.clipboard.Get(ctx)
@@ -126,4 +139,12 @@ func sameText(got, want string) bool {
 	defer clear(g)
 	defer clear(w)
 	return subtle.ConstantTimeCompare(g, w) == 1
+}
+
+// label is f as the start of a sentence: Password, Username, URL, Notes.
+func (f entryField) label() string {
+	if f == fieldURL {
+		return "URL"
+	}
+	return strings.ToUpper(string(f[:1])) + string(f[1:])
 }

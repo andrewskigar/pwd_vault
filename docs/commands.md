@@ -104,7 +104,7 @@ Timestamps are RFC 3339 in UTC.
 | `--show`         | print the password in clear text  |
 | `--field string` | print only this field's value and a newline: `password`, `username`, `url`, `notes`, `kind`, `name`, `created`, `updated` or `expires` |
 | `--json`         | print the entry as one JSON object on one line, with the password masked unless `--show` |
-| `--copy`         | copy the password to the clipboard and clear it after `--clear-after` |
+| `--copy`         | copy the password, or with `--field` that field, to the clipboard and clear it after `--clear-after` |
 | `--clear-after duration` | how long `--copy` keeps the password on the clipboard, as a Go duration such as `45s` or `2m`: above 0 and at most `10m` (default `30s`; requires `--copy`) |
 
 With `--field`, `created` and `updated` are RFC 3339 in UTC, `expires` is
@@ -181,9 +181,16 @@ Clipboard cleared.
   it. Such a password can only come from a `--password-stdin` line (the hidden
   prompt drops control bytes). Entry passwords are always valid UTF-8, since
   anything else is rejected when it is entered.
-- `--copy` with `--field`, `--json` or `--show`, `--clear-after` without
-  `--copy`, and a `--clear-after` of 0 or less or over `10m` are usage errors
-  (exit 2), so the clear can never be turned off.
+- With `--field`, `--copy` copies that field instead of the password, for
+  example `get github --copy --field username`, and prints nothing on stdout
+  (so copied notes never reach the screen); stderr says
+  `Username copied to the clipboard; ...`. It opens only the secret it copies,
+  and the countdown and the clear work as for the password. A field with no
+  value is refused with exit 1:
+  `save_pwd: entry "github" has no username to copy`.
+- `--copy` with `--json` or `--show`, `--clear-after` without `--copy`, and a
+  `--clear-after` of 0 or less or over `10m` are usage errors (exit 2), so
+  the clear can never be turned off.
 - Windows uses the Win32 clipboard and marks the copy as excluded from
   clipboard history (Win+V), cloud clipboard sync and clipboard monitors.
   macOS runs `pbcopy` and `pbpaste`. Linux and the BSDs run `wl-copy` and

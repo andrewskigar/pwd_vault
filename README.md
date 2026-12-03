@@ -183,7 +183,7 @@ All vaults locked.
 |---------|--------------|
 | [`init`](docs/commands.md#init) | create a new vault |
 | [`add`](docs/commands.md#add) | add an entry; its password is prompted or generated |
-| [`get`](docs/commands.md#get) | show an entry, print one field, or copy its password to the clipboard |
+| [`get`](docs/commands.md#get) | show an entry, print one field, or copy its password or another field to the clipboard |
 | [`list`](docs/commands.md#list) | list or search entries, or those expiring soon; passwords are never shown |
 | [`audit`](docs/commands.md#audit) | find reused or short passwords and expired entries, offline |
 | [`update`](docs/commands.md#update) | change an entry's fields or password |

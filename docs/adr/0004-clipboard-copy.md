@@ -54,3 +54,12 @@ The countdown uses the context `main` gets from `cli.NotifyTermination`, which t
 - Linux and the BSDs need a graphical session and `wl-clipboard`, `xclip` or `xsel`.
 - Secret handling (ADR-0002): the master password is wiped before the copy; the read-back is an unwipeable Go string; Windows frees the clipboard block without zeroing it. Since ADR-0006 the password is opened from its sealed form only for the copy, and `Clipboard.Set` receives it as one string copy, which cannot be wiped either.
 - The Windows real-clipboard test runs only with `SAVE_PWD_TEST_CLIPBOARD=1`, and the exec backend's tests run on Unix (Docker on the dev host) with fake tools on `PATH`; macOS is vet-only.
+
+## Later: copying another field
+
+`get --copy --field F` copies field `F` (for example the username) instead of
+the password, through the same countdown and clear-if-ours. It prints no
+block on stdout, so copied notes never reach the screen, and it opens only
+the secret it copies (ADR-0006). An empty value is refused, because copying
+"" would only empty the clipboard. `--copy` with `--json` or `--show` stays a
+usage error.

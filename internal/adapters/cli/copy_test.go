@@ -543,7 +543,7 @@ func TestCopyClearsBeforeFailingWhenStdoutCannotBeWritten(t *testing.T) {
 func TestCopyRefusesAPasswordWithANULByte(t *testing.T) {
 	t.Parallel()
 
-	const refusal = "save_pwd: this password cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field password\n"
+	const refusal = "save_pwd: this password cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field password without --copy\n"
 	path := newVault(t)
 	add := newVaultHarness(t).withStdin(masterPassword + "\n" + "pw\x00with-nul\n")
 	if code := add.run(t, "--password-stdin", "--vault", path, "add", "nul"); code != 0 {
@@ -569,7 +569,7 @@ func TestCopyUsageErrorsBeforeAnyAccess(t *testing.T) {
 		args   []string
 		stderr string // the whole stderr; empty means only the exit code and the hint are checked
 	}{
-		{name: "field", args: []string{"--copy", "--field", "password"}, stderr: "save_pwd: --field and --copy are mutually exclusive\n"},
+		{name: "unknown field", args: []string{"--copy", "--field", "secret"}, stderr: "save_pwd: unknown field \"secret\"; valid fields: password, username, url, notes, kind, name, created, updated, expires\n"},
 		{name: "json", args: []string{"--copy", "--json"}, stderr: "save_pwd: --json and --copy are mutually exclusive\n"},
 		{name: "show", args: []string{"--copy", "--show"}, stderr: "save_pwd: --show and --copy are mutually exclusive\n"},
 		{name: "clear-after without copy", args: []string{"--clear-after", "45s"}, stderr: "save_pwd: --clear-after requires --copy\n"},

@@ -102,8 +102,8 @@ In short:
 - **Masked output**: `get` masks the password, in the block and in `--json`,
   unless you pass `--show` or ask for `--field password`; `list` never shows
   passwords, and `list --json` carries neither passwords nor notes.
-- **Clipboard**: `get --copy` puts the password on the clipboard without
-  printing it and clears it automatically after `--clear-after` (30 s by
+- **Clipboard**: `get --copy` puts the password (or, with `--field`, that
+  field) on the clipboard without printing it and clears it automatically after `--clear-after` (30 s by
   default, at most 10 minutes; it cannot be turned off) or at once on Ctrl+C,
   SIGTERM or SIGHUP. It clears only if the clipboard still holds that
   password, so something you copied since is kept; an unreadable clipboard is

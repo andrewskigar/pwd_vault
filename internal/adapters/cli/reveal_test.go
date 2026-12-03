@@ -47,6 +47,8 @@ func TestCommandsOpenOnlyTheSecretsTheyPrint(t *testing.T) {
 	}{
 		{name: "list", args: []string{"list"}},
 		{name: "list --json", args: []string{"list", "--json"}},
+		// audit compares passwords in memory; it never needs the notes.
+		{name: "audit", args: []string{"audit"}, opens: "password"},
 		{name: "get (masked)", args: []string{"get", "github"}, opens: "notes"},
 		{name: "get --show", args: []string{"get", "github", "--show"}, opens: "password,notes"},
 		{name: "get --json", args: []string{"get", "github", "--json"}, opens: "notes"},
@@ -82,20 +84,32 @@ func TestCommandsOpenOnlyTheSecretsTheyPrint(t *testing.T) {
 		})
 	}
 
-	t.Run("get --copy", func(t *testing.T) {
-		path := vaultWithGithub(t)
-		h := newCopyHarness(t, masterPassword)
-		rec := &openRecorder{}
-		h.deps.NewStore = func(p string) app.VaultStore {
-			rec.VaultStore = encfile.New(p, cheapParams)
-			return rec
-		}
-		if code := h.run(t, "--vault", path, "get", "github", "--copy"); code != 0 {
-			t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
-		}
+	for _, tt := range []struct {
+		name  string
+		args  []string
+		opens string
+	}{
 		// The password for the clipboard, the notes for the masked block.
-		if got := fields(rec.opens); got != "password,notes" {
-			t.Fatalf("opened %q, want password,notes", got)
-		}
-	})
+		{name: "get --copy", args: []string{"--copy"}, opens: "password,notes"},
+		// A field copy shows no block, so it opens only what it copies.
+		{name: "get --copy --field username", args: []string{"--copy", "--field", "username"}},
+		{name: "get --copy --field notes", args: []string{"--copy", "--field", "notes"}, opens: "notes"},
+		{name: "get --copy --field password", args: []string{"--copy", "--field", "password"}, opens: "password"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := vaultWithGithub(t)
+			h := newCopyHarness(t, masterPassword)
+			rec := &openRecorder{}
+			h.deps.NewStore = func(p string) app.VaultStore {
+				rec.VaultStore = encfile.New(p, cheapParams)
+				return rec
+			}
+			if code := h.run(t, append([]string{"--vault", path, "get", "github"}, tt.args...)...); code != 0 {
+				t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
+			}
+			if got := fields(rec.opens); got != tt.opens {
+				t.Fatalf("opened %q, want %q", got, tt.opens)
+			}
+		})
+	}
 }
