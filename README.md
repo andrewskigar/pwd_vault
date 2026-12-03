@@ -16,6 +16,7 @@ Domain vocabulary is defined in [CONTEXT.md](CONTEXT.md).
 - [Vault location](#vault-location)
 - [Quick start](#quick-start)
 - [Commands](#commands)
+- [Backup and recovery](#backup-and-recovery)
 - [Development](#development)
 - [License](#license)
 
@@ -196,6 +197,43 @@ All vaults locked.
 
 Global flags (`--vault`, `--password-stdin`, `--no-agent`), scripting and exit
 codes are in the [command reference](docs/commands.md).
+
+## Backup and recovery
+
+Everything save_pwd knows is in the one vault file (see
+[Vault location](#vault-location)); the unlock agent only holds a key for a
+while. If that file is lost or damaged, so are your passwords, so keep copies
+of it.
+
+- **Back up** by copying the vault file to another disk, a USB stick or cloud
+  storage. A copy stays encrypted and needs no special care beyond that.
+  Each save replaces the file with a single rename, so a copy always holds
+  one complete version.
+- **Check a backup** by opening the copy instead of the live vault. `list`
+  only reads, so this changes nothing and proves both the file and your
+  master password:
+
+  ```sh
+  save_pwd --vault /media/usb/vault.db list
+  ```
+
+- **Restore** by copying the backup back to the vault path, or point
+  `--vault` or `SAVE_PWD_VAULT` at it. A restored file holds what the vault
+  held when it was copied: later changes are not in it. If other accounts can
+  read the restored file, the next command
+  [warns](SECURITY.md#security-model) and the next save makes it owner-only
+  again.
+- **A copy opens with the master password that was current when it was
+  taken.** After `passwd`, older copies still open with the old password. If
+  you changed it because it leaked, replace or delete those copies as well
+  ([Limitations](SECURITY.md#limitations)).
+- **There is no way to recover a forgotten master password**: no reset, no
+  hint, no recovery key, and the encryption has no back door. Keep the master
+  password somewhere safe outside the vault, such as written down and stored
+  where you keep important documents.
+- **`export` is not a backup.** It writes every password in plain text. Keep
+  backups as copies of the encrypted vault file; if you do export, store the
+  CSV encrypted and delete it when you are done.
 
 ## Development
 
