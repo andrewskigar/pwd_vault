@@ -42,6 +42,9 @@ type Policy struct {
 	length    int
 	classes   Classes
 	ambiguity Ambiguity
+	// words, when not 0, makes this a passphrase policy (NewPassphrasePolicy)
+	// and the fields above are unused.
+	words int
 }
 
 // NewPolicy returns an error wrapping domain.ErrInvalid when the length is
@@ -65,8 +68,19 @@ func DefaultPolicy() Policy {
 	return Policy{length: DefaultLength, classes: AllClasses, ambiguity: AllowAmbiguous}
 }
 
-// Length is the number of characters the policy generates.
+// Length is the number of characters a password policy generates; 0 for a
+// passphrase policy.
 func (p Policy) Length() int { return p.length }
 
-// IsWeak reports whether the length is below WeakBelow.
-func (p Policy) IsWeak() bool { return p.length < WeakBelow }
+// Words is the number of words a passphrase policy generates; 0 for a
+// password policy.
+func (p Policy) Words() int { return p.words }
+
+// IsWeak reports whether the length is below WeakBelow, or for a passphrase
+// the word count below WeakBelowWords.
+func (p Policy) IsWeak() bool {
+	if p.words > 0 {
+		return p.words < WeakBelowWords
+	}
+	return p.length < WeakBelow
+}

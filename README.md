@@ -194,7 +194,7 @@ All vaults locked.
 | [`passwd`](docs/commands.md#passwd) | change the master password |
 | [`unlock`](docs/commands.md#unlock) / [`lock`](docs/commands.md#lock) | keep the vault unlocked for a while, or lock it now |
 | [`status`](docs/commands.md#status) | tell whether the vault is unlocked and when it locks |
-| [`generate`](docs/commands.md#generate) | print a random password |
+| [`generate`](docs/commands.md#generate) | print a random password or passphrase |
 | [`completion`](docs/commands.md#completion) | print a shell completion script |
 
 On a terminal, `get` and `list` show a styled, coloured view; piped output,
@@ -291,7 +291,7 @@ The code follows a hexagonal layout
 |-----------------------------|------|
 | `internal/domain`           | core: entries and their ids, names, kinds, dates, plaintext secrets (`Secret`) and sealed ones (`Sealed`) |
 | `internal/app`              | core: use cases (unlock, add, update, rename, delete, import, master-password change, conflict replay), the `Credential` and `VaultKey` types, and the `VaultStore`, `KeyCache` and `Clock` ports |
-| `internal/passgen`          | core: password generation from an injected randomness source |
+| `internal/passgen`          | core: password and passphrase generation from an injected randomness source (the 2048-word list is embedded) |
 | `internal/adapters/cli`     | driving adapter: the cobra command tree and exit codes |
 | `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
 | `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |

@@ -15,6 +15,7 @@ Flags:
       --notes-stdin       read the notes from the next stdin line with --password-stdin, otherwise from a hidden prompt
       --url string        address of the resource (visible in the process list; put URLs with tokens in notes)
       --username string   user name or login (visible in the process list)
+      --words int         generate a passphrase of this many words (4 to 20) instead of a password (default 6)
 
 Global Flags:
       --no-agent         never use the unlock agent; always ask for the master password

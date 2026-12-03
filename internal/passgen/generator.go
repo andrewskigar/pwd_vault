@@ -28,11 +28,16 @@ func New(r io.Reader) *Generator {
 }
 
 // Generate picks one character from each enabled class, fills the rest from
-// their union, then shuffles, so every enabled class is guaranteed to appear.
+// their union, then shuffles, so every enabled class is guaranteed to appear;
+// for a passphrase policy it draws and joins words instead.
 // The password is never a string: the returned Secret owns the buffer it was
 // built in, and the caller wipes it; on any error the buffer is wiped here.
 func (g *Generator) Generate(p Policy) (domain.Secret, error) {
-	out, err := g.draw(p)
+	draw := g.draw
+	if p.words > 0 {
+		draw = g.passphrase
+	}
+	out, err := draw(p)
 	if err != nil {
 		return domain.Secret{}, err
 	}

@@ -72,6 +72,7 @@ or generated, never taken from flags.
 | `--length int`      | `20`    | password length (requires `--generate`)         |
 | `--no-symbols`      | off     | leave out symbol characters (requires `--generate`) |
 | `--no-ambiguous`    | off     | leave out look-alike characters `O0o1lI` (requires `--generate`) |
+| `--words int`       | `6`     | generate a passphrase of this many words (4 to 20) instead (requires `--generate`; not with `--length`, `--no-symbols` or `--no-ambiguous`) |
 
 ```console
 $ printf '%s\n%s\n' correct-horse-demo example-entry-pw | save_pwd add github --username alice --url https://github.com --expires 2027-01-31 --password-stdin
@@ -299,6 +300,7 @@ field.
 | `--length int`      | `20`    | password length (requires `--generate`)         |
 | `--no-symbols`      | off     | leave out symbol characters (requires `--generate`) |
 | `--no-ambiguous`    | off     | leave out look-alike characters `O0o1lI` (requires `--generate`) |
+| `--words int`       | `6`     | generate a passphrase of this many words (4 to 20) instead (requires `--generate`; not with `--length`, `--no-symbols` or `--no-ambiguous`) |
 
 `--change-password` and `--generate` are mutually exclusive. save_pwd unlocks
 the vault and finds the entry first, so a wrong master password, a missing vault
@@ -569,7 +571,7 @@ usage error (exit 2).
 
 ### generate
 
-`save_pwd generate [flags]`: print a random password. Needs no vault and no
+`save_pwd generate [flags]`: print a random password or passphrase. Needs no vault and no
 master password.
 
 | Flag             | Default | Meaning                                   |
@@ -577,6 +579,7 @@ master password.
 | `--length int`   | `20`    | password length, 8 to 256                 |
 | `--no-symbols`   | off     | leave out symbol characters               |
 | `--no-ambiguous` | off     | leave out look-alike characters `O0o1lI`  |
+| `--words int`    | `6`     | print a passphrase of this many words, 4 to 20, instead of a password; not with the three flags above |
 
 ```console
 $ save_pwd generate --length 16
@@ -589,6 +592,15 @@ Run 'save_pwd --help' for usage.
 Lengths 8 to 11 are accepted with a warning on stderr, for example
 `save_pwd: warning: a 10-character password is weak; use at least 12`. The
 same rules apply to `--length` on `add` and `update`.
+
+With `--words`, the passphrase is that many words drawn uniformly from a
+built-in list of 2048 common English words (3 to 8 letters, so 11 bits per
+word) and joined by `-`, for example `maple-orbit-velvet-canyon-pledge-sunny`.
+The default 6 words give 66 bits; 4 words are accepted with
+`save_pwd: warning: a 4-word passphrase is weak; use at least 5 words`. A
+passphrase is easier to type and remember, for a master password or a Wi-Fi
+key. `add --generate --words N` and `update --generate --words N` store one
+as the entry password; `--words` without `--generate` there is a usage error.
 
 ### completion
 
