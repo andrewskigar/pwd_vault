@@ -251,10 +251,6 @@ These are accepted trade-offs, documented in
   agent's socket lives in the `save_pwd` folder of the user config directory,
   which also holds the default vault. That folder must be yours alone (mode
   `0700`); if it is not, `unlock` fails until you `chmod 700` it.
-- The agent indexes vaults by path without folding case, so on Windows two
-  spellings of one path (`C:\Vault\v.db` and `c:\vault\v.db`) are two vaults
-  to it: unlocking one spelling does not help the other, which asks for the
-  master password.
 - On Unix, two agents started at the same instant while a crashed agent's
   socket is still there can both remove it; the agent whose new socket was
   removed is unreachable and exits after 10 s (or when a key it was already
