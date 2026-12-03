@@ -114,3 +114,9 @@ func (e Entry) Equal(o Entry) bool {
 
 // Fields returns a copy of the entry's data for storage and updates.
 func (e Entry) Fields() EntryFields { return e.f }
+
+// ExpiredBy reports whether e has an expiry date and today is past it. The
+// expiry date itself is the last day the entry is valid.
+func (e Entry) ExpiredBy(today Date) bool {
+	return !e.f.ExpiresOn.IsZero() && e.f.ExpiresOn.Before(today)
+}

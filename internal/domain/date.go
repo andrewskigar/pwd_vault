@@ -34,3 +34,17 @@ func (d Date) String() string {
 
 // IsZero reports whether d is "no date".
 func (d Date) IsZero() bool { return d.t.IsZero() }
+
+// DateOf returns the civil date of t in t's own location, so a local time
+// gives the local day.
+func DateOf(t time.Time) Date {
+	y, m, d := t.Date()
+	return Date{t: time.Date(y, m, d, 0, 0, 0, 0, time.UTC)}
+}
+
+// Before reports whether d is an earlier day than o. The zero Date is before
+// every other.
+func (d Date) Before(o Date) bool { return d.t.Before(o.t) }
+
+// AddDays returns the day n days after d (before it when n is negative).
+func (d Date) AddDays(n int) Date { return Date{t: d.t.AddDate(0, 0, n)} }

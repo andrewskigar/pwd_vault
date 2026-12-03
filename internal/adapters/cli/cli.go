@@ -169,6 +169,7 @@ func newRootCommand(d Deps) *cobra.Command {
 	root.AddCommand(newAddCommand(d, locator, secrets))
 	root.AddCommand(newGetCommand(d, locator, secrets))
 	root.AddCommand(newListCommand(d, locator, secrets))
+	root.AddCommand(newAuditCommand(d, locator, secrets))
 	root.AddCommand(newUpdateCommand(d, locator, secrets))
 	root.AddCommand(newDeleteCommand(d, locator, secrets))
 	root.AddCommand(newRenameCommand(d, locator, secrets))

@@ -19,8 +19,8 @@ Every vault command accepts the global flags:
 The examples below use `--password-stdin` with the obviously fake master
 password `correct-horse-demo` so that the output shown is exactly what the
 binary prints. Interactively, drop `--password-stdin` and the `printf`; with
-the vault [unlocked](#unlock), `get`, `list`, `add`, `update`, `delete`,
-`rename` and `import` then ask for no master password at all.
+the vault [unlocked](#unlock), `get`, `list`, `audit`, `add`, `update`,
+`delete`, `rename` and `import` then ask for no master password at all.
 
 ### init
 
@@ -221,6 +221,45 @@ When `get`, `update`, `delete` or `rename` find no entry by the name given,
 the error names up to three similar ones:
 `save_pwd: entry "githb" not found; did you mean "github"?`
 
+### audit
+
+`save_pwd audit [flags]`: check the vault offline and list what to fix:
+
+- **Reused passwords**: entries that share one password, one group per line.
+- **Short passwords**: fewer than 12 characters (characters, not bytes).
+- **Expired**: entries whose expiry date is past. The expiry date itself is
+  the last valid day, so an entry expiring today is not listed yet.
+
+Only `site` and `other` entries' passwords are compared and measured: a card
+holds a PIN and a note holds text. Expiry is checked for every kind. `audit`
+decrypts every password it checks, compares them in memory, wipes them, and
+prints none; nothing is sent anywhere. With the vault unlocked it uses the
+agent's key like `get`. No arguments. It exits 0 whatever it finds; use
+`--json` to act on the findings in a script.
+
+| Flag     | Meaning                                                  |
+|----------|----------------------------------------------------------|
+| `--json` | print the findings as one JSON object on one line: `checked`, `reused` (arrays of names), `short` (names) and `expired` (objects with `name` and `expires`), each always present, `[]` when empty |
+
+```console
+$ printf '%s\n' correct-horse-demo | save_pwd audit --password-stdin
+Checked 3 passwords.
+
+Reused passwords (each line shares one password):
+  github, gitlab
+
+Short passwords (under 12 characters):
+  router
+
+Expired:
+  bank (expired after 2026-10-31)
+$ printf '%s\n' correct-horse-demo | save_pwd audit --json --password-stdin
+{"checked":3,"reused":[["github","gitlab"]],"short":["router"],"expired":[{"name":"bank","expires":"2026-10-31"}]}
+```
+
+A vault with nothing to fix prints `Checked N passwords.` and
+`No problems found.`
+
 ### update
 
 `save_pwd update <name> [flags]`: change an entry. Only the flags you give are
@@ -397,8 +436,8 @@ see [Limitations](../SECURITY.md#limitations).
 `save_pwd unlock [flags]`: unlock the vault for a while. `unlock` asks for the
 master password once and hands the vault key to the unlock agent, a background
 save_pwd process that it starts when none is running. Until the vault locks
-again, `get`, `list`, `add`, `update`, `delete`, `rename` and `import` run
-with no master-password prompt, and shell completion offers entry names.
+again, `get`, `list`, `audit`, `add`, `update`, `delete`, `rename` and
+`import` run with no master-password prompt, and shell completion offers entry names.
 `passwd` and `export` always ask for the master password. No arguments.
 
 | Flag              | Default | Meaning                                         |
@@ -444,8 +483,8 @@ Unlocked vault at /tmp/demo/vault.db; it locks after 30m idle or 1h30m at most.
 
 With the vault unlocked:
 
-- `get`, `list`, `add`, `update`, `delete`, `rename` and `import` ask the agent
-  for the key first.
+- `get`, `list`, `audit`, `add`, `update`, `delete`, `rename` and `import`
+  ask the agent for the key first.
   When it opens the vault they skip the master-password prompt; output, exit
   codes and warnings are the same as with the prompt. `add` and `update` still
   ask for an entry password when they need one, and `delete` still asks `y/N`
@@ -597,8 +636,8 @@ A missing entry or a wrong master password leaves stdout empty and exits 1.
 
 ### Machine-readable output
 
-`get --json` and `list --json` print compact JSON, one line ending in a
-newline, for `jq` and other tools:
+`get --json`, `list --json` and `audit --json` print compact JSON, one line
+ending in a newline, for `jq` and other tools:
 
 - `get <name> --json` prints one object with the keys `name`, `kind`,
   `username`, `password`, `url`, `notes`, `created`, `updated` and `expires`,
@@ -608,6 +647,10 @@ newline, for `jq` and other tools:
   It never contains passwords or notes (notes can be secret, see
   `--notes-stdin`). `--kind` and a query still filter. No matches print `[]`
   (exit 0), with no `No entries.` notice.
+- `audit --json` prints one object with `checked` (a number), `reused` (an
+  array of arrays of names), `short` (an array of names) and `expired` (an
+  array of objects with `name` and `expires`), each always present. It never
+  contains passwords.
 - `created` and `updated` are RFC 3339 in UTC; `expires` is `YYYY-MM-DD`, or
   `""` when unset.
 - The password is `"********"` unless you add `--show`. For the bare password,

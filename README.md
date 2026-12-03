@@ -36,7 +36,7 @@ More documentation:
   command lowers it.
   Inside it, every password and note is encrypted again on its own, and a
   command decrypts only what it prints: `list` none, a masked `get` no
-  password.
+  password. `audit` decrypts passwords only to compare them in memory.
   Tampering and a wrong password give the same error.
 - The master password and entry passwords are never read from arguments or
   environment variables, only from a hidden prompt or stdin, and secret
@@ -185,6 +185,7 @@ All vaults locked.
 | [`add`](docs/commands.md#add) | add an entry; its password is prompted or generated |
 | [`get`](docs/commands.md#get) | show an entry, print one field, or copy its password to the clipboard |
 | [`list`](docs/commands.md#list) | list or search entries; passwords are never shown |
+| [`audit`](docs/commands.md#audit) | find reused or short passwords and expired entries, offline |
 | [`update`](docs/commands.md#update) | change an entry's fields or password |
 | [`delete`](docs/commands.md#delete) | delete an entry |
 | [`rename`](docs/commands.md#rename) | rename an entry |

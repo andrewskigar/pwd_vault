@@ -73,7 +73,7 @@ func writeEntriesJSON(w io.Writer, entries []domain.Entry) error {
 // encodeJSON writes v and the newline Encode appends. HTML escaping is off
 // because the output goes to scripts, not web pages: a name such as a<&>b
 // stays readable. The constraint keeps domain types out of the encoder.
-func encodeJSON[T entryJSON | []entrySummaryJSON](w io.Writer, v T) error {
+func encodeJSON[T entryJSON | []entrySummaryJSON | auditJSON](w io.Writer, v T) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(v); err != nil {

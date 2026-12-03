@@ -31,7 +31,8 @@ In short:
   vault key and the entry's random id) and bound to the entry and the field.
   A command decrypts only the secrets it prints or copies: `list` decrypts
   none, a masked `get` decrypts the notes it shows but not the password, and
-  only `--show`, `--field password`, `--copy` and `export` decrypt passwords.
+  only `--show`, `--field password`, `--copy`, `export` and `audit` decrypt
+  passwords; `audit` only compares them in memory and prints none.
   Decrypted secrets are kept in byte buffers that are wiped after use, never
   in Go strings. `passwd` draws a new vault key and re-encrypts every secret,
   so a leaked old key opens nothing in the current file.
@@ -65,9 +66,9 @@ In short:
   - Only the vault's own directory, and only if save_pwd created it, gets
     owner-only rights; existing directories are left untouched.
 - **Exposure warning**: after the master password or the agent's vault key
-  unlocks the vault, `get`, `list`, `add`, `update`, `delete`, `rename`,
-  `import`, `export`, `passwd` and `unlock` print one `save_pwd: warning: ...`
-  line
+  unlocks the vault, `get`, `list`, `audit`, `add`, `update`, `delete`,
+  `rename`, `import`, `export`, `passwd` and `unlock` print one
+  `save_pwd: warning: ...` line
   on stderr if other accounts can read the vault file (for example after a
   copy, a restore from backup or a sync tool):
   - Windows: the file's DACL has an allow entry for anyone other than you,
