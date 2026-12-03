@@ -191,6 +191,12 @@ Clipboard cleared.
   `DISPLAY` is set; with neither variable set, or no tool installed, the copy
   fails with exit 1.
 
+When the entry is past its expiry date, every form of `get` also prints
+`save_pwd: note: "github" expired after 2027-01-31` on stderr. The expiry
+date is the last valid day, and today is your computer's local day; stdout
+and the exit code are unchanged, so scripts reading a field are not
+affected.
+
 ### list
 
 `save_pwd list [query] [flags]`: list entries as a table sorted by name.
@@ -202,6 +208,7 @@ never searched.
 |-----------------|-----------------------------------------------------------|
 | `--kind string` | only list entries of this kind: `site`, `card`, `note` or `other` |
 | `--json`        | print the entries as one JSON array on one line (`[]` when none), without passwords or notes |
+| `--expiring int` | only list entries whose expiry date is at most this many days from today, expired ones included: `0` lists those expired or expiring today, `30` adds the next 30 days (0 to 36500) |
 
 ```console
 $ printf '%s\n' correct-horse-demo | save_pwd list --password-stdin
@@ -212,6 +219,9 @@ $ printf '%s\n' correct-horse-demo | save_pwd list --kind note --password-stdin
 No entries.
 $ printf '%s\n' correct-horse-demo | save_pwd list --kind card --json --password-stdin
 [{"name":"bank","kind":"card","username":"","url":"","created":"2026-11-20T20:35:02Z","updated":"2026-11-20T20:35:02Z","expires":""}]
+$ printf '%s\n' correct-horse-demo | save_pwd list --expiring 90 --password-stdin
+NAME    KIND  USERNAME  UPDATED     EXPIRES
+github  site  alice     2026-11-20  2027-01-31
 ```
 
 `No entries.` goes to stderr (exit 0), so a pipe reading stdout sees nothing.
@@ -671,7 +681,7 @@ printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].nam
 |------|---------|
 | `0`  | success |
 | `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`), an import name clash under `--on-duplicate fail`, an import file that cannot be opened, an export file that already exists, I/O error |
-| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle`, `--max` or `--on-duplicate`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin, a prompt or an import row), an unreadable or invalid import file (naming the row), `rename` to the name the entry already has, `--no-agent` with `unlock` or `lock`, conflicting or missing flags |
+| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle`, `--max`, `--expiring` or `--on-duplicate`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin, a prompt or an import row), an unreadable or invalid import file (naming the row), `rename` to the name the entry already has, `--no-agent` with `unlock` or `lock`, conflicting or missing flags |
 | `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |

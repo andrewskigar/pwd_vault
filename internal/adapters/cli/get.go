@@ -92,6 +92,7 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 				return err
 			}
 			defer r.Wipe()
+			noteIfExpired(d, e)
 			switch mode {
 			case modeBlock:
 				if err := writeEntry(d.Streams.Out, e, r, opts.show); err != nil {
@@ -321,4 +322,13 @@ func writeEntry(w io.Writer, e domain.Entry, r revealed, show bool) error {
 		}
 	}
 	return nil
+}
+
+// noteIfExpired tells on stderr that e is past its expiry date, as of the
+// clock's local day; stdout, the exit code and the output are unchanged, so
+// scripts reading a field are not affected.
+func noteIfExpired(d Deps, e domain.Entry) {
+	if e.ExpiredBy(domain.DateOf(d.Clock())) {
+		fmt.Fprintf(d.Streams.Err, "%s: note: %q expired after %s\n", programName, e.Name().String(), e.ExpiresOn())
+	}
 }

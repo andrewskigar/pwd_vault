@@ -108,10 +108,13 @@ func (c EntryChanges) applyTo(f domain.EntryFields, seal func(domain.SecretField
 
 // ListFilter selects the entries List returns; the zero Kind means all kinds.
 // Query, when set, keeps entries whose name, username or URL contains it,
-// ignoring case. Notes are never searched: they may hold secrets.
+// ignoring case. Notes are never searched: they may hold secrets. ExpiresBy,
+// when set, keeps entries with an expiry date on or before it, expired ones
+// included.
 type ListFilter struct {
-	Kind  domain.Kind
-	Query string
+	Kind      domain.Kind
+	Query     string
+	ExpiresBy domain.Date
 }
 
 // Service runs the vault use cases against one store.
@@ -138,6 +141,9 @@ func (s *Service) Init(ctx context.Context, mp MasterPassword) error {
 
 func (f ListFilter) matches(e domain.Entry) bool {
 	if f.Kind != "" && e.Kind() != f.Kind {
+		return false
+	}
+	if !f.ExpiresBy.IsZero() && (e.ExpiresOn().IsZero() || f.ExpiresBy.Before(e.ExpiresOn())) {
 		return false
 	}
 	if f.Query == "" {

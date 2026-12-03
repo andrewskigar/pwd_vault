@@ -8,6 +8,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"save_pwd/internal/app"
 	"save_pwd/internal/domain"
@@ -21,9 +22,16 @@ const (
 )
 
 type listOptions struct {
-	kind string
-	json bool
+	kind     string
+	json     bool
+	expiring int
 }
+
+const (
+	flagExpiring = "expiring"
+	// maxExpiringDays keeps --expiring to a sensible horizon: 100 years.
+	maxExpiringDays = 36500
+)
 
 func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
 	var opts listOptions
@@ -32,7 +40,7 @@ func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 		Short: "List entries as a table, optionally only those whose name, username or URL contains query; passwords are never shown",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
-			filter, err := opts.filter()
+			filter, err := opts.filter(cmd.Flags(), d.Clock)
 			if err != nil {
 				return usageError{err: err}
 			}
@@ -56,20 +64,31 @@ func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 	cmd.Flags().StringVar(&opts.kind, flagKind, "", "only list entries of this kind: site, card, note or other")
 	cmd.Flags().BoolVar(&opts.json, flagJSON, false,
 		"print the entries as one JSON array ([] when none), without passwords or notes")
+	cmd.Flags().IntVar(&opts.expiring, flagExpiring, 0,
+		"only list entries that expire within this many days, expired ones included (0: expired or expiring today)")
 	return cmd
 }
 
-// filter converts --kind to a domain kind before any prompt or file access;
-// an empty value lists every kind.
-func (o listOptions) filter() (app.ListFilter, error) {
-	if o.kind == "" {
-		return app.ListFilter{}, nil
+// filter converts --kind and --expiring before any prompt or file access. An
+// empty --kind lists every kind; --expiring, when given, keeps the entries
+// whose expiry date is at most that many days after today, the clock's local
+// day.
+func (o listOptions) filter(fs *pflag.FlagSet, clock app.Clock) (app.ListFilter, error) {
+	var f app.ListFilter
+	if o.kind != "" {
+		kind, err := domain.ParseKind(o.kind)
+		if err != nil {
+			return app.ListFilter{}, err
+		}
+		f.Kind = kind
 	}
-	kind, err := domain.ParseKind(o.kind)
-	if err != nil {
-		return app.ListFilter{}, err
+	if fs.Changed(flagExpiring) {
+		if o.expiring < 0 || o.expiring > maxExpiringDays {
+			return app.ListFilter{}, fmt.Errorf("--%s must be 0 to %d days", flagExpiring, maxExpiringDays)
+		}
+		f.ExpiresBy = domain.DateOf(clock()).AddDays(o.expiring)
 	}
-	return app.ListFilter{Kind: kind}, nil
+	return f, nil
 }
 
 // loadEntries unlocks the vault and returns the entries filter matches; every

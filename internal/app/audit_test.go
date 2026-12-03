@@ -195,3 +195,36 @@ func TestAuditFailsOnAPasswordThatDoesNotOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestListExpiresByKeepsEntriesDueOnOrBeforeTheDay(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2027, 2, 1, 9, 0, 0, 0, time.UTC)
+	sess, _ := auditSession(t, now,
+		auditRow{name: "past", password: "p1-long-password", expires: "2027-01-15"},
+		auditRow{name: "on the day", password: "p2-long-password", expires: "2027-03-01"},
+		auditRow{name: "after", password: "p3-long-password", expires: "2027-03-02"},
+		auditRow{name: "never", password: "p4-long-password"},
+		auditRow{name: "card", password: "1234", kind: domain.KindCard, expires: "2027-02-28"},
+	)
+	by, err := domain.ParseDate("2027-03-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, e := range sess.List(app.ListFilter{ExpiresBy: by}) {
+		got = append(got, e.Name().String())
+	}
+	if want := []string{"card", "on the day", "past"}; !slices.Equal(got, want) {
+		t.Fatalf("List(ExpiresBy 2027-03-01) = %q, want %q", got, want)
+	}
+
+	got = nil
+	for _, e := range sess.List(app.ListFilter{ExpiresBy: by, Kind: domain.KindSite}) {
+		got = append(got, e.Name().String())
+	}
+	if want := []string{"on the day", "past"}; !slices.Equal(got, want) {
+		t.Fatalf("with --kind site = %q, want %q", got, want)
+	}
+}
