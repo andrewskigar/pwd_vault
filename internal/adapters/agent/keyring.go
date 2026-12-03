@@ -19,20 +19,26 @@ func (e *entry) expired(now time.Time) bool {
 // use; Server guards it.
 type keyring struct {
 	entries map[string]*entry
+	// arena holds the key buffers, in memory locked in RAM where it can be.
+	arena *keyArena
 	// held records that a key was ever stored, so an empty keyring can tell
 	// "never used" (the start grace applies) from "used up" (stop now).
 	held bool
 }
 
-func newKeyring() keyring {
-	return keyring{entries: make(map[string]*entry)}
+func newKeyring(lock func([]byte) error) keyring {
+	return keyring{entries: make(map[string]*entry), arena: newKeyArena(lock)}
 }
 
-// put takes ownership of key and replaces any key for path, restarting both
-// deadlines.
+// put copies key into a buffer of the arena, wipes key, and replaces any
+// key for path, restarting both deadlines. The new buffer is taken before
+// the old one is released, so a replaced key's buffer stays zero.
 func (r *keyring) put(path string, key []byte, idle, max time.Duration, now time.Time) {
+	slot := r.arena.alloc()
+	copy(slot, key)
+	clear(key)
 	r.forget(path)
-	r.entries[path] = &entry{key: key, idle: idle, idleUntil: now.Add(idle), maxUntil: now.Add(max)}
+	r.entries[path] = &entry{key: slot, idle: idle, idleUntil: now.Add(idle), maxUntil: now.Add(max)}
 	r.held = true
 }
 
@@ -57,7 +63,7 @@ func (r *keyring) forget(path string) {
 	if !ok {
 		return
 	}
-	clear(e.key)
+	r.arena.release(e.key)
 	delete(r.entries, path)
 }
 

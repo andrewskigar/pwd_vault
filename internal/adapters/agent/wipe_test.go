@@ -118,3 +118,19 @@ func TestKeyBuffersAreZeroedWhenDropped(t *testing.T) {
 		})
 	}
 }
+
+// Held keys live in pages the server locks in RAM: the first key locks one,
+// and a page holds many keys, so the next does not lock another.
+func TestHeldKeysLiveInLockedMemory(t *testing.T) {
+	h := newHarness(t)
+	if got := h.lockedPages.Load(); got != 0 {
+		t.Fatalf("locked %d pages before any key, want 0", got)
+	}
+
+	h.put(vaultA, newKey(t, 0x11), 15*time.Minute, 8*time.Hour)
+	h.put(vaultB, newKey(t, 0x22), 15*time.Minute, 8*time.Hour)
+
+	if got := h.lockedPages.Load(); got != 1 {
+		t.Fatalf("locked %d pages for two keys, want 1", got)
+	}
+}

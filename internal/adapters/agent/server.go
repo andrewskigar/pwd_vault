@@ -31,6 +31,10 @@ type ServerConfig struct {
 	Tick <-chan time.Time
 	// Wipe delivers the platform's lock and suspend events; nil when none.
 	Wipe <-chan struct{}
+	// LockMemory keeps the pages that hold keys in RAM; nil means the
+	// platform's mlock or VirtualLock (lockMemory). Locked pages count against
+	// a per-process quota, so tests that start many servers pass their own.
+	LockMemory func([]byte) error
 }
 
 // Server is the agent: it holds vault keys in memory and answers clients.
@@ -56,6 +60,10 @@ type Server struct {
 
 // NewServer returns an agent that serves cfg.Listener once Serve runs.
 func NewServer(cfg ServerConfig) *Server {
+	lock := cfg.LockMemory
+	if lock == nil {
+		lock = lockMemory
+	}
 	return &Server{
 		listener:    cfg.Listener,
 		checkPeer:   cfg.CheckPeer,
@@ -65,7 +73,7 @@ func NewServer(cfg ServerConfig) *Server {
 		wipe:        cfg.Wipe,
 		readTimeout: readTimeout,
 		stop:        make(chan struct{}, 1),
-		ring:        newKeyring(),
+		ring:        newKeyring(lock),
 	}
 }
 

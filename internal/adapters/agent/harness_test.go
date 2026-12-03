@@ -148,6 +148,8 @@ type harness struct {
 	clientPeerFails atomic.Bool
 	// readerFails makes the key-reader check refuse every get.
 	readerFails atomic.Bool
+	// lockedPages counts the pages the server asked to lock in RAM.
+	lockedPages atomic.Int32
 }
 
 type harnessOption func(*harness)
@@ -179,6 +181,10 @@ func newHarness(t *testing.T, opts ...harnessOption) *harness {
 		Now:  h.clock.Now,
 		Tick: h.tick,
 		Wipe: h.wipe,
+		LockMemory: func([]byte) error {
+			h.lockedPages.Add(1)
+			return nil
+		},
 	})
 	h.client = agent.NewClient(agent.ClientConfig{
 		Dial:      h.lis.Dial,

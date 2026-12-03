@@ -51,11 +51,11 @@ Residual limits (accepted):
 - `encoding/json` makes intermediate copies while encoding and decoding that are not cleared.
 - `bufio.Reader`'s internal buffer still holds the stdin lines (`--password-stdin` secrets) it has read.
 - Library internals (Argon2 working memory, the AEAD's key schedule) are not under our control.
-- The unlock agent holds a vault key in memory for up to its maximum lifetime, from where it can reach the page file, swap or the hibernation file (ADR-0005).
+- The unlock agent holds a vault key in memory for up to its maximum lifetime, from where it can reach the hibernation file, and the page file or swap where the OS refuses to lock its page (ADR-0005, ADR-0009).
 - `get --show`, `get --field password` and `get --json --show` print the secret to stdout by design. `--field password` is the explicit reveal for scripts; no other `--field` value reveals it, and `--show` with `--field` is a usage error. `get` wipes the master password before it prints anything.
 - `get --copy` (ADR-0004): the clipboard read-back that decides whether to clear is an immutable Go string and cannot be wiped; only the byte copies made for the constant-time compare are cleared. The Windows adapter clears its UTF-16 buffer after copying it into the clipboard block, but that block belongs to the system after `SetClipboardData`, and Windows frees it on the next `EmptyClipboard` without zeroing it. The exec backends (macOS, Linux/BSD) hand the password to the clipboard tool's stdin through a `strings.Reader`, and the tool and the selection owner keep their own copies.
 
-Changing `domain.Password` to a byte type, mlock and swap protection are out of scope; `domain.Password` stays string-backed.
+Changing `domain.Password` to a byte type, mlock and swap protection are out of scope; `domain.Password` stays string-backed. [ADR-0009](0009-agent-keys-in-locked-memory.md) later locks the unlock agent's key pages only.
 
 ## Shell hint quoting
 `add --generate` prints a "view it with" hint containing the entry name, which `domain.NewName` lets contain shell metacharacters. `shellQuote` (`internal/adapters/cli/quote.go`) prints the name bare if it is plain, double-quoted if it has only characters that are literal inside double quotes, and otherwise single-quoted. A leading `-` is guarded with `--`. Inside single quotes, ASCII `'` and the typographic single quotes (U+2018, U+2019, U+201A, U+201B) are written as `'"<char>"'`, not `'\''`: PowerShell parses `'\''` as a close quote plus a bare `\`, which was a real injection there. Typographic double quotes (U+201C, U+201D, U+201E) are quote characters in PowerShell, so they force single quoting.

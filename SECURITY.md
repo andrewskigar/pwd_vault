@@ -173,10 +173,14 @@ In short:
     save_pwd itself. Such a process could already record the master password
     as you type it; what the agent adds is the time window, which the idle
     timeout, the maximum lifetime and the Windows lock and suspend wipe bound.
-  - Threat model, residual and accepted: a long-lived key in the agent's
-    memory can reach the page file, swap or the hibernation file. The wipe on
-    suspend narrows this on Windows; `mlock` and `VirtualLock` are out of
-    scope.
+  - Locked memory: the agent keeps its keys in pages it locks in RAM
+    (`mlock`, or `VirtualLock` on Windows), so they are not written to swap
+    or the page file. Locking is best effort: where the OS refuses (a
+    memory-lock limit), the agent still runs and holds the keys unlocked
+    ([ADR-0009](docs/adr/0009-agent-keys-in-locked-memory.md)).
+  - Threat model, residual and accepted: hibernation writes all memory,
+    locked pages included, to the hibernation file. The wipe on suspend
+    narrows this on Windows.
   - Opting out: `--password-stdin` (except with `unlock`) and `--no-agent`
     never contact the agent, and `init`, `passwd` and `export` never use its
     key.
@@ -186,8 +190,9 @@ In short:
 These are accepted trade-offs, documented in
 [ADR-0002](docs/adr/0002-vault-file-format-and-crypto.md),
 [ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md),
-[ADR-0006](docs/adr/0006-per-entry-sealing.md) and
-[ADR-0008](docs/adr/0008-argon2-calibration.md):
+[ADR-0006](docs/adr/0006-per-entry-sealing.md),
+[ADR-0008](docs/adr/0008-argon2-calibration.md) and
+[ADR-0009](docs/adr/0009-agent-keys-in-locked-memory.md):
 
 - Names, usernames, URLs and dates are not secret: every command decrypts
   them, as immutable Go strings that cannot be wiped. Passwords and notes are
@@ -200,7 +205,8 @@ These are accepted trade-offs, documented in
 - `encoding/json` intermediate copies, the `bufio` buffer holding
   `--password-stdin` lines and library internals (Argon2 working memory, the
   AEAD key schedule) are not cleared.
-- No `mlock` or swap protection.
+- No `mlock` or swap protection for a command's own secrets; only the
+  agent's held keys are locked in RAM.
 - `get --show`, `get --field password` and `get --json --show` print the
   secret to stdout by design.
 - Values given as flags (`--username`, `--url`, `--notes`) are visible in shell
@@ -233,8 +239,9 @@ These are accepted trade-offs, documented in
   processes may send, then `unlock` with that build switches over. Upgrading
   save_pwd in place keeps working. On Linux, a client that is not dumpable
   (for example one run setuid) cannot be identified and gets no key.
-- The vault key in the agent's memory can reach the page file, swap or the
-  hibernation file. There is no `mlock` or `VirtualLock`.
+- The vault key in the agent's memory can reach the hibernation file, and
+  the page file or swap too if the OS refuses to lock its page (for example
+  under a low `RLIMIT_MEMLOCK`); the agent does not report a refused lock.
 - The agent keeps itself out of crash dumps, but a process running as you can
   still dump its memory on purpose: Task Manager's "Create dump file" or
   `procdump` on Windows, or a debugger as root or with `CAP_SYS_PTRACE` on

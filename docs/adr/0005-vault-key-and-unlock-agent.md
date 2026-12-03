@@ -49,7 +49,7 @@ Status: accepted (implemented)
 ### Threat model
 - Unchanged: someone with a copy of the vault file still has to guess the master password against Argon2id. Other local accounts and remote hosts cannot reach the agent. Nothing secret is on disk beyond the vault file.
 - Changed, accepted: while a vault is unlocked, any process running as the same user can ask the agent for the key and decrypt the whole vault, as it can with ssh-agent. Such a process could already record the master password as it is typed; what the agent adds is the time window, which the idle timeout, the maximum lifetime and the lock-on-screen-lock rule bound.
-- Residual, accepted: a long-lived key in the agent's memory can reach the page file or the hibernation file. Locking on suspend narrows this. mlock and `VirtualLock` stay out of scope, as in ADR-0002.
+- Residual, accepted: a long-lived key in the agent's memory can reach the page file or the hibernation file. Locking on suspend narrows this. mlock and `VirtualLock` stay out of scope, as in ADR-0002. Superseded in part by [ADR-0009](0009-agent-keys-in-locked-memory.md): the agent now locks the pages that hold its keys, so only hibernation, or a lock the OS refuses, still reaches disk.
 
 ## Implementation notes
 Recorded once the decision was built. Where a note differs from the Decision above, the note describes the code.

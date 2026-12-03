@@ -239,10 +239,11 @@ func (l failingListener) Addr() net.Addr            { return pipeAddr{} }
 func TestServeReturnsListenerError(t *testing.T) {
 	errAccept := errors.New("accept failed")
 	s := agent.NewServer(agent.ServerConfig{
-		Listener:  failingListener{err: errAccept},
-		CheckPeer: func(net.Conn) error { return nil },
-		Now:       func() time.Time { return t0 },
-		Tick:      make(chan time.Time),
+		Listener:   failingListener{err: errAccept},
+		CheckPeer:  func(net.Conn) error { return nil },
+		Now:        func() time.Time { return t0 },
+		Tick:       make(chan time.Time),
+		LockMemory: func([]byte) error { return nil },
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
