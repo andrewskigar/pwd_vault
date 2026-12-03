@@ -193,8 +193,8 @@ These are accepted trade-offs, documented in
   Those copies may linger in the heap, and from there in swap or crash dumps,
   until the memory is reused.
 - `encoding/json` intermediate copies, the `bufio` buffer holding
-  `--password-stdin` lines, `math/big` values used during generation and library
-  internals (Argon2 working memory, the AEAD key schedule) are not cleared.
+  `--password-stdin` lines and library internals (Argon2 working memory, the
+  AEAD key schedule) are not cleared.
 - No `mlock` or swap protection.
 - `get --show`, `get --field password` and `get --json --show` print the
   secret to stdout by design.

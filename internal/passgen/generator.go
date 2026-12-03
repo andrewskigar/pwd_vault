@@ -1,10 +1,8 @@
 package passgen
 
 import (
-	"crypto/rand"
 	"fmt"
 	"io"
-	"math/big"
 	"strings"
 
 	"save_pwd/internal/domain"
@@ -91,13 +89,25 @@ func (g *Generator) shuffle(b []byte) error {
 	return nil
 }
 
-// index returns a uniform value in [0, n); rand.Int avoids modulo bias.
+// index returns a uniform value in [0, n) for n in 1..256. It draws one byte
+// at a time and rejects bytes from the incomplete last block of n values, so
+// there is no modulo bias. The byte is wiped once used: unlike a math/big
+// value, it leaves no copy of the password's randomness on the heap.
 func (g *Generator) index(n int) (int, error) {
-	v, err := rand.Int(g.rand, big.NewInt(int64(n)))
-	if err != nil {
-		return 0, fmt.Errorf("read randomness: %w", err)
+	if n < 1 || n > 256 {
+		return 0, fmt.Errorf("index range %d outside 1..256", n)
 	}
-	return int(v.Int64()), nil
+	limit := 256 - 256%n // the largest multiple of n not above 256
+	var b [1]byte
+	defer clear(b[:])
+	for {
+		if _, err := io.ReadFull(g.rand, b[:]); err != nil {
+			return 0, fmt.Errorf("read randomness: %w", err)
+		}
+		if v := int(b[0]); v < limit {
+			return v % n, nil
+		}
+	}
 }
 
 // alphabets returns the character set of each enabled class, in a fixed order.

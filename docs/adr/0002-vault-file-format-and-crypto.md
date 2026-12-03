@@ -50,7 +50,6 @@ Residual limits (accepted):
 - The notes string made from `--notes-stdin` bytes goes into `app.EntryDraft`/`EntryChanges` and `domain.Entry`; like every entry field it cannot be wiped.
 - `encoding/json` makes intermediate copies while encoding and decoding that are not cleared.
 - `bufio.Reader`'s internal buffer still holds the stdin lines (`--password-stdin` secrets) it has read.
-- `math/big` values for the random indices exist during generation and are not cleared.
 - Library internals (Argon2 working memory, the AEAD's key schedule) are not under our control.
 - The unlock agent holds a vault key in memory for up to its maximum lifetime, from where it can reach the page file, swap or the hibernation file (ADR-0005).
 - `get --show`, `get --field password` and `get --json --show` print the secret to stdout by design. `--field password` is the explicit reveal for scripts; no other `--field` value reveals it, and `--show` with `--field` is a usage error. `get` wipes the master password before it prints anything.
