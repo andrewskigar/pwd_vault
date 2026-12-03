@@ -145,8 +145,11 @@ func sameText(got, want string) bool {
 
 // label is f as the start of a sentence: Password, Username, URL, Notes.
 func (f entryField) label() string {
-	if f == fieldURL {
+	switch f {
+	case fieldURL:
 		return "URL"
+	case fieldTOTP:
+		return "TOTP code"
 	}
 	return strings.ToUpper(string(f[:1])) + string(f[1:])
 }

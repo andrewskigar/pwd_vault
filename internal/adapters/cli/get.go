@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -51,13 +52,16 @@ const (
 	fieldCreated  entryField = "created"
 	fieldUpdated  entryField = "updated"
 	fieldExpires  entryField = "expires"
+	// fieldTOTP is not stored: it is the current one-time code computed from
+	// the TOTP secret in the notes (findTOTP).
+	fieldTOTP entryField = "totp"
 )
 
 // entryFields is the --field vocabulary in the order help and errors list it.
 func entryFields() []entryField {
 	return []entryField{
 		fieldPassword, fieldUsername, fieldURL, fieldNotes, fieldKind,
-		fieldName, fieldCreated, fieldUpdated, fieldExpires,
+		fieldName, fieldCreated, fieldUpdated, fieldExpires, fieldTOTP,
 	}
 }
 
@@ -94,6 +98,11 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			}
 			defer r.Wipe()
 			noteIfExpired(d, e)
+			if field == fieldTOTP {
+				if r.totp, err = currentTOTP(d, e, r); err != nil {
+					return err
+				}
+			}
 			switch mode {
 			case modeBlock:
 				if err := entryWriter(d)(d.Streams.Out, e, r, opts.show); err != nil {
@@ -162,11 +171,16 @@ func mutuallyExclusive(a, b string) error {
 // revealed holds the secrets a get prints or copies, opened while the session
 // was open. A secret the mode does not print stays zero: it was never
 // opened. The caller wipes it once the output is written.
-type revealed struct{ password, notes domain.Secret }
+type revealed struct {
+	password, notes domain.Secret
+	// totp is the one-time code computed for --field totp.
+	totp []byte
+}
 
 func (r revealed) Wipe() {
 	r.password.Wipe()
 	r.notes.Wipe()
+	clear(r.totp)
 }
 
 // needs reports which secrets mode prints (ADR-0006: a command opens exactly
@@ -179,7 +193,7 @@ func (o getOptions) needs(mode getMode, field entryField) (password, notes bool)
 	case mode == modeCopy && field == "":
 		return true, true
 	case mode == modeCopy, mode == modeField:
-		return field == fieldPassword, field == fieldNotes
+		return field == fieldPassword, field == fieldNotes || field == fieldTOTP
 	}
 	return o.show, true
 }
@@ -252,6 +266,8 @@ func (f entryField) bytes(e domain.Entry, r revealed) []byte {
 		return r.password.Bytes()
 	case fieldNotes:
 		return r.notes.Bytes()
+	case fieldTOTP:
+		return r.totp
 	}
 	return []byte(f.value(e))
 }
@@ -338,10 +354,27 @@ func noteIfExpired(d Deps, e domain.Entry) {
 // plain labelled block anywhere else.
 func entryWriter(d Deps) func(io.Writer, domain.Entry, revealed, bool) error {
 	if d.Pretty {
-		day := today(d)
+		now := d.Clock()
 		return func(w io.Writer, e domain.Entry, r revealed, show bool) error {
-			return writePrettyEntry(w, e, r, show, day)
+			return writePrettyEntry(w, e, r, show, domain.DateOf(now), prettyOneTime(r.notes.Bytes(), now))
 		}
 	}
 	return writeEntry
+}
+
+// currentTOTP computes --field totp: the code for now from the TOTP secret in
+// e's notes. On a terminal, stderr says how long it stays valid; stdout gets
+// only the code.
+func currentTOTP(d Deps, e domain.Entry, r revealed) ([]byte, error) {
+	code, left, err := totpCode(r.notes.Bytes(), d.Clock())
+	switch {
+	case errors.Is(err, errNoTOTP):
+		return nil, fmt.Errorf("entry %q has no TOTP secret in its notes (a line \"TOTP: <secret>\" or an otpauth://totp/ URI)", e.Name().String())
+	case err != nil:
+		return nil, fmt.Errorf("the TOTP secret in the notes of %q is unusable: %w", e.Name().String(), err)
+	}
+	if d.Pretty {
+		fmt.Fprintf(d.Streams.Err, "valid for %s more\n", shortDuration(left.Round(time.Second)))
+	}
+	return []byte(code), nil
 }

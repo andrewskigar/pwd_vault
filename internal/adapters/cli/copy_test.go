@@ -569,7 +569,7 @@ func TestCopyUsageErrorsBeforeAnyAccess(t *testing.T) {
 		args   []string
 		stderr string // the whole stderr; empty means only the exit code and the hint are checked
 	}{
-		{name: "unknown field", args: []string{"--copy", "--field", "secret"}, stderr: "save_pwd: unknown field \"secret\"; valid fields: password, username, url, notes, kind, name, created, updated, expires\n"},
+		{name: "unknown field", args: []string{"--copy", "--field", "secret"}, stderr: "save_pwd: unknown field \"secret\"; valid fields: " + validFieldsList + "\n"},
 		{name: "json", args: []string{"--copy", "--json"}, stderr: "save_pwd: --json and --copy are mutually exclusive\n"},
 		{name: "show", args: []string{"--copy", "--show"}, stderr: "save_pwd: --show and --copy are mutually exclusive\n"},
 		{name: "clear-after without copy", args: []string{"--clear-after", "45s"}, stderr: "save_pwd: --clear-after requires --copy\n"},

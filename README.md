@@ -292,6 +292,7 @@ The code follows a hexagonal layout
 | `internal/domain`           | core: entries and their ids, names, kinds, dates, plaintext secrets (`Secret`) and sealed ones (`Sealed`) |
 | `internal/app`              | core: use cases (unlock, add, update, rename, delete, import, master-password change, conflict replay), the `Credential` and `VaultKey` types, and the `VaultStore`, `KeyCache` and `Clock` ports |
 | `internal/passgen`          | core: password and passphrase generation from an injected randomness source (the 2048-word list is embedded) |
+| `internal/otp`              | core: one-time codes (TOTP, RFC 6238) from a parsed key, for `get --field totp` |
 | `internal/adapters/cli`     | driving adapter: the cobra command tree and exit codes |
 | `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
 | `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |

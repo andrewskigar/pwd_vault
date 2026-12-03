@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const validFieldsList = "password, username, url, notes, kind, name, created, updated, expires"
+const validFieldsList = "password, username, url, notes, kind, name, created, updated, expires, totp"
 
 // vaultWithBareEntry returns a vault holding the githubAdd entry and "bare",
 // which has no URL and no expiry and notes spanning two lines.

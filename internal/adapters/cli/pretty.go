@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -181,7 +182,7 @@ const prettyTimeLayout = "2006-01-02 15:04 UTC"
 // notes keep their line breaks under the value column, and the expiry date
 // says how far off it is. Secrets are written from their buffers, never
 // turned into strings.
-func writePrettyEntry(w io.Writer, e domain.Entry, r revealed, show bool, today domain.Date) error {
+func writePrettyEntry(w io.Writer, e domain.Entry, r revealed, show bool, today domain.Date, oneTime string) error {
 	const labelWidth = 10
 	var b bytes.Buffer
 	defer func() { clear(b.Bytes()[:b.Cap()]) }()
@@ -215,6 +216,10 @@ func writePrettyEntry(w io.Writer, e domain.Entry, r revealed, show bool, today 
 		b.WriteString(styled(sgrDim, prettyMask))
 	}
 	b.WriteString("\n")
+	if oneTime != "" {
+		label("One-time")
+		b.WriteString(oneTime + "\n")
+	}
 	text("URL", printable(e.URL(), false), sgrUnderline)
 	label("Notes")
 	if r.notes.IsZero() {
@@ -271,4 +276,17 @@ func StdoutIsPretty(stdout *os.File, lookupEnv func(string) (string, bool)) bool
 // count is n with its noun: "1 day", "3 days".
 func count(n int, one, many string) string {
 	return strconv.Itoa(n) + " " + plural(n, one, many)
+}
+
+// prettyOneTime is the card's One-time row: the current code, split in two
+// halves for reading, and how long it stays valid; "" when the notes hold no
+// usable TOTP secret (get --field totp reports why).
+func prettyOneTime(notes []byte, now time.Time) string {
+	code, left, err := totpCode(notes, now)
+	if err != nil {
+		return ""
+	}
+	half := len(code) / 2
+	return styled(sgrBold, code[:half]+" "+code[half:]) + "  " +
+		styled(sgrDim, shortDuration(left.Round(time.Second))+" left")
 }

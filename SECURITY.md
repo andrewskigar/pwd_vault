@@ -192,8 +192,9 @@ These are accepted trade-offs, documented in
 [ADR-0002](docs/adr/0002-vault-file-format-and-crypto.md),
 [ADR-0005](docs/adr/0005-vault-key-and-unlock-agent.md),
 [ADR-0006](docs/adr/0006-per-entry-sealing.md),
-[ADR-0008](docs/adr/0008-argon2-calibration.md) and
-[ADR-0009](docs/adr/0009-agent-keys-in-locked-memory.md):
+[ADR-0008](docs/adr/0008-argon2-calibration.md),
+[ADR-0009](docs/adr/0009-agent-keys-in-locked-memory.md) and
+[ADR-0010](docs/adr/0010-totp-codes-from-notes.md):
 
 - Names, usernames, URLs and dates are not secret: every command decrypts
   them, as immutable Go strings that cannot be wiped. Passwords and notes are
@@ -210,6 +211,11 @@ These are accepted trade-offs, documented in
   agent's held keys are locked in RAM.
 - `get --show`, `get --field password` and `get --json --show` print the
   secret to stdout by design.
+- A TOTP secret kept in an entry's notes (for `get --field totp`) puts both
+  factors in one vault: whoever opens it, with the master password or the
+  agent's key while unlocked, gets the password and the codes. Keep the
+  second factor in a separate authenticator where that matters
+  ([ADR-0010](docs/adr/0010-totp-codes-from-notes.md)).
 - Values given as flags (`--username`, `--url`, `--notes`) are visible in shell
   history, in `ps` output and in the Windows process command line. Only notes
   have a way around it (`--notes-stdin`); a URL with tokens belongs in notes.

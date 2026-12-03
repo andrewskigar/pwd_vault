@@ -105,7 +105,7 @@ pipes get.
 | Flag             | Meaning                           |
 |------------------|-----------------------------------|
 | `--show`         | print the password in clear text  |
-| `--field string` | print only this field's value and a newline: `password`, `username`, `url`, `notes`, `kind`, `name`, `created`, `updated` or `expires` |
+| `--field string` | print only this field's value and a newline: `password`, `username`, `url`, `notes`, `kind`, `name`, `created`, `updated`, `expires` or `totp` (the current one-time code, see [One-time codes](#one-time-codes)) |
 | `--json`         | print the entry as one JSON object on one line, with the password masked unless `--show` |
 | `--copy`         | copy the password, or with `--field` that field, to the clipboard and clear it after `--clear-after` |
 | `--clear-after duration` | how long `--copy` keeps the password on the clipboard, as a Go duration such as `45s` or `2m`: above 0 and at most `10m` (default `30s`; requires `--copy`) |
@@ -206,6 +206,39 @@ When the entry is past its expiry date, every form of `get` also prints
 date is the last valid day, and today is your computer's local day; stdout
 and the exit code are unchanged, so scripts reading a field are not
 affected.
+
+#### One-time codes
+
+If an entry's notes hold a TOTP secret (the second factor an authenticator
+app shows), `get --field totp` prints the current code and
+`get --copy --field totp` copies it. The secret is the first notes line that
+is an `otpauth://totp/...` URI, or `TOTP: <URI or base32 secret>` in any
+case, which is how `import` keeps them; spaces and missing `=` padding in a
+base32 secret are fine.
+
+To add one, type a line such as `TOTP: JBSW Y3DP EHPK 3PXP` at the hidden
+`Notes:` prompt of `update --notes-stdin`, which keeps the secret off the
+command line (it replaces the entry's notes, so include anything you want to
+keep):
+
+```console
+$ save_pwd update github --notes-stdin
+Notes:
+Updated "github"
+$ save_pwd get github --field totp
+<the current 6-digit code>
+```
+
+Codes follow RFC 6238: SHA1, SHA256 or SHA512, 6 to 8 digits, any period, with
+the usual SHA1, 6 digits and 30 seconds unless the URI says otherwise. On a
+terminal, stderr adds how long the code stays valid, and the card from a plain
+`get` shows it as a `One-time` row. An entry without a secret exits 1 with
+`save_pwd: entry "github" has no TOTP secret in its notes ...`; an unusable
+one (a counter-based `otpauth://hotp/` key, a secret that is not base32, a
+digit count outside 6 to 8) exits 1 naming why. Keeping the second factor in
+the same vault as the password is a trade-off; see
+[SECURITY.md](../SECURITY.md#limitations) and
+[ADR-0010](adr/0010-totp-codes-from-notes.md).
 
 ### list
 
