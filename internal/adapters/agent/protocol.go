@@ -28,6 +28,9 @@ const (
 	opGet    op = 2
 	opForget op = 3
 	opLock   op = 4
+	// opStatus asks how long a vault stays unlocked, without restarting its
+	// idle timer and without the key.
+	opStatus op = 5
 )
 
 // status is the first byte of a response body.
@@ -135,7 +138,7 @@ func decodeRequest(body []byte) (request, error) {
 			return request{}, errBadLength
 		}
 		return request{op: o}, nil
-	case opGet, opForget:
+	case opGet, opForget, opStatus:
 		path, rest, err := decodePath(rest)
 		if err != nil {
 			return request{}, err
@@ -217,4 +220,29 @@ func decodeKey(body []byte) (app.VaultKey, error) {
 	key := make([]byte, app.VaultKeySize)
 	copy(key, body[1:])
 	return app.NewVaultKey(key)
+}
+
+// statusAnswer is an ok answer to a status: how long until the key's idle
+// deadline and until its maximum lifetime ends.
+func statusAnswer(idleLeft, maxLeft time.Duration) []byte {
+	b := binary.BigEndian.AppendUint64([]byte{byte(statusOK)}, uint64(idleLeft))
+	return binary.BigEndian.AppendUint64(b, uint64(maxLeft))
+}
+
+// decodeStatus parses the answer to a status: the time left until each
+// deadline, ErrNoKey, or errBadResponse. Both durations must be positive
+// and within the bounds put accepts, the idle one not above the other.
+func decodeStatus(body []byte) (idleLeft, maxLeft time.Duration, err error) {
+	if len(body) == 1 && status(body[0]) == statusNoKey {
+		return 0, 0, ErrNoKey
+	}
+	if len(body) != 1+2*durationSize || status(body[0]) != statusOK {
+		return 0, 0, errBadResponse
+	}
+	idleLeft = time.Duration(binary.BigEndian.Uint64(body[1:]))
+	maxLeft = time.Duration(binary.BigEndian.Uint64(body[1+durationSize:]))
+	if !validDurations(idleLeft, maxLeft) {
+		return 0, 0, errBadResponse
+	}
+	return idleLeft, maxLeft, nil
 }

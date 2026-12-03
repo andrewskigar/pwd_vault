@@ -23,8 +23,8 @@ type ServerConfig struct {
 	// CheckPeer returns nil when the client runs as this user.
 	CheckPeer func(net.Conn) error
 	// CheckKeyReader returns nil when the client may read a key: it runs the
-	// agent's own executable. Only get is checked, since put, forget and lock
-	// cannot leak a key; a refused get is answered "no key". nil allows all.
+	// agent's own executable. Only get is checked, since put, forget, lock and
+	// status cannot leak a key; a refused get is answered "no key". nil allows all.
 	CheckKeyReader func(net.Conn) error
 	Now            func() time.Time
 	// Tick triggers a sweep of expired keys; production uses a 1 s ticker.
@@ -215,6 +215,11 @@ func (s *Server) apply(req request, mayRead bool) (resp []byte, stop, ok bool) {
 	case opForget:
 		s.ring.forget(req.path)
 		resp = statusResponse(statusOK)
+	case opStatus:
+		resp = statusResponse(statusNoKey)
+		if idleLeft, maxLeft, found := s.ring.status(req.path, now); found {
+			resp = statusAnswer(idleLeft, maxLeft)
+		}
 	case opLock:
 		s.ring.wipeAll()
 		s.closed = true

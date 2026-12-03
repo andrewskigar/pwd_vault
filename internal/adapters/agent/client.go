@@ -100,6 +100,34 @@ func (c *Client) Forget(ctx context.Context, vault string) error {
 	return c.sendUnlessNotRunning(ctx, req)
 }
 
+// Status reports whether the agent holds vault's key and, if so, how long
+// until it locks: idleLeft unless a command uses it first, maxLeft at the
+// latest. No agent running, or no key for vault, is unlocked false with no
+// error. It does not restart the idle timer and never starts an agent.
+func (c *Client) Status(ctx context.Context, vault string) (idleLeft, maxLeft time.Duration, unlocked bool, err error) {
+	req, err := encodePathRequest(opStatus, vault)
+	if err != nil {
+		return 0, 0, false, err
+	}
+	resp, err := c.send(ctx, req)
+	// A stopping agent closes connections unanswered: it holds nothing.
+	if agentAbsent(err) {
+		return 0, 0, false, nil
+	}
+	if err != nil {
+		return 0, 0, false, err
+	}
+	defer clear(resp)
+	idleLeft, maxLeft, err = decodeStatus(resp)
+	if errors.Is(err, ErrNoKey) {
+		return 0, 0, false, nil
+	}
+	if err != nil {
+		return 0, 0, false, err
+	}
+	return idleLeft, maxLeft, true, nil
+}
+
 // Lock wipes every key and stops the agent; no agent is not an error.
 func (c *Client) Lock(ctx context.Context) error {
 	return c.sendUnlessNotRunning(ctx, encodeLock())

@@ -25,6 +25,7 @@ const (
 	opGet    agentOp = "Get"
 	opForget agentOp = "Forget"
 	opLock   agentOp = "Lock"
+	opStatus agentOp = "Status"
 )
 
 // agentCall is one call the CLI made on the fake agent. idle and max are set
@@ -41,14 +42,16 @@ type agentCall struct {
 // the map. Get hands out a new buffer each time and keeps it in handedOut, so
 // a test can check that the CLI wiped every one.
 type fakeAgent struct {
-	keys      map[string][]byte
+	keys map[string][]byte
+	// left is what Status answers for a held key: idle and max time left.
+	left      map[string][2]time.Duration
 	calls     []agentCall
 	errs      map[agentOp]error
 	handedOut [][]byte
 }
 
 func newFakeAgent() *fakeAgent {
-	return &fakeAgent{keys: map[string][]byte{}, errs: map[agentOp]error{}}
+	return &fakeAgent{keys: map[string][]byte{}, left: map[string][2]time.Duration{}, errs: map[agentOp]error{}}
 }
 
 func (a *fakeAgent) Put(_ context.Context, vault string, key app.VaultKey, idle, max time.Duration) error {
@@ -90,6 +93,21 @@ func (a *fakeAgent) Lock(context.Context) error {
 	}
 	clear(a.keys)
 	return nil
+}
+
+// Status answers left[vault] for a held key, 15m and 8h when left has none.
+func (a *fakeAgent) Status(_ context.Context, vault string) (time.Duration, time.Duration, bool, error) {
+	a.calls = append(a.calls, agentCall{op: opStatus, path: vault})
+	if err := a.errs[opStatus]; err != nil {
+		return 0, 0, false, err
+	}
+	if _, ok := a.keys[vault]; !ok {
+		return 0, 0, false, nil
+	}
+	if l, ok := a.left[vault]; ok {
+		return l[0], l[1], true, nil
+	}
+	return 15 * time.Minute, 8 * time.Hour, true, nil
 }
 
 // hold makes the fake hold key for vault, as an earlier unlock would have.

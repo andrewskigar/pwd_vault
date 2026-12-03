@@ -85,3 +85,20 @@ func (r *keyring) wipeAll() {
 func (r *keyring) drained() bool {
 	return r.held && len(r.entries) == 0
 }
+
+// status returns how long path's key has until each deadline, without
+// restarting the idle one. An expired key is wiped and reported absent.
+// The idle time left is capped at the maximum time left: the key goes at
+// whichever comes first.
+func (r *keyring) status(path string, now time.Time) (idleLeft, maxLeft time.Duration, ok bool) {
+	e, found := r.entries[path]
+	if !found {
+		return 0, 0, false
+	}
+	if e.expired(now) {
+		r.forget(path)
+		return 0, 0, false
+	}
+	maxLeft = e.maxUntil.Sub(now)
+	return min(e.idleUntil.Sub(now), maxLeft), maxLeft, true
+}

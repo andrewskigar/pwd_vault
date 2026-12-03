@@ -44,7 +44,7 @@ Status: accepted (implemented)
 - Windows: named pipe `\\.\pipe\save_pwd-agent-<user SID>`, created through `golang.org/x/sys/windows` with `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS`, and a protected DACL that grants access to the current user only.
 - Unix: a socket named `agent.sock` in a 0700 directory under `$XDG_RUNTIME_DIR/save_pwd/` (falling back to the vault's config directory), created with mode 0600.
 - Both sides check the other end: the client checks that the pipe server's process (`GetNamedPipeServerProcessId`), or the socket peer's credentials (`SO_PEERCRED`, `getpeereid`), belongs to the same user before sending or accepting a key, and the agent does the same for each client. Why: the pipe namespace is shared by all accounts, so another user could create the pipe name first and collect keys sent by `unlock`.
-- Protocol: length-prefixed messages of at most 4 KiB: `put(path, key, idle, max)`, `get(path)`, `forget(path)`, `lock()`. Any malformed message closes the connection.
+- Protocol: length-prefixed messages of at most 4 KiB: `put(path, key, idle, max)`, `get(path)`, `forget(path)`, `lock()`, and later `status(path)`. Any malformed message closes the connection.
 
 ### Threat model
 - Unchanged: someone with a copy of the vault file still has to guess the master password against Argon2id. Other local accounts and remote hosts cannot reach the agent. Nothing secret is on disk beyond the vault file.
@@ -69,8 +69,8 @@ Recorded once the decision was built. Where a note differs from the Decision abo
 ### Protocol (`internal/adapters/agent/protocol.go`)
 - One request and one answer per connection, then the connection closes.
 - Each message is a frame: a 4-byte big-endian length `n`, `1 <= n <= 4096`, then `n` bytes.
-- Request: an op byte, then its fields. `put = 1`: a `uint16` path length, the UTF-8 path, the 32-byte key, then idle and max as `int64` nanoseconds. `get = 2` and `forget = 3`: path length and path. `lock = 4`: nothing.
-- Answer: a status byte, `0` ok or `1` no key. An ok answer to `get` is followed by the 32-byte key.
+- Request: an op byte, then its fields. `put = 1`: a `uint16` path length, the UTF-8 path, the 32-byte key, then idle and max as `int64` nanoseconds. `get = 2`, `forget = 3` and (added later) `status = 5`: path length and path. `lock = 4`: nothing.
+- Answer: a status byte, `0` ok or `1` no key. An ok answer to `get` is followed by the 32-byte key; an ok answer to `status` by the idle and maximum time left as `int64` nanoseconds (the idle one capped at the maximum), and a status neither restarts the idle timer nor counts as a use. `status` backs `save_pwd status`; `forget` also backs `lock --vault`.
 - The agent closes the connection unanswered on a length of 0 or above 4096, a truncated frame, an unknown op, missing or trailing bytes, an empty or non-UTF-8 path, put durations outside idle (0, 8h], max (0, 24h] or idle above max, and a request not complete within 5 s. Frame and key buffers are wiped on both ends.
 
 ### Agent lifetime
@@ -96,7 +96,7 @@ Recorded once the decision was built. Where a note differs from the Decision abo
 
 ### Executable pinning
 - The agent answers `get` only for a client whose executable file is the one now at the agent's own executable path (`ServerConfig.CheckKeyReader`, `runsExecutable`). File identity (`os.SameFile` of both stats, taken at each check) is compared, not path text, so another spelling of the path and a binary upgraded in place match, while a copy elsewhere or any other program does not. A refused `get` is answered "no key" without touching the keyring, so the key is neither forgotten nor its idle timer restarted, and the client prompts.
-- `put`, `forget` and `lock` are not pinned: they cannot leak a key, and `lock` must keep working from another save_pwd build.
+- `put`, `forget`, `lock` and `status` are not pinned: they cannot leak a key, and `lock` must keep working from another save_pwd build.
 - Finding the client's executable: Windows `GetNamedPipeClientProcessId` then `QueryFullProcessImageName`; Linux the `SO_PEERCRED` pid, then `os.Stat("/proc/<pid>/exe")`, which reaches the file even if it was deleted or replaced; macOS `LOCAL_PEERPID`, then the `kern.procargs2` sysctl. FreeBSD has no check, because `golang.org/x/sys/unix` exposes no peer pid for a local socket.
 - Threat model: a speed bump, not a boundary. A process running as the same user can still run `save_pwd get` or start save_pwd and pass it a connection (on Linux, fork, keep the socket and exec save_pwd in the connecting process). It stops a program that just connects to the endpoint and reads 32 bytes. On Linux, a non-dumpable client's `/proc/<pid>/exe` is hidden from other processes, so such a client gets no key; real clients are dumpable, and the agent's own hardening affects only the agent.
 

@@ -53,6 +53,11 @@ type Agent interface {
 	Put(ctx context.Context, vault string, key app.VaultKey, idle, max time.Duration) error
 	// Lock wipes every key and stops the agent; no agent is not an error.
 	Lock(ctx context.Context) error
+	// Status reports whether the agent holds vault's key and, if so, how long
+	// until it locks: idleLeft unless a command uses it, maxLeft at the
+	// latest. No agent or no key is unlocked false with a nil error. It does
+	// not count as a use.
+	Status(ctx context.Context, vault string) (idleLeft, maxLeft time.Duration, unlocked bool, err error)
 }
 
 // Deps is the composition boundary: every field is a distinct, required port.
@@ -177,7 +182,8 @@ func newRootCommand(d Deps) *cobra.Command {
 	root.AddCommand(newExportCommand(d, locator, secrets))
 	root.AddCommand(newPasswdCommand(d, locator, secrets))
 	root.AddCommand(newUnlockCommand(d, locator, secrets))
-	root.AddCommand(newLockCommand(d, &opts))
+	root.AddCommand(newLockCommand(d, locator))
+	root.AddCommand(newStatusCommand(d, locator))
 	root.AddCommand(newAgentCommand(d))
 	// save_pwd completion bash|zsh|fish|powershell prints a completion script;
 	// these commands complete entry names while the vault is unlocked.

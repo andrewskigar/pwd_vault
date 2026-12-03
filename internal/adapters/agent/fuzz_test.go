@@ -67,6 +67,8 @@ func FuzzDecodeRequest(f *testing.F) {
 	f.Add(get)
 	forget, _ := encodePathRequest(opForget, "/home/u/vault.db")
 	f.Add(forget)
+	status, _ := encodePathRequest(opStatus, "/home/u/vault.db")
+	f.Add(status)
 	f.Add(putSeed("/v", 15*time.Minute, 8*time.Hour))
 	f.Add(putSeed("/v", app.MaxUnlockIdle, app.MaxUnlockLifetime))
 	f.Add([]byte{byte(opGet), 0, 2, 0xff, 0xfe})
@@ -81,7 +83,7 @@ func FuzzDecodeRequest(f *testing.F) {
 		switch req.op {
 		case opLock:
 			again = encodeLock()
-		case opGet, opForget:
+		case opGet, opForget, opStatus:
 			again, err = encodePathRequest(req.op, req.path)
 		case opPut:
 			if len(req.key) != app.VaultKeySize {
@@ -118,10 +120,20 @@ func FuzzDecodeAnswer(f *testing.F) {
 	f.Add(statusResponse(statusNoKey))
 	f.Add(keyResponse(bytes.Repeat([]byte{1}, app.VaultKeySize)))
 	f.Add(keyResponse(make([]byte, app.VaultKeySize-1)))
+	f.Add(statusAnswer(15*time.Minute, 8*time.Hour))
+	f.Add(statusAnswer(9*time.Hour, 8*time.Hour))
 
 	f.Fuzz(func(t *testing.T, body []byte) {
 		if err := decodeOK(body); err == nil && !bytes.Equal(body, statusResponse(statusOK)) {
 			t.Fatalf("decodeOK accepted %x", body)
+		}
+		if idleLeft, maxLeft, err := decodeStatus(body); err == nil {
+			if !validDurations(idleLeft, maxLeft) {
+				t.Fatalf("decodeStatus accepted idle %v, max %v", idleLeft, maxLeft)
+			}
+			if !bytes.Equal(statusAnswer(idleLeft, maxLeft), body) {
+				t.Fatalf("status answer does not round-trip")
+			}
 		}
 		key, err := decodeKey(body)
 		if err != nil {

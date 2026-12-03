@@ -193,6 +193,7 @@ All vaults locked.
 | [`export`](docs/commands.md#export) | export everything to a new owner-only CSV file |
 | [`passwd`](docs/commands.md#passwd) | change the master password |
 | [`unlock`](docs/commands.md#unlock) / [`lock`](docs/commands.md#lock) | keep the vault unlocked for a while, or lock it now |
+| [`status`](docs/commands.md#status) | tell whether the vault is unlocked and when it locks |
 | [`generate`](docs/commands.md#generate) | print a random password |
 | [`completion`](docs/commands.md#completion) | print a shell completion script |
 

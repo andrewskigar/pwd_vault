@@ -12,7 +12,7 @@ Every vault command accepts the global flags:
 |--------------------|----------------------------------------------------------------------|
 | `--vault string`   | path of the vault file                                               |
 | `--password-stdin` | read the master password from the first line of stdin instead of prompting |
-| `--no-agent`       | never use the unlock agent; always ask for the master password (a usage error with `unlock` and `lock`) |
+| `--no-agent`       | never use the unlock agent; always ask for the master password (a usage error with `unlock`, `lock` and `status`) |
 | `-h`, `--help`     | help for the command                                                 |
 | `-v`, `--version`  | print the version (root command only): `save_pwd version dev`        |
 
@@ -521,13 +521,41 @@ exits. No command-specific flags and no arguments.
 ```console
 $ save_pwd lock
 All vaults locked.
+$ save_pwd lock --vault ~/work.db
+Locked vault at /home/alice/work.db.
 ```
+
+With `--vault PATH`, only that vault is locked: the agent wipes its key and
+keeps the others (it exits if that was its last key). `SAVE_PWD_VAULT` alone
+does not narrow `lock`; without `--vault` it always locks everything.
 
 With no agent running, nothing is unlocked: `lock` prints the same line and
 exits 0. If the agent cannot be reached, for example because its pipe or
 socket belongs to another user, `lock` exits 1 with
 `save_pwd: could not reach the unlock agent: <reason>`.
 `save_pwd: --no-agent cannot be used with lock` is a usage error (exit 2).
+
+### status
+
+`save_pwd status`: tell whether the vault is unlocked and when it locks. It
+asks for no password, does not count as a use (the idle timer keeps
+running), and works without the vault file. No command-specific flags and no
+arguments.
+
+```console
+$ save_pwd status
+Vault at /home/alice/.config/save_pwd/vault.db is unlocked; it locks in 14m32s if unused, in 7h59m at the latest.
+$ save_pwd lock
+All vaults locked.
+$ save_pwd status
+Vault at /home/alice/.config/save_pwd/vault.db is locked.
+```
+
+When both deadlines fall together it prints `it locks in <time>.` A vault
+with no agent running, or on a platform without one, is locked (exit 0). An
+agent that cannot be reached exits 1 with
+`save_pwd: could not reach the unlock agent: <reason>`, and `--no-agent` is a
+usage error (exit 2).
 
 ### generate
 
@@ -680,8 +708,8 @@ printf '%s\n' "$MASTER" | save_pwd list --json --password-stdin | jq -r '.[].nam
 | Code | Meaning |
 |------|---------|
 | `0`  | success |
-| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`), an import name clash under `--on-duplicate fail`, an import file that cannot be opened, an export file that already exists, I/O error |
-| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle`, `--max`, `--expiring` or `--on-duplicate`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin, a prompt or an import row), an unreadable or invalid import file (naming the row), `rename` to the name the entry already has, `--no-agent` with `unlock` or `lock`, conflicting or missing flags |
+| `1`  | runtime failure: wrong master password, missing vault, entry not found or already exists, aborted delete, vault changed since it was unlocked, a rejected new master password (too short, the same as the current one, or not confirmed), clipboard copy or clear failed (or the password cannot be copied safely), the unlock agent could not be started or reached (`unlock`, `lock`, `status`), an import name clash under `--on-duplicate fail`, an import file that cannot be opened, an export file that already exists, I/O error |
+| `2`  | usage error: unknown command or flag, wrong number of arguments, invalid name, kind, date, length, `--clear-after`, `--idle`, `--max`, `--expiring` or `--on-duplicate`, an entry password, username, URL or notes that is not valid UTF-8 (from a flag, stdin, a prompt or an import row), an unreadable or invalid import file (naming the row), `rename` to the name the entry already has, `--no-agent` with `unlock`, `lock` or `status`, conflicting or missing flags |
 | `129` | interrupted by SIGHUP (the terminal was closed; not on Windows); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `130` | interrupted: Ctrl+C at a prompt or while the command ran; nothing was saved. During the `get --copy` countdown the clipboard is cleared first |
 | `143` | interrupted by SIGTERM (on Windows also console close, logoff or shutdown); nothing was saved. During the `get --copy` countdown the clipboard is cleared first |

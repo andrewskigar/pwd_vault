@@ -152,8 +152,8 @@ In short:
     whose executable file is its own, compared by file identity
     (`QueryFullProcessImageName` on Windows, `/proc/<pid>/exe` on Linux,
     `kern.procargs2` on macOS); a refused client gets "no key" and prompts.
-    `put`, `forget` and `lock` are open to any of your processes. FreeBSD has
-    no such check.
+    `put`, `forget`, `lock` and `status` are open to any of your processes.
+    FreeBSD has no such check.
   - No crash dumps: before it listens, the agent stops its memory from going
     into a crash dump. On Linux it turns off its dumpable flag
     (`PR_SET_DUMPABLE`) and sets its core file limit to 0. On macOS and
@@ -263,8 +263,8 @@ These are accepted trade-offs, documented in
   socket is still there can both remove it; the agent whose new socket was
   removed is unreachable and exits after 10 s (or when a key it was already
   given expires). Run `unlock` again if a command still prompts.
-- `lock` locks every vault at once; there is no way to lock one vault alone
-  or to list what the agent holds.
+- `status` and `lock --vault` work on one vault at a time; there is no way
+  to list every vault the agent holds.
 - On volumes without ACL support (FAT/exFAT) on Windows, the vault is written
   without an ACL.
 - The exposure warning only reports: read commands (`get`, `list`) never
