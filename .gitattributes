@@ -10,6 +10,9 @@ go.sum    text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
 **/testdata/** text eol=lf
+# Embedded in the binary (go:embed), so its bytes must not depend on the OS
+# of the checkout, or release builds would stop being reproducible.
+internal/passgen/words.txt text eol=lf
 *.db      binary
 
 # The AI Software Factory tooling, installed once per agent harness. GitHub
