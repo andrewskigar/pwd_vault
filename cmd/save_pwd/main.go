@@ -58,5 +58,6 @@ func run() int {
 		ServeAgent:   func(ctx context.Context) error { return agent.Serve(ctx, env) },
 		OpenImport:   func(path string) (io.ReadCloser, error) { return os.Open(path) },
 		WritePrivate: encfile.WritePrivateFile,
+		Pretty:       cli.StdoutIsPretty(os.Stdout, os.LookupEnv),
 	})
 }

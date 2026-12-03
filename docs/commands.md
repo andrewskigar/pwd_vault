@@ -84,7 +84,7 @@ Added "bank"
 A generated password is never printed by `add`; use the hint to view it. Adding
 a name that already exists fails with `save_pwd: entry "Bank" already exists`.
 Names match ignoring case and how accents are encoded: `bank` and `Bank`,
-`Straße` and `STRASSE`, or `café` typed either way are the same entry.
+`StraÃe` and `STRASSE`, or `cafÃ©` typed either way are the same entry.
 
 The entry password, username, URL and notes must be valid UTF-8, whether they
 come from a flag, a stdin line or a prompt. Anything else is a usage error
@@ -97,7 +97,9 @@ prompt. NUL bytes are allowed and stored exactly. The same rules apply to
 ### get
 
 `save_pwd get <name> [flags]`: print an entry, with the password masked.
-Timestamps are RFC 3339 in UTC.
+Timestamps are RFC 3339 in UTC. On a terminal it shows a styled card instead
+(see [Terminal view](#terminal-view)); the format below is what scripts and
+pipes get.
 
 | Flag             | Meaning                           |
 |------------------|-----------------------------------|
@@ -207,6 +209,7 @@ affected.
 ### list
 
 `save_pwd list [query] [flags]`: list entries as a table sorted by name.
+On a terminal the table is styled (see [Terminal view](#terminal-view)).
 Passwords are never shown; dates are `YYYY-MM-DD`. With a query, only entries
 whose name, username or URL contains it, ignoring case, are listed; notes are
 never searched.
@@ -616,7 +619,7 @@ this order:
 | `update --notes-stdin` (other flags)       | master password | notes                         |        |
 | `delete` (without `--yes`)                 | master password | confirmation answer, e.g. `y` |        |
 | `passwd`                                   | master password | new master password (not confirmed) |  |
-| `get`, `list`, `delete --yes`              | master password | (none)                        |        |
+| `get`, `list`, `audit`, `delete --yes`     | master password | (none)                        |        |
 | `unlock`                                   | master password | (none)                        |        |
 | `rename`, `import`, `export`              | master password | (none)                        |        |
 
@@ -665,6 +668,21 @@ shell history and are visible to other local users while the command runs: in
 `Get-CimInstance Win32_Process`). Put PINs, recovery codes and other secret
 notes in through `--notes-stdin`, and store a URL that carries a token or key as
 notes rather than with `--url`.
+
+### Terminal view
+
+When stdout is a terminal, `get` (without `--field` or `--json`) and `list`
+(without `--json`) show a styled view for people: the entry as a card with
+aligned rows, a dash for empty values and notes indented under their first
+line; the list as a table with a rule under the header, each kind in its own
+colour, a count, and how far off each expiry date is (red once expired,
+yellow within 30 days). Control characters in stored text are shown as
+the replacement character (`U+FFFD`) there, so an imported value cannot
+drive the terminal.
+
+Everything else keeps the plain format shown in this reference: output into
+a pipe or a file, `--json`, `--field`, and any terminal when `NO_COLOR` is set
+to a non-empty value or `TERM=dumb`. Scripts therefore never see colour codes.
 
 ### Reading one value
 

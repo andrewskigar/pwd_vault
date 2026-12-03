@@ -86,6 +86,10 @@ type Deps struct {
 	// WritePrivate creates the file export writes: owner-only before any
 	// byte, never over an existing file (fs.ErrExist).
 	WritePrivate func(path string, data []byte) error
+	// Pretty styles get's block and list's table for a person (colour, rules,
+	// how far off an expiry is). main sets it from PrettyOutput; false keeps
+	// the plain format scripts and pipes rely on.
+	Pretty bool
 }
 
 // usageError marks a problem with how the command was invoked (exit 2).

@@ -58,6 +58,9 @@ func newListCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.
 			if opts.json {
 				return writeEntriesJSON(d.Streams.Out, entries)
 			}
+			if d.Pretty && len(entries) > 0 {
+				return writePrettyTable(d.Streams.Out, entries, today(d))
+			}
 			return printListing(d.Streams.Out, d.Streams.Err, entries)
 		}),
 	}

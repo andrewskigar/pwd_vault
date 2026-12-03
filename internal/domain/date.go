@@ -48,3 +48,10 @@ func (d Date) Before(o Date) bool { return d.t.Before(o.t) }
 
 // AddDays returns the day n days after d (before it when n is negative).
 func (d Date) AddDays(n int) Date { return Date{t: d.t.AddDate(0, 0, n)} }
+
+// DaysUntil counts the days from d to o: negative when o is earlier. Both
+// are UTC midnights, so the count is exact for any two dates.
+func (d Date) DaysUntil(o Date) int {
+	const day = 24 * 60 * 60
+	return int(o.t.Unix()/day - d.t.Unix()/day)
+}

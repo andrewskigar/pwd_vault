@@ -37,13 +37,15 @@ func uncopyable(what entryField) error {
 // or an error.
 type clipboardCopy struct {
 	clipboard Clipboard
-	after     func(d time.Duration) <-chan time.Time
-	out       io.Writer
-	errOut    io.Writer
+	// show writes the masked block: entryWriter.
+	show   func(io.Writer, domain.Entry, revealed, bool) error
+	after  func(d time.Duration) <-chan time.Time
+	out    io.Writer
+	errOut io.Writer
 }
 
 func newClipboardCopy(d Deps) clipboardCopy {
-	return clipboardCopy{clipboard: d.Clipboard, after: d.After, out: d.Streams.Out, errOut: d.Streams.Err}
+	return clipboardCopy{show: entryWriter(d), clipboard: d.Clipboard, after: d.After, out: d.Streams.Out, errOut: d.Streams.Err}
 }
 
 // run copies e's password, or field when it is set, and blocks for
@@ -86,7 +88,7 @@ func (c clipboardCopy) showAndWait(ctx context.Context, e domain.Entry, r reveal
 		return err
 	}
 	if field == "" {
-		if err := writeEntry(c.out, e, r, false); err != nil {
+		if err := c.show(c.out, e, r, false); err != nil {
 			return fmt.Errorf("write entry: %w", err)
 		}
 	}

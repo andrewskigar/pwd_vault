@@ -67,3 +67,23 @@ func TestExpiredByCountsTheExpiryDayAsStillValid(t *testing.T) {
 		t.Fatal("an entry without an expiry date expired")
 	}
 }
+
+func TestDaysUntilIsExactAcrossYearsAndDirections(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		from, to string
+		want     int
+	}{
+		{"2027-01-31", "2027-01-31", 0},
+		{"2027-01-31", "2027-02-01", 1},
+		{"2027-02-01", "2027-01-31", -1},
+		{"2028-02-28", "2028-03-01", 2}, // a leap day between
+		{"2026-11-20", "2027-01-31", 72},
+		{"2026-01-01", "9999-12-31", 2912442}, // counted year by year
+	} {
+		if got := mustDate(t, tt.from).DaysUntil(mustDate(t, tt.to)); got != tt.want {
+			t.Errorf("%s.DaysUntil(%s) = %d, want %d", tt.from, tt.to, got, tt.want)
+		}
+	}
+}

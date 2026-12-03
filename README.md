@@ -197,6 +197,10 @@ All vaults locked.
 | [`generate`](docs/commands.md#generate) | print a random password |
 | [`completion`](docs/commands.md#completion) | print a shell completion script |
 
+On a terminal, `get` and `list` show a styled, coloured view; piped output,
+`--json` and `--field` keep the plain format, and `NO_COLOR` turns colour off
+([terminal view](docs/commands.md#terminal-view)).
+
 Global flags (`--vault`, `--password-stdin`, `--no-agent`), scripting and exit
 codes are in the [command reference](docs/commands.md).
 

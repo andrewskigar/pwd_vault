@@ -96,7 +96,7 @@ func newGetCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			noteIfExpired(d, e)
 			switch mode {
 			case modeBlock:
-				if err := writeEntry(d.Streams.Out, e, r, opts.show); err != nil {
+				if err := entryWriter(d)(d.Streams.Out, e, r, opts.show); err != nil {
 					return fmt.Errorf("write entry: %w", err)
 				}
 			case modeField:
@@ -329,7 +329,19 @@ func writeEntry(w io.Writer, e domain.Entry, r revealed, show bool) error {
 // clock's local day; stdout, the exit code and the output are unchanged, so
 // scripts reading a field are not affected.
 func noteIfExpired(d Deps, e domain.Entry) {
-	if e.ExpiredBy(domain.DateOf(d.Clock())) {
+	if e.ExpiredBy(today(d)) {
 		fmt.Fprintf(d.Streams.Err, "%s: note: %q expired after %s\n", programName, e.Name().String(), e.ExpiresOn())
 	}
+}
+
+// entryWriter is how get shows the block: the pretty card on a terminal, the
+// plain labelled block anywhere else.
+func entryWriter(d Deps) func(io.Writer, domain.Entry, revealed, bool) error {
+	if d.Pretty {
+		day := today(d)
+		return func(w io.Writer, e domain.Entry, r revealed, show bool) error {
+			return writePrettyEntry(w, e, r, show, day)
+		}
+	}
+	return writeEntry
 }
