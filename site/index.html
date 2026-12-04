@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="text-scale" content="scale">
+<meta name="color-scheme" content="light dark">
+<script>try{const v=localStorage.getItem("color-scheme");if(v==="light"||v==="dark")document.querySelector('meta[name="color-scheme"]').content=v}catch{}</script>
+<title>nook password vault</title>
+<meta name="description" content="nook is a command-line password vault: one encrypted file, one master password, no server.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/site.css">
+<style>
+/* Landing page layout. Plan and tokens: css/site.css, css/tokens.css, brand.html. */
+.hero { display: grid; gap: var(--s5) var(--s8); grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: end; }
+.hero h1 { max-width: 12ch; }
+.hero .stack > p:first-child { font-size: 1.1875rem; }
+.ctas { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.env { padding: 0 max(5vw, 16px) clamp(40px, 6vw, 88px); }
+.env .perf { margin-inline: calc(-1 * max(5vw, 16px)); margin-bottom: clamp(32px, 5vw, 72px); }
+.env .wrap { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: end; }
+.env .term pre { font-size: 0.875rem; }
+.label { background: var(--paper); padding: var(--s5); border-radius: 2px; display: grid; gap: var(--s3); }
+.label h2 { font-size: 1.375rem; letter-spacing: -0.01em; }
+.sec-head { display: grid; gap: var(--s3) var(--s8); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; padding-top: var(--s5); margin-bottom: var(--s7); }
+.sec-head p { color: var(--muted); }
+.route { list-style: none; margin: 0 0 var(--s8); padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); position: relative; }
+.route::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: var(--rule-heavy); background: var(--blue); }
+.route li { position: relative; padding-top: var(--s6); }
+.route li::before { content: ""; position: absolute; top: 0; left: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--paper); border: var(--rule-heavy) solid var(--blue); }
+.route li:last-child::before { background: var(--void); border-color: var(--void); border-radius: 2px; }
+.route h3 { margin-bottom: var(--s2); }
+.route p { font-size: 0.9375rem; color: var(--muted); }
+.demo { display: grid; gap: var(--s6); grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
+.cmds { display: grid; gap: var(--s2); }
+.cmds button { display: block; width: 100%; min-height: 44px; text-align: left; padding: var(--s3) var(--s4); border: 2px solid var(--muted); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: 500 0.9375rem var(--mono); cursor: pointer; }
+.cmds button:hover { border-color: var(--blue); }
+.cmds button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
+.why { min-height: 4.8em; margin-block: var(--s4); }
+.vault { padding: var(--s5); border-radius: 2px; }
+.vault-in { background: var(--paper); padding: var(--s4) var(--s5); border-radius: 2px; }
+.vault-in > .small { display: flex; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; padding-bottom: var(--s3); border-bottom: 2px solid var(--ink); }
+.entry { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); padding-block: var(--s4); border-bottom: var(--rule-hair) solid var(--rule); align-items: start; }
+.entry:last-child { border-bottom: 0; }
+.out b { font-size: 1.0625rem; margin-right: var(--s2); }
+.out .small { display: block; overflow-wrap: anywhere; }
+.slot .small { display: block; margin-bottom: 3px; }
+.box { display: flex; align-items: center; min-height: 36px; padding: 0 var(--s2); border-radius: 3px; font: 500 0.8125rem var(--mono); overflow-wrap: anywhere; }
+.box.sealed { color: transparent; user-select: none; }
+.box.open { border: 2px solid var(--void); color: var(--ink); background: var(--paper); }
+.box.mem { border: 2px dashed var(--void); color: var(--void-text); background: var(--paper); font-family: var(--sans); }
+.box.none { border: 1px dashed var(--rule); color: var(--muted); font-family: var(--sans); }
+.index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 var(--s7); }
+.index div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--s4); padding-block: var(--s3); border-bottom: var(--rule-hair) solid var(--rule); }
+.index code { font-weight: 600; color: var(--blue); }
+.nots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s6); }
+@media (max-width: 68.75em) { .nots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 37.5em) { .nots { grid-template-columns: minmax(0, 1fr); } }
+.nots h3 { margin-bottom: var(--s2); }
+.limit-row { margin-top: var(--s7); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s6); align-items: center; }
+.split { display: grid; gap: var(--s6) var(--s8); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.close { color: var(--ink); }
+.close .label { padding: clamp(24px, 4vw, 48px); gap: var(--s5); }
+.close .cmd + .cmd { margin-top: var(--s2); }
+@media (forced-colors: active) { .cmds button[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: 2px; } }
+@media (max-width: 56.25em) {
+  .hero, .env .wrap, .sec-head, .demo, .split { grid-template-columns: minmax(0, 1fr); }
+  .route { grid-template-columns: minmax(0, 1fr); gap: var(--s5); padding-left: var(--s6); }
+  .route::before { left: 7px; right: auto; top: 8px; bottom: 8px; width: var(--rule-heavy); height: auto; }
+  .route li { padding-top: 0; }
+  .route li::before { left: calc(-1 * var(--s6)); top: 2px; }
+}
+@media (max-width: 37.5em) {
+  .entry { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .entry .out { grid-column: 1 / -1; }
+  .index div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .limit-row { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<a class="skip vh" href="#content">Skip to main content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><clipPath id="wb"><rect width="84" height="30"/></clipPath></defs>
+  <symbol id="mark" viewBox="0 0 32 32"><path style="fill:var(--arch,var(--blue))" d="M4 30V14A12 12 0 0 1 28 14V30H23V15A7 7 0 0 0 9 15V30Z"/><rect style="fill:var(--cursor,var(--void))" x="12.5" y="20" width="7" height="10"/></symbol>
+  <symbol id="lockup" viewBox="0 0 126 32"><use href="#mark" width="32" height="32"/><g transform="translate(42 0)" fill="none" stroke-width="5" clip-path="url(#wb)" style="stroke:var(--word,currentColor)"><path d="M2.5 30V20.5A6.5 6.5 0 0 1 15.5 20.5V30"/><circle cx="30.25" cy="20.75" r="6.75"/><circle cx="51.75" cy="20.75" r="6.75"/><path d="M66.5 2V30M79 13.5 69 23.5M73 19.5 80.5 30"/></g></symbol>
+</svg>
+
+<header class="top">
+  <a class="logo" href="index.html" aria-label="nook home"><svg aria-hidden="true" viewBox="0 0 126 32"><use href="#lockup"/></svg></a>
+  <nav aria-label="Main"><a href="#sealed">How it's sealed</a><a href="#commands">Commands</a><a href="#limits">What it leaves out</a><a href="#install">Install</a><a href="https://github.com/andrewskigar/nook">GitHub</a></nav>
+  <button type="button" class="theme"><span class="when-light"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="3.5"/><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6 16 16M4 16l1.4-1.4M14.6 5.4 16 4"/></svg><span class="vh">Switch to dark theme</span></span><span class="when-dark"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M15.5 13.2A7 7 0 0 1 6.8 4.5a7 7 0 1 0 8.7 8.7Z"/></svg><span class="vh">Switch to light theme</span></span></button>
+</header>
+
+<main id="content">
+<section class="band">
+  <div class="wrap hero">
+    <h1>One sealed file for every password</h1>
+    <div class="stack">
+      <p>nook is a password vault for the command line. A master password opens it, an optional key file guards it, and it never talks to a server.</p>
+      <div class="cmd"><pre id="c1">go install ./cmd/nook</pre><button type="button" command="--copy" commandfor="c1">Copy<span class="vh"> the install command</span></button><span class="tip" role="status"></span></div>
+      <p class="small">Run it in a clone of the repository; no release is tagged yet.</p>
+      <div class="ctas"><a class="btn" href="#install">Install</a><a class="btn ghost" href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md">Read the security model</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="tint env">
+  <div class="perf"></div>
+  <div class="wrap">
+    <div class="term"><pre><span class="p">$ </span><span class="c">nook unlock</span>
+Master password:
+Unlocked vault at /home/alice/.config/nook/vault.db; it locks after 15m idle or 8h at most.
+<span class="p">$ </span><span class="c">nook list</span>
+<span class="b">NAME</span>       <span class="b">KIND</span>  <span class="b">USERNAME</span>  <span class="b">UPDATED</span>     <span class="b">EXPIRES</span>
+<span class="d">─────────  ────  ────────  ──────────  ──────────────────────</span>
+<span class="b">bank-card</span>  <span class="k-card">card</span>  A SMITH   <span class="d">2026-12-04</span>
+<span class="b">github</span>     <span class="k-site">site</span>  alice     <span class="d">2026-12-04</span>  2027-01-31  in 58 days
+<span class="b">gitlab</span>     <span class="k-site">site</span>  alice     <span class="d">2026-12-04</span>
+<span class="d">3 entries</span>
+<span class="p">$ </span><span class="c">nook get github --copy</span>
+<span class="b">github</span>  <span class="k-site">site</span>
+<span class="d">────────────────────────────────</span>
+<span class="d">Username</span>  alice
+<span class="d">Password</span>  <span class="d">••••••••</span>
+<span class="d">URL</span>       <span class="u">https://github.com</span>
+<span class="d">Notes</span>     2FA on
+<span class="d">Created</span>   <span class="d">2026-12-04 09:09 UTC</span>
+<span class="d">Updated</span>   <span class="d">2026-12-04 09:14 UTC</span>
+<span class="d">Expires</span>   2027-01-31  in 58 days
+Password copied to the clipboard; it will be cleared in 30s (Ctrl+C clears it now)
+Clipboard cleared.</pre></div>
+    <div class="label">
+      <h2>The window shows what nook prints</h2>
+      <p>The password went to the clipboard and was never printed. After 30 seconds nook cleared the clipboard, because it still held that password.</p>
+      <p class="small">Output as the terminal view draws it, from a sample vault on 4 December 2026.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="sealed">
+  <div class="wrap">
+    <div class="sec-head rule"><h2>Sealed twice, opened once</h2><p>The whole file is encrypted, and inside it every password and note is encrypted again on its own. A command decrypts only what it prints, copies or compares.</p></div>
+    <ol class="route" role="list">
+      <li><h3>Master password</h3><p>Typed at a hidden prompt or read from stdin, never from arguments or environment variables. Add a key file and a stolen vault is useless without it.</p></li>
+      <li><h3>Argon2id</h3><p><code>init</code> tunes its cost so one unlock takes about a second on your machine. No later command lowers it.</p></li>
+      <li><h3>Vault key</h3><p>32 random bytes, wrapped by the key from Argon2id. Changing the master password replaces it.</p></li>
+      <li><h3>The file</h3><p>XChaCha20-Poly1305 over every entry. A wrong password and a tampered file give the same error.</p></li>
+      <li><h3>Each secret</h3><p>Every password and note is sealed again, under a key derived from the vault key and the entry's id.</p></li>
+    </ol>
+
+    <div class="demo">
+      <div>
+        <h3>Pick a command to see which seals it breaks</h3>
+        <div class="cmds" role="group" aria-label="Commands" style="margin-top:var(--s4)">
+          <button type="button" data-cmd="list" aria-pressed="true">nook list</button>
+          <button type="button" data-cmd="get" aria-pressed="false">nook get github</button>
+          <button type="button" data-cmd="show" aria-pressed="false">nook get github --show</button>
+          <button type="button" data-cmd="audit" aria-pressed="false">nook audit</button>
+        </div>
+        <p class="why" id="why" aria-live="polite"></p>
+        <div class="term"><pre id="out"></pre></div>
+      </div>
+      <div class="tint vault">
+        <div class="vault-in">
+          <p class="small"><span>vault.db</span><span>names, kinds, usernames and URLs are readable once unlocked; secrets are sealed</span></p>
+          <div id="entries"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="commands" style="background:var(--wash)">
+  <div class="wrap">
+    <div class="sec-head rule"><h2>Sixteen commands, each doing one job</h2><p>On a terminal, <code>get</code> and <code>list</code> draw a coloured view. Piped output, <code>--json</code> and <code>--field</code> keep a plain format that scripts can rely on.</p></div>
+    <div class="index" id="index"></div>
+    <p style="margin-top:var(--s6)"><a href="https://github.com/andrewskigar/nook/blob/main/docs/commands.md">Every flag, message and exit code in the command reference</a></p>
+  </div>
+</section>
+
+<section class="band" id="limits">
+  <div class="wrap">
+    <div class="sec-head rule"><h2>What nook leaves out, on purpose</h2><p>A small tool that does one job. If you need any of these, another password manager will serve you better.</p></div>
+    <div class="nots">
+      <div><h3>No server, no account</h3><p>nook makes no network connections. The unlock agent listens only on a local socket or named pipe, and hands keys only to its own executable.</p></div>
+      <div><h3>No sync</h3><p>It is one file: keep it where you like. Two terminals that change different entries are merged; changes to the same entry are refused, never lost silently.</p></div>
+      <div><h3>No autofill</h3><p>No browser extension. <code>get --copy</code> puts a password on the clipboard and clears it after 30 seconds if it is still there.</p></div>
+      <div><h3>No recovery</h3><p>Forget the master password, or lose the key file, and the vault is gone. No reset, no hint, no back door.</p></div>
+    </div>
+    <div class="limit-row">
+      <p class="note limit">While the vault is unlocked, a program running as you can still get the vault key, as with ssh-agent. Names, usernames and URLs are not secret once the vault is open. These and the other trade-offs are written down.</p>
+      <a class="btn ghost" href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md#limitations">Read the limitations</a>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="backup" style="padding-top:0">
+  <div class="wrap split rule" style="padding-top:var(--s7)">
+    <div class="stack"><h2>Back it up by copying it</h2><p>Everything nook knows is in the vault file. A copy stays encrypted, and each save replaces the file in one rename, so a copy always holds one complete version. Prove a backup by listing it: that only reads.</p></div>
+    <div class="stack">
+      <div class="cmd"><pre id="c2">nook --vault /media/usb/vault.db list</pre><button type="button" command="--copy" commandfor="c2">Copy<span class="vh"> the backup check</span></button><span class="tip" role="status"></span></div>
+      <p class="note">A copy opens with the master password that was current when it was taken. After <code>passwd</code>, old copies still open with the old one.</p>
+    </div>
+  </div>
+</section>
+
+<section class="tint env close" id="install">
+  <div class="perf"></div>
+  <div class="wrap">
+    <div class="label">
+      <h2 style="font-size:var(--size-title)">Install nook</h2>
+      <p>No version is tagged yet, so build it with Go. The toolchain <code>go.mod</code> names downloads by itself; on Windows the binary is <code>nook.exe</code>.</p>
+      <div><div class="cmd"><pre id="c3">git clone https://github.com/andrewskigar/nook</pre><button type="button" command="--copy" commandfor="c3">Copy<span class="vh"> the clone command</span></button><span class="tip" role="status"></span></div><div class="cmd"><pre id="c4">cd nook &amp;&amp; go install ./cmd/nook</pre><button type="button" command="--copy" commandfor="c4">Copy<span class="vh"> the build command</span></button><span class="tip" role="status"></span></div></div>
+      <p>Then <code>nook init</code> creates your vault. Release binaries, when they come, will be reproducible and carry signed build provenance you can check with <code>gh attestation verify</code>.</p>
+      <div class="ctas"><a class="btn" href="https://github.com/andrewskigar/nook">Source on GitHub</a><a class="btn ghost" href="https://github.com/andrewskigar/nook/blob/main/docs/install.md">Install and build guide</a></div>
+    </div>
+    <div class="label">
+      <h2>Check before you trust it</h2>
+      <p>Read <a href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md">SECURITY.md</a> for the model and its limits, and the <a href="https://github.com/andrewskigar/nook/tree/main/docs/adr">architecture decisions</a> for why it works this way.</p>
+      <p class="small">Found a vulnerability? <a href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md#reporting-a-vulnerability">Report it privately</a>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div><a class="logo" href="index.html" aria-label="nook home"><svg aria-hidden="true" viewBox="0 0 126 32"><use href="#lockup"/></svg></a><p class="small" style="margin-top:var(--s3)">A command-line password vault. MIT License.</p></div>
+    <div><b>Docs</b><ul role="list"><li><a href="https://github.com/andrewskigar/nook#readme">README</a></li><li><a href="https://github.com/andrewskigar/nook/blob/main/docs/commands.md">Command reference</a></li><li><a href="https://github.com/andrewskigar/nook/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+    <div><b>Security</b><ul role="list"><li><a href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md">Security model</a></li><li><a href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md#limitations">Limitations</a></li><li><a href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md#reporting-a-vulnerability">Report a vulnerability</a></li></ul></div>
+    <div><b>Project</b><ul role="list"><li><a href="https://github.com/andrewskigar/nook">GitHub</a></li><li><a href="https://github.com/andrewskigar/nook/issues">Issues</a></li><li><a href="brand.html">Brand system</a></li></ul></div>
+  </div>
+</footer>
+
+<script src="js/site.js"></script>
+<script>
+{
+  const commands = [
+    ["init", "create a new vault"], ["add", "add an entry; its password is prompted or generated"],
+    ["get", "show an entry, print one field, or copy a field to the clipboard"], ["list", "list or search entries, or those expiring soon; passwords are never shown"],
+    ["audit", "find reused or short passwords and expired entries, offline"], ["update", "change an entry's fields or password"],
+    ["delete", "delete an entry"], ["rename", "rename an entry"],
+    ["import", "import a CSV export of another password manager"], ["export", "export everything to a new owner-only CSV file"],
+    ["passwd", "change the master password"], ["unlock", "keep the vault unlocked for a while"],
+    ["lock", "lock it now"], ["status", "tell whether the vault is unlocked and when it locks"],
+    ["generate", "print a random password or passphrase"], ["completion", "print a shell completion script"]
+  ];
+  const ref = "https://github.com/andrewskigar/nook/blob/main/docs/commands.md#";
+  document.getElementById("index").innerHTML = commands.map(([c, d]) => `<div><a href="${ref}${c}"><code>${c}</code></a><span>${d}</span></div>`).join("");
+
+  const entries = [
+    { name: "bank-card", kind: "card", user: "A SMITH", url: "", pw: "30@+5~I0S(Pfcs,.JU%r", notes: "" },
+    { name: "github", kind: "site", user: "alice", url: "https://github.com", pw: "hunter2hunter2", notes: "2FA on" },
+    { name: "gitlab", kind: "site", user: "alice", url: "https://gitlab.com", pw: "hunter2hunter2", notes: "" }
+  ];
+  const block = pw => `Name:     github\nKind:     site\nUsername: alice\nPassword: ${pw}\nURL:      https://github.com\nNotes:    2FA on\nCreated:  2026-12-04T09:09:44Z\nUpdated:  2026-12-04T09:14:50Z\nExpires:  2027-01-31`;
+  const modes = {
+    list: { open: {}, why: "Opens no secret. Names, kinds, usernames and dates are all it needs, and every command can read those.",
+      out: "NAME       KIND  USERNAME  UPDATED     EXPIRES\nbank-card  card  A SMITH   2026-12-04\ngithub     site  alice     2026-12-04  2027-01-31\ngitlab     site  alice     2026-12-04" },
+    get: { open: { "github.notes": "open" }, why: "Opens one secret: github's notes, because the entry prints them. The password stays sealed and shows as asterisks.", out: block("********") },
+    show: { open: { "github.pw": "open", "github.notes": "open" }, why: "Opens github's password and notes, and prints both. Nothing else in the vault is decrypted.", out: block("hunter2hunter2") },
+    audit: { open: { "github.pw": "mem", "gitlab.pw": "mem" }, why: "Opens the passwords of site and other entries into buffers it wipes, compares them in memory, and prints none of them.",
+      out: "Checked 2 passwords.\n\nReused passwords (each line shares one password):\n  github, gitlab" }
+  };
+  const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const slot = (label, value, state) => {
+    if (!value) return `<div class="slot"><span class="small">${label}</span><div class="box none">no ${label}</div></div>`;
+    if (state === "open") return `<div class="slot"><span class="small">${label}, printed</span><div class="box open">${esc(value)}</div></div>`;
+    if (state === "mem") return `<div class="slot"><span class="small">${label}, opened</span><div class="box mem">compared, not printed</div></div>`;
+    return `<div class="slot"><span class="small">${label}, sealed</span><div class="box sealed tint fine" aria-label="sealed">sealed</div></div>`;
+  };
+  const show = mode => {
+    const m = modes[mode];
+    document.getElementById("entries").innerHTML = entries.map(e => `<div class="entry"><div class="out"><b>${esc(e.name)}</b><span class="kind k-${e.kind}">${e.kind}</span><span class="small">${esc(e.user)}${e.url ? " · " + esc(e.url) : ""}</span></div>${slot("password", e.pw, m.open[e.name + ".pw"])}${slot("notes", e.notes, m.open[e.name + ".notes"])}</div>`).join("");
+    document.getElementById("why").textContent = m.why;
+    document.getElementById("out").textContent = m.out;
+    for (const b of document.querySelectorAll("[data-cmd]")) b.setAttribute("aria-pressed", String(b.dataset.cmd === mode));
+  };
+  for (const b of document.querySelectorAll("[data-cmd]")) b.addEventListener("click", () => show(b.dataset.cmd));
+  show("list");
+
+}
+</script>
+</body>
+</html>

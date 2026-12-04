@@ -22,3 +22,7 @@ internal/passgen/words.txt text eol=lf
 .claude/agents/** linguist-generated=true
 .claude/skills/** linguist-generated=true
 .pi/** linguist-generated=true
+*.html    text eol=lf
+*.css     text eol=lf
+*.js      text eol=lf
+*.svg     text eol=lf

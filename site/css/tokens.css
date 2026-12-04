@@ -1,0 +1,129 @@
+/* nook design tokens. The one source for colour, type, space and the
+   security tint; brand.html documents every value here.
+
+   Idea: a security envelope. The tint pattern hides what is inside, the
+   window shows only what nook prints, and the vermilion marks the one thing
+   that matters: the secret.
+
+   Theme: the page follows the system light or dark preference. The
+   <meta name="color-scheme"> in each page's head carries a reader's override
+   ("light" or "dark", set by the theme button); the rules at the end map it
+   back to color-scheme, so light-dark() follows it. Browsers without
+   light-dark() fall back to the prefers-color-scheme block and follow the
+   system only. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Colour pairs: paper, ink, envelope blue, vermilion. */
+  --paper-light: #ffffff;       --paper-dark: #0c1130;
+  --ink-light: #14163a;         --ink-dark: #e9ecf8;
+  --muted-light: #565b7e;       --muted-dark: #a6abcb;
+  --blue-light: #2433a6;        --blue-dark: #9aa6ff;
+  --tint-light: #2433a6;        --tint-dark: #36449f;
+  --window-light: #ffffff;      --window-dark: #151b45;
+  --wash-light: #eef0fb;        --wash-dark: #131940;
+  --rule-light: #d6d9ec;        --rule-dark: #2b3270;
+  --void-light: #d93a22;        --void-dark: #ff6a4e;
+  --void-text-light: #b42f1a;   --void-text-dark: #ff8c75;
+  --on-blue-light: #ffffff;     --on-blue-dark: #0c1130;
+  /* Terminal: the CLI's terminal view paints kinds cyan, magenta, yellow, blue. */
+  --term-card-light: #9c2f93;   --term-card-dark: #f08be4;
+  --term-note-light: #8a5d00;   --term-note-dark: #e9bb4c;
+  --term-other-light: #3f6386;  --term-other-dark: #9dbbd8;
+
+  /* Used colours: light first; the blocks below switch them. */
+  --paper: var(--paper-light);
+  --ink: var(--ink-light);
+  --muted: var(--muted-light);
+  --blue: var(--blue-light);
+  --tint: var(--tint-light);
+  --window: var(--window-light);
+  --wash: var(--wash-light);
+  --rule: var(--rule-light);
+  --void: var(--void-light);
+  --void-text: var(--void-text-light);
+  --on-blue: var(--on-blue-light);
+  --term-card: var(--term-card-light);
+  --term-note: var(--term-note-light);
+  --term-other: var(--term-other-light);
+  --term-site: var(--blue);
+  --term-dim: var(--muted);
+
+  /* Type: Schibsted Grotesk for words, IBM Plex Mono for what you type. */
+  --sans: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --size-display: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem);
+  --size-title: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  --size-body: 1.0625rem;
+  --size-small: 0.875rem;
+
+  /* Space: a 4px grid. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 72px;
+  --s9: 112px;
+
+  /* Shape: square corners on paper, a small radius on things you press. */
+  --radius-window: 10px;
+  --radius-control: 6px;
+  --rule-hair: 1px;
+  --rule-heavy: 3px;
+  --measure: 66ch;
+  --page: 1240px;
+
+  /* The security tint: two families of crossing waves on a 40×20 tile. */
+  --tint-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20'%3E%3Cpath fill='none' stroke='%23000' stroke-width='.8' d='M0 0Q10 -6 20 0T40 0M0 0Q10 6 20 0T40 0M0 5Q10 -1 20 5T40 5M0 5Q10 11 20 5T40 5M0 10Q10 4 20 10T40 10M0 10Q10 16 20 10T40 10M0 15Q10 9 20 15T40 15M0 15Q10 21 20 15T40 15M0 20Q10 14 20 20T40 20M0 20Q10 26 20 20T40 20'/%3E%3C/svg%3E");
+}
+
+/* Fallback for browsers without light-dark(): follow the system. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: var(--paper-dark);
+    --ink: var(--ink-dark);
+    --muted: var(--muted-dark);
+    --blue: var(--blue-dark);
+    --tint: var(--tint-dark);
+    --window: var(--window-dark);
+    --wash: var(--wash-dark);
+    --rule: var(--rule-dark);
+    --void: var(--void-dark);
+    --void-text: var(--void-text-dark);
+    --on-blue: var(--on-blue-dark);
+    --term-card: var(--term-card-dark);
+    --term-note: var(--term-note-dark);
+    --term-other: var(--term-other-dark);
+  }
+}
+
+/* light-dark() follows color-scheme, and so the reader's override too. */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --paper: light-dark(var(--paper-light), var(--paper-dark));
+    --ink: light-dark(var(--ink-light), var(--ink-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --blue: light-dark(var(--blue-light), var(--blue-dark));
+    --tint: light-dark(var(--tint-light), var(--tint-dark));
+    --window: light-dark(var(--window-light), var(--window-dark));
+    --wash: light-dark(var(--wash-light), var(--wash-dark));
+    --rule: light-dark(var(--rule-light), var(--rule-dark));
+    --void: light-dark(var(--void-light), var(--void-dark));
+    --void-text: light-dark(var(--void-text-light), var(--void-text-dark));
+    --on-blue: light-dark(var(--on-blue-light), var(--on-blue-dark));
+    --term-card: light-dark(var(--term-card-light), var(--term-card-dark));
+    --term-note: light-dark(var(--term-note-light), var(--term-note-dark));
+    --term-other: light-dark(var(--term-other-light), var(--term-other-dark));
+  }
+}
+
+/* Overrides: a host page's data-theme (the Claude artifact viewer sets it),
+   then the reader's choice in the color-scheme meta, which wins. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+:root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
