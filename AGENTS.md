@@ -14,6 +14,8 @@ unlocked for a while. Not released yet; there is one vault format, version 1.
 - Why the code is shaped the way it is: [docs/adr/](docs/adr/), one ADR per
   decision (format and crypto 0002, agent 0005, per-entry sealing 0006).
 - Package layout and the CI picture: [docs/development.md](docs/development.md).
+- How a command flows from `main` through the core to the vault file:
+  [docs/architecture.md](docs/architecture.md).
 
 ## Verify before you call work done
 

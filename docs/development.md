@@ -50,7 +50,8 @@ govulncheck ./...
 ## Architecture
 
 The code follows a hexagonal layout
-([ADR-0001](adr/0001-hexagonal-layout.md)):
+([ADR-0001](adr/0001-hexagonal-layout.md)); [architecture.md](architecture.md)
+walks through it and traces a command from `main` to the vault file:
 
 | Package                     | Role |
 |-----------------------------|------|
