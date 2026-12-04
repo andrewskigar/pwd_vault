@@ -10,29 +10,25 @@ import (
 	"nook/internal/domain"
 )
 
-func newRenameCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
+func newRenameCommand(env *commandEnv) *cobra.Command {
 	return &cobra.Command{
 		Use:   "rename <name> <new-name>",
 		Short: "Rename an entry, keeping its password and every other field",
 		Args:  cobra.ExactArgs(2),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
-			from, err := domain.NewName(args[0])
+			from, err := parseNameArg(args[0])
 			if err != nil {
-				return usageError{err: err}
+				return err
 			}
 			to, err := domain.NewName(args[1])
 			if err != nil {
 				return usageError{err: fmt.Errorf("new %w", err)}
 			}
-			path, err := locator.resolve()
+			sess, path, err := env.unlockVault(cmd.Context())
 			if err != nil {
 				return err
 			}
-			sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
-			if err != nil {
-				return err
-			}
-			defer wipe()
+			defer sess.Wipe()
 			current, err := findEntry(sess, path, from)
 			if err != nil {
 				return err
@@ -44,7 +40,7 @@ func newRenameCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			case err != nil:
 				return entryFailure(err, path, to)
 			}
-			return printResult(d.Streams.Out, "Renamed %q to %q\n", current.Name().String(), e.Name().String())
+			return printResult(env.Streams.Out, "Renamed %q to %q\n", current.Name().String(), e.Name().String())
 		}),
 	}
 }

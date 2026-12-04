@@ -3,11 +3,11 @@ package cli
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"nook/internal/adapters/cli/render"
 	"nook/internal/app"
 )
 
@@ -20,93 +20,72 @@ const (
 	defaultMax  = 8 * time.Hour
 )
 
-type unlockOptions struct {
+// unlockTimeouts are how long the agent keeps the vault key: idle without a
+// command, and max at the latest.
+type unlockTimeouts struct {
 	idle time.Duration
 	max  time.Duration
 }
 
-func newUnlockCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
-	var opts unlockOptions
+func newUnlockCommand(env *commandEnv) *cobra.Command {
+	var timeouts unlockTimeouts
 	cmd := &cobra.Command{
 		Use:   "unlock",
 		Short: "Unlock the vault for a while, so commands need no master password",
 		Args:  cobra.NoArgs,
 		RunE: action(func(cmd *cobra.Command, _ []string) error {
-			if secrets.opts.noAgent {
+			if env.opts.noAgent {
 				return noAgentConflict(cmd)
 			}
-			if err := opts.check(); err != nil {
+			if err := timeouts.check(); err != nil {
 				return usageError{err: err}
 			}
-			path, err := locator.resolve()
+			path, err := env.vaultPath()
 			if err != nil {
 				return err
 			}
 			// unlock reads the master password even with --password-stdin:
 			// handing the key to the agent is the whole command.
-			mp, err := secrets.master()
+			sess, mp, err := env.openWithMasterPassword(cmd.Context(), path)
 			if err != nil {
 				return err
 			}
-			defer mp.Wipe()
-			return runUnlock(cmd.Context(), d, path, mp, opts)
+			mp.Wipe()
+			defer sess.Wipe()
+			return handKeyToAgent(cmd.Context(), env, path, sess, timeouts)
 		}),
 	}
-	cmd.Flags().DurationVar(&opts.idle, flagIdle, defaultIdle,
-		"lock again after this long without a command, e.g. 30m; at most "+shortDuration(app.MaxUnlockIdle))
-	cmd.Flags().DurationVar(&opts.max, flagMax, defaultMax,
-		"lock again this long after unlocking at the latest, e.g. 2h; at most "+shortDuration(app.MaxUnlockLifetime))
+	cmd.Flags().DurationVar(&timeouts.idle, flagIdle, defaultIdle,
+		"lock again after this long without a command, e.g. 30m; at most "+render.ShortDuration(app.MaxUnlockIdle))
+	cmd.Flags().DurationVar(&timeouts.max, flagMax, defaultMax,
+		"lock again this long after unlocking at the latest, e.g. 2h; at most "+render.ShortDuration(app.MaxUnlockLifetime))
 	return cmd
 }
 
 // check validates the timeouts before any prompt or file access.
-func (o unlockOptions) check() error {
+func (t unlockTimeouts) check() error {
 	switch {
-	case o.idle <= 0 || o.idle > app.MaxUnlockIdle:
-		return fmt.Errorf("--%s must be greater than 0 and at most %s", flagIdle, shortDuration(app.MaxUnlockIdle))
-	case o.max <= 0 || o.max > app.MaxUnlockLifetime:
-		return fmt.Errorf("--%s must be greater than 0 and at most %s", flagMax, shortDuration(app.MaxUnlockLifetime))
-	case o.idle > o.max:
+	case t.idle <= 0 || t.idle > app.MaxUnlockIdle:
+		return fmt.Errorf("--%s must be greater than 0 and at most %s", flagIdle, render.ShortDuration(app.MaxUnlockIdle))
+	case t.max <= 0 || t.max > app.MaxUnlockLifetime:
+		return fmt.Errorf("--%s must be greater than 0 and at most %s", flagMax, render.ShortDuration(app.MaxUnlockLifetime))
+	case t.idle > t.max:
 		return fmt.Errorf("--%s must not be greater than --%s", flagIdle, flagMax)
 	}
 	return nil
 }
 
-// runUnlock opens the vault with mp and hands the vault key to the agent. The
-// session key is wiped when it returns; the agent keeps its own copy.
-func runUnlock(ctx context.Context, d Deps, path string, mp app.MasterPassword, opts unlockOptions) error {
-	sess, err := vaultService(d, path).Open(ctx, app.MasterCredential(mp))
+// handKeyToAgent gives the agent its own copy of the session's vault key.
+func handKeyToAgent(ctx context.Context, env *commandEnv, path string, sess *app.Session, timeouts unlockTimeouts) error {
+	index, err := env.agentIndex(path)
 	if err != nil {
-		return vaultFailure(err, path)
+		return err
 	}
-	defer sess.Wipe()
-	index, err := agentPath(path)
-	if err != nil {
-		return fmt.Errorf("resolve vault path: %w", err)
-	}
-	if err := d.Agent.Put(ctx, index, sess.VaultKey(), opts.idle, opts.max); err != nil {
+	if err := env.Agent.Put(ctx, index, sess.VaultKey(), timeouts.idle, timeouts.max); err != nil {
 		return fmt.Errorf("could not start or reach the unlock agent: %w", err)
 	}
-	return printResult(d.Streams.Out, "Unlocked vault at %s; it locks after %s idle or %s at most.\n",
-		path, shortDuration(opts.idle), shortDuration(opts.max))
-}
-
-// shortDuration prints d without zero units: 15m, 8h, 1h30m, 45s, where
-// time.Duration.String would print 15m0s and 8h0m0s.
-func shortDuration(d time.Duration) string {
-	var b strings.Builder
-	if h := d / time.Hour; h > 0 {
-		fmt.Fprintf(&b, "%dh", h)
-		d -= h * time.Hour
-	}
-	if m := d / time.Minute; m > 0 {
-		fmt.Fprintf(&b, "%dm", m)
-		d -= m * time.Minute
-	}
-	if d > 0 || b.Len() == 0 {
-		b.WriteString(d.String())
-	}
-	return b.String()
+	return printResult(env.Streams.Out, "Unlocked vault at %s; it locks after %s idle or %s at most.\n",
+		path, render.ShortDuration(timeouts.idle), render.ShortDuration(timeouts.max))
 }
 
 // noAgentConflict is the usage error for --no-agent on a command that exists

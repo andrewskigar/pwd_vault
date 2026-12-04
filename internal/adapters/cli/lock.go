@@ -5,9 +5,11 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"nook/internal/adapters/cli/render"
 )
 
-func newLockCommand(d Deps, locator vaultLocator) *cobra.Command {
+func newLockCommand(env *commandEnv) *cobra.Command {
 	return &cobra.Command{
 		Use:   "lock",
 		Short: "Lock every unlocked vault and stop the unlock agent; with --vault, lock only that vault",
@@ -16,40 +18,39 @@ func newLockCommand(d Deps, locator vaultLocator) *cobra.Command {
 			"NOOK_VAULT does not narrow it.",
 		Args: cobra.NoArgs,
 		RunE: action(func(cmd *cobra.Command, _ []string) error {
-			if locator.opts.noAgent {
+			if env.opts.noAgent {
 				return noAgentConflict(cmd)
 			}
-			if cmd.Flag("vault").Changed {
-				return lockOne(cmd, d, locator)
+			if cmd.Flag(flagVault).Changed {
+				return lockOneVault(cmd, env)
 			}
 			// No agent running is not an error: nothing is unlocked.
-			if err := d.Agent.Lock(cmd.Context()); err != nil {
-				return fmt.Errorf("could not reach the unlock agent: %w", err)
+			if err := env.Agent.Lock(cmd.Context()); err != nil {
+				return agentUnreachable(err)
 			}
-			return printResult(d.Streams.Out, "All vaults locked.\n")
+			return printResult(env.Streams.Out, "All vaults locked.\n")
 		}),
 	}
 }
 
-// lockOne makes the agent forget the --vault vault alone. A vault it does
-// not hold, or no agent at all, is already locked.
-func lockOne(cmd *cobra.Command, d Deps, locator vaultLocator) error {
-	path, err := locator.resolve()
+// lockOneVault makes the agent forget the --vault vault alone. A vault it
+// does not hold, or no agent at all, is already locked.
+func lockOneVault(cmd *cobra.Command, env *commandEnv) error {
+	path, err := env.vaultPath()
 	if err != nil {
 		return err
 	}
-	index, err := agentPath(path)
+	index, err := env.agentIndex(path)
 	if err != nil {
-		return fmt.Errorf("resolve vault path: %w", err)
+		return err
 	}
-	if err := d.Agent.Forget(cmd.Context(), index); err != nil {
-		return fmt.Errorf("could not reach the unlock agent: %w", err)
+	if err := env.Agent.Forget(cmd.Context(), index); err != nil {
+		return agentUnreachable(err)
 	}
-	return printResult(d.Streams.Out, "Locked vault at %s.\n", path)
+	return printResult(env.Streams.Out, "Locked vault at %s.\n", path)
 }
 
-// newStatusCommand reports whether the vault is unlocked and for how long.
-func newStatusCommand(d Deps, locator vaultLocator) *cobra.Command {
+func newStatusCommand(env *commandEnv) *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Tell whether the vault is unlocked, and when it locks",
@@ -58,29 +59,29 @@ func newStatusCommand(d Deps, locator vaultLocator) *cobra.Command {
 			"It asks for no password and does not count as a use.",
 		Args: cobra.NoArgs,
 		RunE: action(func(cmd *cobra.Command, _ []string) error {
-			if locator.opts.noAgent {
+			if env.opts.noAgent {
 				return noAgentConflict(cmd)
 			}
-			path, err := locator.resolve()
+			path, err := env.vaultPath()
 			if err != nil {
 				return err
 			}
-			index, err := agentPath(path)
+			index, err := env.agentIndex(path)
 			if err != nil {
-				return fmt.Errorf("resolve vault path: %w", err)
+				return err
 			}
-			idleLeft, maxLeft, unlocked, err := d.Agent.Status(cmd.Context(), index)
+			idleLeft, maxLeft, unlocked, err := env.Agent.Status(cmd.Context(), index)
 			if err != nil {
-				return fmt.Errorf("could not reach the unlock agent: %w", err)
+				return agentUnreachable(err)
 			}
 			if !unlocked {
-				return printResult(d.Streams.Out, "Vault at %s is locked.\n", path)
+				return printResult(env.Streams.Out, "Vault at %s is locked.\n", path)
 			}
-			idle, max := shortDuration(idleLeft.Round(time.Second)), shortDuration(maxLeft.Round(time.Second))
+			idle, max := roundedDuration(idleLeft), roundedDuration(maxLeft)
 			if idle == max {
-				return printResult(d.Streams.Out, "Vault at %s is unlocked; it locks in %s.\n", path, max)
+				return printResult(env.Streams.Out, "Vault at %s is unlocked; it locks in %s.\n", path, max)
 			}
-			return printResult(d.Streams.Out, "Vault at %s is unlocked; it locks in %s if unused, in %s at the latest.\n", path, idle, max)
+			return printResult(env.Streams.Out, "Vault at %s is unlocked; it locks in %s if unused, in %s at the latest.\n", path, idle, max)
 		}),
 	}
 }
@@ -88,14 +89,20 @@ func newStatusCommand(d Deps, locator vaultLocator) *cobra.Command {
 // newAgentCommand is the hidden subcommand unlock starts in the background:
 // it runs the agent until the agent stops itself. It prints nothing on
 // success.
-func newAgentCommand(d Deps) *cobra.Command {
+func newAgentCommand(env *commandEnv) *cobra.Command {
 	return &cobra.Command{
 		Use:    "agent",
 		Short:  "Run the unlock agent (started by unlock)",
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		RunE: action(func(cmd *cobra.Command, _ []string) error {
-			return d.ServeAgent(cmd.Context())
+			return env.ServeAgent(cmd.Context())
 		}),
 	}
 }
+
+func agentUnreachable(err error) error {
+	return fmt.Errorf("could not reach the unlock agent: %w", err)
+}
+
+func roundedDuration(d time.Duration) string { return render.ShortDuration(d.Round(time.Second)) }

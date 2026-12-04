@@ -21,7 +21,7 @@ type addOptions struct {
 	generation optionalGeneration
 }
 
-func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
+func newAddCommand(env *commandEnv) *cobra.Command {
 	var opts addOptions
 	cmd := &cobra.Command{
 		Use:   "add <name>",
@@ -39,37 +39,33 @@ func newAddCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.C
 			if err != nil {
 				return usageError{err: err}
 			}
-			path, err := locator.resolve()
-			if err != nil {
-				return err
-			}
 			// Unlock before asking for the entry password, so a wrong master
 			// password or a missing vault fails before the user types more.
-			sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
+			sess, path, err := env.unlockVault(cmd.Context())
 			if err != nil {
 				return err
 			}
-			defer wipe()
+			defer sess.Wipe()
 			// The draft's secrets are plaintext buffers only this command holds.
 			defer func() { draft.Password.Wipe(); draft.Notes.Wipe() }()
 			if generating {
-				draft.Password, err = passgen.New(d.Random).Generate(policy)
+				draft.Password, err = passgen.New(env.Random).Generate(policy)
 			} else {
-				draft.Password, err = secrets.newEntryPassword()
+				draft.Password, err = env.secrets.newEntryPassword()
 			}
 			if err != nil {
 				return err
 			}
 			if opts.notes.fromStdin {
-				if draft.Notes, err = secrets.notes(); err != nil {
+				if draft.Notes, err = env.secrets.notes(); err != nil {
 					return err
 				}
 			}
-			if err := runAdd(cmd.Context(), d.Streams.Out, sess, path, draft); err != nil {
+			if err := addEntry(cmd.Context(), env.Streams.Out, sess, path, draft); err != nil {
 				return err
 			}
 			if generating {
-				return reportGenerated(d.Streams, draft.Name, policy)
+				return reportGenerated(env.Streams, draft.Name, policy)
 			}
 			return nil
 		}),
@@ -116,7 +112,7 @@ func (o addOptions) draft(rawName string) (app.EntryDraft, error) {
 	}, nil
 }
 
-func runAdd(ctx context.Context, out io.Writer, sess *app.Session, path string, draft app.EntryDraft) error {
+func addEntry(ctx context.Context, out io.Writer, sess *app.Session, path string, draft app.EntryDraft) error {
 	e, err := sess.Add(ctx, draft)
 	if err != nil {
 		return entryFailure(err, path, draft.Name)
@@ -138,7 +134,7 @@ func reportGenerated(s Streams, name domain.Name, policy passgen.Policy) error {
 // goes after "--" so get does not parse it as a flag.
 func showCommand(name string) string {
 	if strings.HasPrefix(name, "-") {
-		return programName + " get --show -- " + shellQuote(name)
+		return ProgramName + " get --show -- " + shellQuote(name)
 	}
-	return programName + " get " + shellQuote(name) + " --show"
+	return ProgramName + " get " + shellQuote(name) + " --show"
 }

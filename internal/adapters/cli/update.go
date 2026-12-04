@@ -62,16 +62,16 @@ const (
 	generatePassword
 )
 
-func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
+func newUpdateCommand(env *commandEnv) *cobra.Command {
 	var opts updateOptions
 	cmd := &cobra.Command{
 		Use:   "update <name>",
 		Short: "Change an entry's fields or password; only the flags given are changed",
 		Args:  cobra.ExactArgs(1),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
-			name, err := domain.NewName(args[0])
+			name, err := parseNameArg(args[0])
 			if err != nil {
-				return usageError{err: err}
+				return err
 			}
 			changes, err := opts.fieldChanges(cmd.Flags())
 			if err != nil {
@@ -85,22 +85,18 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 				return usageError{err: fmt.Errorf("%w; give a field flag, --%s or --%s",
 					app.ErrNoChanges, flagChangePassword, flagGenerate)}
 			}
-			path, err := locator.resolve()
-			if err != nil {
-				return err
-			}
 			// Unlock and find the entry before asking for or generating the new
 			// password, so a wrong master password, a missing vault or a missing
 			// entry fails before the user types more.
-			sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
+			sess, path, err := env.unlockVault(cmd.Context())
 			if err != nil {
 				return err
 			}
-			defer wipe()
+			defer sess.Wipe()
 			if _, err := findEntry(sess, path, name); err != nil {
 				return err
 			}
-			pw, err := newPassword(d, secrets, source, policy)
+			pw, err := newPassword(env, source, policy)
 			if err != nil {
 				return err
 			}
@@ -109,19 +105,19 @@ func newUpdateCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 				changes.Password = &pw
 			}
 			if opts.notes.fromStdin {
-				notes, err := secrets.notes()
+				notes, err := env.secrets.notes()
 				if err != nil {
 					return err
 				}
 				defer notes.Wipe()
 				changes.Notes = &notes
 			}
-			stored, err := runUpdate(cmd.Context(), d.Streams.Out, sess, path, name, changes)
+			stored, err := updateEntry(cmd.Context(), env.Streams.Out, sess, path, name, changes)
 			if err != nil {
 				return err
 			}
 			if source == generatePassword {
-				return reportGenerated(d.Streams, stored, policy)
+				return reportGenerated(env.Streams, stored, policy)
 			}
 			return nil
 		}),
@@ -197,19 +193,19 @@ func (o updateOptions) passwordSource(fs *pflag.FlagSet) (passwordSource, passge
 
 // newPassword reads or generates the replacement entry password; it returns
 // the zero Secret when the password is kept.
-func newPassword(d Deps, secrets *secretSource, source passwordSource, policy passgen.Policy) (domain.Secret, error) {
+func newPassword(env *commandEnv, source passwordSource, policy passgen.Policy) (domain.Secret, error) {
 	switch source {
 	case promptPassword:
-		return secrets.newEntryPassword()
+		return env.secrets.newEntryPassword()
 	case generatePassword:
-		return passgen.New(d.Random).Generate(policy)
+		return passgen.New(env.Random).Generate(policy)
 	case keepPassword:
 		return domain.Secret{}, nil
 	}
 	return domain.Secret{}, errors.New("unknown password source")
 }
 
-func runUpdate(ctx context.Context, out io.Writer, sess *app.Session, path string, name domain.Name, changes app.EntryChanges) (domain.Name, error) {
+func updateEntry(ctx context.Context, out io.Writer, sess *app.Session, path string, name domain.Name, changes app.EntryChanges) (domain.Name, error) {
 	e, err := sess.Update(ctx, name, changes)
 	if err != nil {
 		return domain.Name{}, entryFailure(err, path, name)

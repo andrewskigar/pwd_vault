@@ -14,7 +14,7 @@ type passwdOptions struct {
 	noKeyFile  bool
 }
 
-func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
+func newPasswdCommand(env *commandEnv) *cobra.Command {
 	var opts passwdOptions
 	cmd := &cobra.Command{
 		Use:   "passwd",
@@ -28,29 +28,25 @@ func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if opts.newKeyFile != "" && opts.noKeyFile {
 				return usageError{err: mutuallyExclusive(flagNewKeyFile, flagNoKeyFile)}
 			}
-			path, err := locator.resolve()
+			path, err := env.vaultPath()
 			if err != nil {
 				return err
 			}
-			mp, err := secrets.master()
-			if err != nil {
-				return err
-			}
-			defer mp.Wipe()
 			// Unlock before asking for the new password, so a wrong current
 			// password or a missing vault fails before the user types more
 			// and, with --password-stdin, before line 2 is read.
-			sess, err := vaultService(d, path).Open(cmd.Context(), app.MasterCredential(mp))
+			sess, mp, err := env.openWithMasterPassword(cmd.Context(), path)
 			if err != nil {
-				return vaultFailure(err, path)
+				return err
 			}
 			defer sess.Wipe()
-			next, err := secrets.replacementMaster()
+			defer mp.Wipe()
+			next, err := env.secrets.replacementMaster()
 			if err != nil {
 				return err
 			}
 			defer next.Wipe()
-			next, created, err := opts.keyFileFor(secrets, mp, next)
+			next, created, err := opts.keyFileFor(env.secrets, mp, next)
 			if err != nil {
 				return err
 			}
@@ -59,14 +55,14 @@ func newPasswdCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			if err := sess.ChangeMaster(cmd.Context(), next); err != nil {
 				return vaultFailure(err, path)
 			}
-			forgetAfterPasswd(cmd.Context(), d.Agent, secrets, path)
-			if err := printResult(d.Streams.Out, "Master password changed for vault at %s\n", path); err != nil {
+			forgetAfterPasswd(cmd.Context(), env, path)
+			if err := printResult(env.Streams.Out, "Master password changed for vault at %s\n", path); err != nil {
 				return err
 			}
 			if created != "" {
-				noteCreatedKeyFile(d.Streams.Err, created)
+				noteCreatedKeyFile(env.Streams.Err, created)
 			}
-			warnIfWeakMaster(d.Streams.Err, next)
+			warnIfWeakMaster(env.Streams.Err, next)
 			return nil
 		}),
 	}
@@ -107,13 +103,13 @@ func (o passwdOptions) keyFileFor(secrets *secretSource, current, next app.Maste
 // With --password-stdin or --no-agent the agent is left alone; a stale key it
 // still holds is forgotten on its next failed use. Failure is ignored, since
 // the key can no longer open the file anyway.
-func forgetAfterPasswd(ctx context.Context, agent Agent, secrets *secretSource, path string) {
-	if !secrets.agentAllowed() {
+func forgetAfterPasswd(ctx context.Context, env *commandEnv, path string) {
+	if !env.secrets.agentAllowed() {
 		return
 	}
 	index, err := agentPath(path)
 	if err != nil {
 		return
 	}
-	_ = agent.Forget(ctx, index)
+	_ = env.Agent.Forget(ctx, index)
 }

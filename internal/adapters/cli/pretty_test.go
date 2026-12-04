@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"nook/internal/adapters/cli"
 )
 
 // readableStyles spells out the colour codes so golden files stay readable:
@@ -77,6 +75,34 @@ func TestPrettyGetIsACard(t *testing.T) {
 	}
 }
 
+// The card's Expires row says how far off the date is, coloured by urgency;
+// a distant date is green, where the table leaves it unstyled.
+func TestPrettyCardColoursTheExpiryByHowFarOffItIs(t *testing.T) {
+	t.Parallel()
+
+	path := vaultWithGithub(t) // expires 2027-01-31
+	for _, tt := range []struct {
+		name string
+		day  time.Time
+		want string
+	}{
+		{name: "far off", day: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC), want: "2027-01-31  <green>in 72 days</>"},
+		{name: "last day", day: time.Date(2027, 1, 31, 10, 0, 0, 0, time.UTC), want: "2027-01-31  <yellow>last day today</>"},
+		{name: "expired", day: time.Date(2027, 2, 3, 10, 0, 0, 0, time.UTC), want: "2027-01-31  <red>expired 3 days ago</>"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := prettyHarness(t, tt.day, masterPassword)
+
+			if code := h.run(t, "--vault", path, "get", "github"); code != 0 {
+				t.Fatalf("exit = %d (stderr %q)", code, h.stderr.String())
+			}
+			if want := "<dim>Expires</>   " + tt.want + "\n"; !strings.Contains(readableStyles(h.stdout.String()), want) {
+				t.Fatalf("stdout = %q, want the row %q", readableStyles(h.stdout.String()), want)
+			}
+		})
+	}
+}
+
 // Stored text can hold control characters (an imported file, say), which a
 // terminal would act on: the card shows them as U+FFFD, and notes keep
 // their line breaks, indented under the value column.
@@ -135,26 +161,5 @@ func TestPrettyLeavesScriptOutputAlone(t *testing.T) {
 	empty := prettyHarness(t, time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC), masterPassword)
 	if code := empty.run(t, "--vault", newVault(t), "list"); code != 0 || empty.stdout.Len() != 0 || empty.stderr.String() != "No entries.\n" {
 		t.Fatalf("empty list: exit %d, stdout %q, stderr %q", code, empty.stdout.String(), empty.stderr.String())
-	}
-}
-
-func TestPrettyOutputOnlyOnATerminalWithoutNoColor(t *testing.T) {
-	t.Parallel()
-
-	for _, tt := range []struct {
-		name     string
-		terminal bool
-		env      map[string]string
-		want     bool
-	}{
-		{name: "terminal", terminal: true, want: true},
-		{name: "pipe", terminal: false, want: false},
-		{name: "NO_COLOR", terminal: true, env: map[string]string{"NO_COLOR": "1"}, want: false},
-		{name: "empty NO_COLOR", terminal: true, env: map[string]string{"NO_COLOR": ""}, want: true},
-		{name: "dumb terminal", terminal: true, env: map[string]string{"TERM": "dumb"}, want: false},
-	} {
-		if got := cli.PrettyOutput(tt.terminal, mapEnv(tt.env)); got != tt.want {
-			t.Errorf("%s: PrettyOutput = %v, want %v", tt.name, got, tt.want)
-		}
 	}
 }

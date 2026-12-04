@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"nook/internal/adapters/cli/render"
 	"nook/internal/adapters/transfer"
 	"nook/internal/app"
 	"nook/internal/domain"
@@ -38,7 +39,7 @@ func (o importOptions) policy() (app.DuplicatePolicy, error) {
 	return 0, fmt.Errorf("--%s must be rename, skip or fail", flagOnDuplicate)
 }
 
-func newImportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
+func newImportCommand(env *commandEnv) *cobra.Command {
 	var opts importOptions
 	cmd := &cobra.Command{
 		Use:   "import <file.csv>",
@@ -49,11 +50,12 @@ func newImportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			"Nothing is saved unless every row is valid.",
 		Args: cobra.ExactArgs(1),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
+			file := args[0]
 			policy, err := opts.policy()
 			if err != nil {
 				return usageError{err: err}
 			}
-			records, report, err := readImport(d, args[0])
+			records, report, err := readImport(env.OpenImport, file)
 			if err != nil {
 				return err
 			}
@@ -62,28 +64,24 @@ func newImportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 				return err
 			}
 			defer wipeItems(items)
-			path, err := locator.resolve()
+			sess, path, err := env.unlockVault(cmd.Context())
 			if err != nil {
 				return err
 			}
-			sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
-			if err != nil {
-				return err
-			}
-			defer wipe()
+			defer sess.Wipe()
 			plan, err := sess.PlanImport(items, policy)
 			if err != nil {
-				return entryFailureFromImport(err, path)
+				return importPlanFailure(err, path)
 			}
 			if !opts.dryRun {
 				if err := sess.Import(cmd.Context(), plan); err != nil {
 					return vaultFailure(err, path)
 				}
 			}
-			if err := printImport(d.Streams.Out, plan, path, opts.dryRun); err != nil {
+			if err := printImport(env.Streams.Out, plan, path, opts.dryRun); err != nil {
 				return err
 			}
-			noteImport(d.Streams.Err, report, args[0])
+			noteImport(env.Streams.Err, report, file)
 			return nil
 		}),
 	}
@@ -95,8 +93,8 @@ func newImportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 
 // readImport parses the file before any prompt, so a wrong path or a broken
 // file fails before the user types the master password.
-func readImport(d Deps, file string) ([]transfer.Record, transfer.Report, error) {
-	f, err := d.OpenImport(file)
+func readImport(open func(path string) (io.ReadCloser, error), file string) ([]transfer.Record, transfer.Report, error) {
+	f, err := open(file)
 	if err != nil {
 		return nil, transfer.Report{}, runError{err: fmt.Errorf("open %s: %w", file, err)}
 	}
@@ -151,9 +149,17 @@ func draftOf(r transfer.Record) (app.EntryDraft, error) {
 	return app.EntryDraft{Name: name, Kind: kind, Username: r.Username, Password: pw, URL: r.URL, Notes: notes, ExpiresOn: expires}, nil
 }
 
-// entryFailureFromImport keeps PlanImport's row prefix; a clash under
+// wipeItems wipes every import item's secrets.
+func wipeItems(items []app.ImportItem) {
+	for _, it := range items {
+		it.Draft.Password.Wipe()
+		it.Draft.Notes.Wipe()
+	}
+}
+
+// importPlanFailure keeps PlanImport's row prefix; a clash under
 // --on-duplicate fail is a runtime failure, an invalid row a usage error.
-func entryFailureFromImport(err error, path string) error {
+func importPlanFailure(err error, path string) error {
 	if errors.Is(err, domain.ErrDuplicate) {
 		return err
 	}
@@ -166,7 +172,7 @@ func printImport(w io.Writer, plan app.ImportPlan, path string, dryRun bool) err
 	if dryRun {
 		verb = "Would import"
 	}
-	fmt.Fprintf(&b, "%s %d %s into %s", verb, len(plan.Add), plural(len(plan.Add), "entry", "entries"), path)
+	fmt.Fprintf(&b, "%s %s into %s", verb, render.Count(len(plan.Add), "entry", "entries"), path)
 	var extra []string
 	if n := len(plan.Present); n > 0 {
 		extra = append(extra, fmt.Sprintf("%d already present", n))
@@ -195,28 +201,18 @@ func noteImport(w io.Writer, r transfer.Report, file string) {
 		for i, n := range r.NoPassword {
 			rows[i] = strconv.Itoa(n)
 		}
-		fmt.Fprintf(w, "%s: note: skipped %s without a password: %s\n", programName,
-			plural(len(rows), "row", "rows"), strings.Join(rows, ", "))
+		notef(w, "skipped %s without a password: %s", render.Plural(len(rows), "row", "rows"), strings.Join(rows, ", "))
 	}
 	if len(r.Ignored) > 0 {
-		fmt.Fprintf(w, "%s: note: ignored %s: %s\n", programName,
-			plural(len(r.Ignored), "column", "columns"), strings.Join(r.Ignored, ", "))
+		notef(w, "ignored %s: %s", render.Plural(len(r.Ignored), "column", "columns"), strings.Join(r.Ignored, ", "))
 	}
 	if r.TOTPInNotes > 0 {
-		fmt.Fprintf(w, "%s: note: kept %d one-time-password %s in the notes\n", programName,
-			r.TOTPInNotes, plural(r.TOTPInNotes, "secret", "secrets"))
+		notef(w, "kept %s in the notes", render.Count(r.TOTPInNotes, "one-time-password secret", "one-time-password secrets"))
 	}
-	fmt.Fprintf(w, "%s: warning: %s holds your passwords in plain text; delete it when you are done\n", programName, file)
+	warnPlaintextFile(w, file)
 }
 
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
-}
-
-func newExportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
+func newExportCommand(env *commandEnv) *cobra.Command {
 	return &cobra.Command{
 		Use:   "export <file.csv>",
 		Short: "Export every entry, passwords included, to a new owner-only CSV file",
@@ -225,42 +221,39 @@ func newExportCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobr
 			"The file is plain text: import it elsewhere, then delete it.",
 		Args: cobra.ExactArgs(1),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
-			path, err := locator.resolve()
+			file := args[0]
+			path, err := env.vaultPath()
 			if err != nil {
 				return err
 			}
 			// Like passwd: a bulk plaintext copy needs the master password, so
 			// holding the agent's key is not enough.
-			mp, err := secrets.master()
+			sess, mp, err := env.openWithMasterPassword(cmd.Context(), path)
 			if err != nil {
 				return err
 			}
-			defer mp.Wipe()
-			sess, err := vaultService(d, path).Open(cmd.Context(), app.MasterCredential(mp))
-			if err != nil {
-				return vaultFailure(err, path)
-			}
+			mp.Wipe()
 			defer sess.Wipe()
 			entries := sess.List(app.ListFilter{})
-			var buf bytes.Buffer
-			defer func() { clear(buf.Bytes()[:buf.Cap()]) }()
+			var csv bytes.Buffer
+			defer func() { clear(csv.Bytes()[:csv.Cap()]) }()
 			records, err := exportRecords(sess, entries)
 			if err != nil {
 				return vaultFailure(err, path)
 			}
-			if err := transfer.WriteCSV(&buf, records); err != nil {
+			if err := transfer.WriteCSV(&csv, records); err != nil {
 				return fmt.Errorf("encode export: %w", err)
 			}
-			if err := d.WritePrivate(args[0], buf.Bytes()); err != nil {
+			if err := env.WritePrivate(file, csv.Bytes()); err != nil {
 				if errors.Is(err, fs.ErrExist) {
-					return fmt.Errorf("%s already exists; export never overwrites a file", args[0])
+					return fmt.Errorf("%s already exists; export never overwrites a file", file)
 				}
 				return err
 			}
-			if err := printResult(d.Streams.Out, "Exported %d %s to %s\n", len(entries), plural(len(entries), "entry", "entries"), args[0]); err != nil {
+			if err := printResult(env.Streams.Out, "Exported %s to %s\n", render.Count(len(entries), "entry", "entries"), file); err != nil {
 				return err
 			}
-			fmt.Fprintf(d.Streams.Err, "%s: warning: %s holds your passwords in plain text; delete it when you are done\n", programName, args[0])
+			warnPlaintextFile(env.Streams.Err, file)
 			return nil
 		}),
 	}
@@ -290,10 +283,6 @@ func exportRecords(sess *app.Session, entries []domain.Entry) ([]transfer.Record
 	return records, nil
 }
 
-// wipeItems wipes every import item's secrets.
-func wipeItems(items []app.ImportItem) {
-	for _, it := range items {
-		it.Draft.Password.Wipe()
-		it.Draft.Notes.Wipe()
-	}
+func warnPlaintextFile(w io.Writer, file string) {
+	warnf(w, "%s holds your passwords in plain text; delete it when you are done", file)
 }

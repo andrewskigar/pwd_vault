@@ -1,4 +1,4 @@
-package cli
+package signals
 
 import (
 	"fmt"
@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// watchTermination is the signal path behind the raw-mode terminal prompt, so
+// Watch is the signal path behind the raw-mode terminal prompt, so
 // it is tested directly with a fake channel, cleanup and exit; the TTY wrapper
 // is verified by hand.
 
@@ -49,7 +49,7 @@ type fakeSignal struct{}
 func (fakeSignal) String() string { return "fake" }
 func (fakeSignal) Signal()        {}
 
-func TestWatchTerminationCleansUpThenExits(t *testing.T) {
+func TestWatchCleansUpThenExits(t *testing.T) {
 	tests := []struct {
 		name string
 		sig  os.Signal
@@ -63,7 +63,7 @@ func TestWatchTerminationCleansUpThenExits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			log := newEventLog()
 			sigs := make(chan os.Signal, 1)
-			stop := watchTermination(sigs, log.cleanup, log.exit)
+			stop := Watch(sigs, log.cleanup, log.exit)
 
 			sigs <- tt.sig
 
@@ -80,11 +80,11 @@ func TestWatchTerminationCleansUpThenExits(t *testing.T) {
 	}
 }
 
-func TestWatchTerminationIgnoresSignalsAfterStop(t *testing.T) {
+func TestWatchIgnoresSignalsAfterStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		log := newEventLog()
 		sigs := make(chan os.Signal, 1)
-		stop := watchTermination(sigs, log.cleanup, log.exit)
+		stop := Watch(sigs, log.cleanup, log.exit)
 
 		stop()
 		sigs <- syscall.SIGTERM
@@ -100,7 +100,7 @@ func TestWatchTerminationIgnoresSignalsAfterStop(t *testing.T) {
 	})
 }
 
-func TestSignalExitCode(t *testing.T) {
+func TestExitCode(t *testing.T) {
 	tests := []struct {
 		name string
 		sig  os.Signal
@@ -114,8 +114,8 @@ func TestSignalExitCode(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := signalExitCode(tt.sig); got != tt.want {
-				t.Fatalf("signalExitCode(%v) = %d, want %d", tt.sig, got, tt.want)
+			if got := ExitCode(tt.sig); got != tt.want {
+				t.Fatalf("ExitCode(%v) = %d, want %d", tt.sig, got, tt.want)
 			}
 		})
 	}

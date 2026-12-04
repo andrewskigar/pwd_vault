@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"nook/internal/adapters/cli/render"
 	"nook/internal/domain"
 )
 
@@ -23,7 +24,7 @@ const (
 
 // uncopyable is the error for a value the clipboard would not hold byte for
 // byte. A mangled copy would read back as "changed" and so never be cleared.
-func uncopyable(what entryField) error {
+func uncopyable(what render.Field) error {
 	return fmt.Errorf("this %s cannot be copied safely (it contains a NUL byte or invalid UTF-8); use --field %s without --copy", what, what)
 }
 
@@ -37,15 +38,15 @@ func uncopyable(what entryField) error {
 // or an error.
 type clipboardCopy struct {
 	clipboard Clipboard
-	// show writes the masked block: entryWriter.
-	show   func(io.Writer, domain.Entry, revealed, bool) error
+	// view writes the masked block.
+	view   render.View
 	after  func(d time.Duration) <-chan time.Time
 	out    io.Writer
 	errOut io.Writer
 }
 
-func newClipboardCopy(d Deps) clipboardCopy {
-	return clipboardCopy{show: entryWriter(d), clipboard: d.Clipboard, after: d.After, out: d.Streams.Out, errOut: d.Streams.Err}
+func newClipboardCopy(env *commandEnv) clipboardCopy {
+	return clipboardCopy{view: env.view(), clipboard: env.Clipboard, after: env.After, out: env.Streams.Out, errOut: env.Streams.Err}
 }
 
 // run copies e's password, or field when it is set, and blocks for
@@ -54,11 +55,11 @@ func newClipboardCopy(d Deps) clipboardCopy {
 // code; a clear failure wins over both, because the value is still on the
 // clipboard. An empty field is refused: copying "" would only clear the
 // clipboard.
-func (c clipboardCopy) run(ctx context.Context, e domain.Entry, r revealed, field entryField, clearAfter time.Duration) error {
-	what := cmp.Or(field, fieldPassword)
+func (c clipboardCopy) run(ctx context.Context, e domain.Entry, r render.Revealed, field render.Field, clearAfter time.Duration) error {
+	what := cmp.Or(field, render.FieldPassword)
 	// The clipboard takes text: this string, which cannot be wiped, is the one
 	// copy of the value made for it (a residual SECURITY.md lists).
-	pw := string(what.bytes(e, r))
+	pw := string(what.Bytes(e, r))
 	if pw == "" {
 		return fmt.Errorf("entry %q has no %s to copy", e.Name().String(), what)
 	}
@@ -83,16 +84,16 @@ func (c clipboardCopy) run(ctx context.Context, e domain.Entry, r revealed, fiel
 // screen) and the notice, then blocks until clearAfter passes or ctx is done.
 // A cancellation that came during Set, or a failed stdout write, returns at
 // once so the clipboard is cleared now.
-func (c clipboardCopy) showAndWait(ctx context.Context, e domain.Entry, r revealed, field entryField, clearAfter time.Duration) error {
+func (c clipboardCopy) showAndWait(ctx context.Context, e domain.Entry, r render.Revealed, field render.Field, clearAfter time.Duration) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if field == "" {
-		if err := c.show(c.out, e, r, false); err != nil {
+		if err := c.view.Entry(c.out, e, r, false); err != nil {
 			return fmt.Errorf("write entry: %w", err)
 		}
 	}
-	fmt.Fprintf(c.errOut, "%s copied to the clipboard; it will be cleared in %s (Ctrl+C clears it now)\n", cmp.Or(field, fieldPassword).label(), clearAfter)
+	fmt.Fprintf(c.errOut, "%s copied to the clipboard; it will be cleared in %s (Ctrl+C clears it now)\n", cmp.Or(field, render.FieldPassword).Label(), clearAfter)
 	select {
 	case <-c.after(clearAfter):
 		return nil
@@ -112,7 +113,7 @@ func (c clipboardCopy) clearIfOurs(ctx context.Context, pw string) error {
 	got, err := c.clipboard.Get(ctx)
 	switch {
 	case err != nil:
-		fmt.Fprintf(c.errOut, "%s: warning: could not read the clipboard back (%v); clearing it anyway\n", programName, err)
+		warnf(c.errOut, "could not read the clipboard back (%v); clearing it anyway", err)
 	case !sameText(got, pw):
 		fmt.Fprintln(c.errOut, "The clipboard changed since the copy, so it was not cleared.")
 		return nil
@@ -141,15 +142,4 @@ func sameText(got, want string) bool {
 	defer clear(g)
 	defer clear(w)
 	return subtle.ConstantTimeCompare(g, w) == 1
-}
-
-// label is f as the start of a sentence: Password, Username, URL, Notes.
-func (f entryField) label() string {
-	switch f {
-	case fieldURL:
-		return "URL"
-	case fieldTOTP:
-		return "TOTP code"
-	}
-	return strings.ToUpper(string(f[:1])) + string(f[1:])
 }

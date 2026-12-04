@@ -8,61 +8,48 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-
-	"nook/internal/domain"
 )
 
 var errDeleteAborted = errors.New("deletion aborted")
 
-type deleteOptions struct {
-	yes bool
-}
-
-func newDeleteCommand(d Deps, locator vaultLocator, secrets *secretSource) *cobra.Command {
-	var opts deleteOptions
+func newDeleteCommand(env *commandEnv) *cobra.Command {
+	var skipConfirmation bool
 	cmd := &cobra.Command{
 		Use:   "delete <name>",
 		Short: "Delete an entry after a y/N confirmation, or at once with --yes",
 		Args:  cobra.ExactArgs(1),
 		RunE: action(func(cmd *cobra.Command, args []string) error {
-			name, err := domain.NewName(args[0])
-			if err != nil {
-				return usageError{err: err}
-			}
-			path, err := locator.resolve()
+			name, err := parseNameArg(args[0])
 			if err != nil {
 				return err
 			}
-			return runDelete(cmd, d, secrets, path, name, opts)
+			// Unlocking and finding the entry first means a wrong password or
+			// a typo in the name fails before the user is asked to confirm
+			// anything. One session serves the whole command: one Load, and
+			// one Save if confirmed.
+			sess, path, err := env.unlockVault(cmd.Context())
+			if err != nil {
+				return err
+			}
+			defer sess.Wipe()
+			e, err := findEntry(sess, path, name)
+			if err != nil {
+				return err
+			}
+			stored := e.Name().String()
+			if !skipConfirmation {
+				if err := confirmDeletion(cmd.Context(), env.Streams.Err, env.secrets, stored); err != nil {
+					return err
+				}
+			}
+			if err := sess.Delete(cmd.Context(), name); err != nil {
+				return entryFailure(err, path, name)
+			}
+			return printResult(env.Streams.Out, "Deleted %q\n", stored)
 		}),
 	}
-	cmd.Flags().BoolVar(&opts.yes, "yes", false, "delete without asking for confirmation")
+	cmd.Flags().BoolVar(&skipConfirmation, "yes", false, "delete without asking for confirmation")
 	return cmd
-}
-
-func runDelete(cmd *cobra.Command, d Deps, secrets *secretSource, path string, name domain.Name, opts deleteOptions) error {
-	// Unlocking and finding the entry first means a wrong password or a typo
-	// in the name fails before the user is asked to confirm anything. One
-	// session serves the whole command: one Load, and one Save if confirmed.
-	sess, wipe, err := openVault(cmd.Context(), d, path, secrets)
-	if err != nil {
-		return err
-	}
-	defer wipe()
-	e, err := findEntry(sess, path, name)
-	if err != nil {
-		return err
-	}
-	stored := e.Name().String()
-	if !opts.yes {
-		if err := confirmDeletion(cmd.Context(), d.Streams.Err, secrets, stored); err != nil {
-			return err
-		}
-	}
-	if err := sess.Delete(cmd.Context(), name); err != nil {
-		return entryFailure(err, path, name)
-	}
-	return printResult(d.Streams.Out, "Deleted %q\n", stored)
 }
 
 // confirmDeletion asks on stderr, so stdout stays clean for scripts, and

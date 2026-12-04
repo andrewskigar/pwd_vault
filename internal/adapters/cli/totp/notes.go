@@ -1,4 +1,6 @@
-package cli
+// Package totp finds a time-based one-time password secret in an entry's
+// notes, where users and import keep it, and turns it into the current code.
+package totp
 
 import (
 	"bytes"
@@ -13,15 +15,15 @@ import (
 	"nook/internal/otp"
 )
 
-// errNoTOTP means the notes hold no one-time password secret.
-var errNoTOTP = errors.New("no TOTP secret in the notes")
+// ErrNoSecret means the notes hold no one-time password secret.
+var ErrNoSecret = errors.New("no TOTP secret in the notes")
 
-// findTOTP looks through notes, line by line, for a one-time password secret:
+// findKey looks through notes, line by line, for a one-time password secret:
 // an otpauth://totp/ URI on its own line, or a line "TOTP: <URI or base32
 // secret>" (any case), which is how import keeps them. The first such line
-// wins. errNoTOTP when there is none; a found but unusable secret is an
+// wins. ErrNoSecret when there is none; a found but unusable secret is an
 // error naming why. The caller wipes the returned key's Secret.
-func findTOTP(notes []byte) (otp.Key, error) {
+func findKey(notes []byte) (otp.Key, error) {
 	for line := range bytes.Lines(notes) {
 		line = bytes.TrimSpace(line)
 		if hasPrefixFold(line, "otpauth://") {
@@ -39,7 +41,7 @@ func findTOTP(notes []byte) (otp.Key, error) {
 			return otp.Key{Secret: secret, Digits: otp.DefaultDigits, Period: otp.DefaultPeriod}, nil
 		}
 	}
-	return otp.Key{}, errNoTOTP
+	return otp.Key{}, ErrNoSecret
 }
 
 func hasPrefixFold(b []byte, prefix string) bool {
@@ -105,10 +107,10 @@ func decodeBase32(s string) ([]byte, error) {
 	return b, nil
 }
 
-// totpCode is the current code for the secret in notes, with how long it
+// CodeFromNotes is the current code for the secret in notes, with how long it
 // stays valid.
-func totpCode(notes []byte, now time.Time) (code string, left time.Duration, err error) {
-	k, err := findTOTP(notes)
+func CodeFromNotes(notes []byte, now time.Time) (code string, left time.Duration, err error) {
+	k, err := findKey(notes)
 	if err != nil {
 		return "", 0, err
 	}

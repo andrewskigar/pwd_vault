@@ -1,4 +1,4 @@
-package cli
+package terminal
 
 import (
 	"bytes"
@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+
+	"nook/internal/adapters/cli"
 )
 
 // readSecretLine is the byte loop behind the raw-mode terminal prompt, so it
@@ -69,8 +71,8 @@ func TestReadSecretLineInterruptWipesTheBuffer(t *testing.T) {
 
 	got, err := readSecretLine(strings.NewReader("ab\x03cd\r"), buf)
 
-	if !errors.Is(err, ErrInterrupted) {
-		t.Fatalf("readSecretLine error = %v, want ErrInterrupted", err)
+	if !errors.Is(err, cli.ErrInterrupted) {
+		t.Fatalf("readSecretLine error = %v, want cli.ErrInterrupted", err)
 	}
 	if got != nil {
 		t.Fatalf("readSecretLine returned %q with the interrupt, want nil", got)

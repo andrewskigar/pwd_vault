@@ -167,9 +167,9 @@ jobs:
           - { pkg: ./internal/adapters/agent, target: FuzzReadFrame }
           - { pkg: ./internal/adapters/agent, target: FuzzDecodeRequest }
           - { pkg: ./internal/adapters/agent, target: FuzzDecodeAnswer }
-          - { pkg: ./internal/adapters/cli, target: FuzzReadSecretLine }
+          - { pkg: ./internal/adapters/cli/terminal, target: FuzzReadSecretLine }
           - { pkg: ./internal/adapters/cli, target: FuzzShellQuote }
-          - { pkg: ./internal/adapters/cli, target: FuzzFindTOTP }
+          - { pkg: ./internal/adapters/cli/totp, target: FuzzFindTOTP }
           - { pkg: ./internal/adapters/transfer, target: FuzzReadCSV }
     steps:
       - uses: actions/checkout@v5

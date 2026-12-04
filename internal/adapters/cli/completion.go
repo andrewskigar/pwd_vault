@@ -18,13 +18,13 @@ var errNoPromptInCompletion = errors.New("completion never prompts")
 // vault the agent holds the key of. Without a usable key (locked, no agent,
 // --no-agent, --password-stdin) it offers nothing rather than prompt. Names
 // are matched by prefix, ignoring case.
-func entryNameCompletion(d Deps, locator vaultLocator, secrets *secretSource) cobra.CompletionFunc {
+func entryNameCompletion(env *commandEnv) cobra.CompletionFunc {
 	return func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
 		const directive = cobra.ShellCompDirectiveNoFileComp
-		if len(args) != 0 || !secrets.agentAllowed() {
+		if len(args) != 0 || !env.secrets.agentAllowed() {
 			return nil, directive
 		}
-		path, err := locator.resolve()
+		path, err := env.vaultPath()
 		if err != nil {
 			return nil, directive
 		}
@@ -33,8 +33,8 @@ func entryNameCompletion(d Deps, locator vaultLocator, secrets *secretSource) co
 			return nil, directive
 		}
 		// No exposure warning here: stderr would land in the user's prompt.
-		svc := app.NewService(d.NewStore(path), d.Clock)
-		sess, err := svc.Unlock(cmd.Context(), d.Agent, index, func() (app.MasterPassword, error) {
+		svc := app.NewService(env.NewStore(path), env.Clock)
+		sess, err := svc.Unlock(cmd.Context(), env.Agent, index, func() (app.MasterPassword, error) {
 			return app.MasterPassword{}, errNoPromptInCompletion
 		})
 		if err != nil {

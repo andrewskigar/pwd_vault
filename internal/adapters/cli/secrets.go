@@ -41,14 +41,6 @@ const (
 	promptNotes           = "Notes: "
 )
 
-// rootOptions are the persistent flags shared by every vault command.
-type rootOptions struct {
-	vaultPath     string
-	passwordStdin bool
-	noAgent       bool
-	keyFile       string
-}
-
 // lineReader hands out stdin lines in order. One instance is shared by a whole
 // invocation, so later secrets read the lines after the master password.
 type lineReader struct {

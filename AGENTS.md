@@ -55,8 +55,9 @@ go run ./scripts/linkcheck README.md SECURITY.md CONTEXT.md CHANGELOG.md AGENTS.
   `TestCommandsOpenOnlyTheSecretsTheyPrint` pins this; add every new command
   or mode to it.
 - **Plain output is a contract.** Piped output, `--json` and `--field` are
-  what scripts parse, pinned by goldens. Styling lives only in
-  `internal/adapters/cli/pretty.go`, behind `Deps.Pretty`.
+  what scripts parse, pinned by goldens. All formatting lives in
+  `internal/adapters/cli/render`; styling only in its `Pretty` view, chosen
+  by `Deps.Pretty`.
 - **Uniform unlock error.** A wrong password, a wrong key file, a stale key
   and a tampered file all return `app.ErrUnlock`; keep new failure paths
   from becoming an oracle.

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"nook/internal/adapters/cli"
+	"nook/internal/adapters/cli/signals"
 	"nook/internal/adapters/encfile"
 	"nook/internal/app"
 	"nook/internal/domain"
@@ -355,9 +356,9 @@ func TestATerminationSignalDuringTheCountdownClearsAtOnce(t *testing.T) {
 		cause error
 		want  int
 	}{
-		{name: "SIGTERM", cause: cli.SignalError{Signal: syscall.SIGTERM}, want: 143},
-		{name: "SIGHUP", cause: cli.SignalError{Signal: syscall.SIGHUP}, want: 129},
-		{name: "SIGINT", cause: cli.SignalError{Signal: os.Interrupt}, want: 130},
+		{name: "SIGTERM", cause: signals.Received{Signal: syscall.SIGTERM}, want: 143},
+		{name: "SIGHUP", cause: signals.Received{Signal: syscall.SIGHUP}, want: 129},
+		{name: "SIGINT", cause: signals.Received{Signal: os.Interrupt}, want: 130},
 		{name: "plain cancel", cause: nil, want: 130},
 	}
 	path := vaultWithGithub(t)
@@ -435,7 +436,7 @@ func TestCopyNeverTouchesTheClipboardBeforeTheEntryIsInHand(t *testing.T) {
 		h := newCopyHarness(t, masterPassword)
 		ctx, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
-		h.hookLoad(func(*domain.Vault) { cancel(cli.SignalError{Signal: os.Interrupt}) })
+		h.hookLoad(func(*domain.Vault) { cancel(signals.Received{Signal: os.Interrupt}) })
 
 		code := h.runCtx(ctx, "--vault", path, "get", "github", "--copy")
 
@@ -490,7 +491,7 @@ func TestCopyFailureToClearExitsOne(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
 		h.after.never = true
-		h.after.hook = func() { cancel(cli.SignalError{Signal: syscall.SIGTERM}) }
+		h.after.hook = func() { cancel(signals.Received{Signal: syscall.SIGTERM}) }
 
 		code := h.runCtx(ctx, "--vault", path, "get", "github", "--copy")
 

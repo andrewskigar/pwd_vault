@@ -1,8 +1,10 @@
-package cli
+package terminal
 
 import (
 	"errors"
 	"io"
+
+	"nook/internal/adapters/cli"
 )
 
 // Bytes a raw-mode terminal sends for keys the secret reader acts on.
@@ -35,7 +37,7 @@ type secretLine struct {
 // readSecretLine reads one secret line from a raw-mode terminal, byte by byte
 // so nothing after the line end is consumed. It appends to buf[:0], and the
 // result may share buf's backing array. Enter (\r or \n) ends the line,
-// Ctrl+C returns ErrInterrupted, and Ctrl+D on an empty line or EOF with
+// Ctrl+C returns cli.ErrInterrupted, and Ctrl+D on an empty line or EOF with
 // nothing read returns io.EOF. On every error buf and any outgrown copy are
 // wiped.
 func readSecretLine(r io.Reader, buf []byte) ([]byte, error) {
@@ -70,7 +72,7 @@ func readSecretLine(r io.Reader, buf []byte) ([]byte, error) {
 func (l *secretLine) feed(c byte) (bool, error) {
 	switch c {
 	case keyInterrupt:
-		return false, ErrInterrupted
+		return false, cli.ErrInterrupted
 	case '\r', '\n':
 		return true, nil
 	}

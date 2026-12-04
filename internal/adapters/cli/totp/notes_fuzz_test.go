@@ -1,4 +1,4 @@
-package cli
+package totp
 
 import (
 	"bytes"
@@ -9,10 +9,10 @@ import (
 	"unicode"
 )
 
-// totpErrors are the only reasons findTOTP gives. They are fixed text, so an
+// totpErrors are the only reasons findKey gives. They are fixed text, so an
 // error can never carry a piece of the notes, the secret included.
 var totpErrors = []string{
-	errNoTOTP.Error(),
+	ErrNoSecret.Error(),
 	"invalid one-time password key: not a valid otpauth URI",
 	"invalid one-time password key: only time-based (otpauth://totp/) keys are supported",
 	"invalid one-time password key: digits must be a number",
@@ -25,7 +25,7 @@ var totpErrors = []string{
 	"invalid one-time password key: unknown algorithm",
 }
 
-// hasSecretLine is findTOTP's trigger written independently: a line that,
+// hasSecretLine is findKey's trigger written independently: a line that,
 // trimmed, starts with otpauth:// or totp: in any case.
 func hasSecretLine(notes []byte) bool {
 	for _, line := range strings.Split(string(notes), "\n") {
@@ -65,12 +65,12 @@ func FuzzFindTOTP(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, notes []byte) {
 		original := bytes.Clone(notes)
-		k, err := findTOTP(notes)
+		k, err := findKey(notes)
 
 		if !bytes.Equal(notes, original) {
-			t.Fatal("findTOTP changed the notes it was given")
+			t.Fatal("findKey changed the notes it was given")
 		}
-		again, errAgain := findTOTP(notes)
+		again, errAgain := findKey(notes)
 		if (err == nil) != (errAgain == nil) || (err != nil && err.Error() != errAgain.Error()) ||
 			!bytes.Equal(k.Secret, again.Secret) || k.Digits != again.Digits || k.Period != again.Period || k.Algorithm != again.Algorithm {
 			t.Fatalf("two calls disagree: %v / %v", err, errAgain)
@@ -88,8 +88,8 @@ func FuzzFindTOTP(f *testing.F) {
 			if !known {
 				t.Fatalf("unexpected error text %q", msg)
 			}
-			if errors.Is(err, errNoTOTP) == hasSecretLine(notes) {
-				t.Fatalf("errNoTOTP is %v, but a secret line is present: %v", errors.Is(err, errNoTOTP), hasSecretLine(notes))
+			if errors.Is(err, ErrNoSecret) == hasSecretLine(notes) {
+				t.Fatalf("ErrNoSecret is %v, but a secret line is present: %v", errors.Is(err, ErrNoSecret), hasSecretLine(notes))
 			}
 			return
 		}

@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"nook/internal/adapters/cli/render"
 	"nook/internal/passgen"
 )
 
@@ -88,7 +89,7 @@ func (o optionalGeneration) policy(fs *pflag.FlagSet) (passgen.Policy, bool, err
 	return p, true, nil
 }
 
-func newGenerateCommand(d Deps) *cobra.Command {
+func newGenerateCommand(env *commandEnv) *cobra.Command {
 	var flags generationFlags
 	cmd := &cobra.Command{
 		Use:   "generate",
@@ -99,41 +100,33 @@ func newGenerateCommand(d Deps) *cobra.Command {
 			if err != nil {
 				return usageError{err: err}
 			}
-			return runGenerate(d, policy)
+			return printGenerated(env.Streams, env.Random, policy)
 		}),
 	}
 	flags.register(cmd.Flags())
 	return cmd
 }
 
-func runGenerate(d Deps, policy passgen.Policy) error {
-	pw, err := passgen.New(d.Random).Generate(policy)
+func printGenerated(s Streams, random io.Reader, policy passgen.Policy) error {
+	pw, err := passgen.New(random).Generate(policy)
 	if err != nil {
 		return err
 	}
 	defer pw.Wipe()
-	// Written from its buffer, then the newline: the password is never a
-	// string, nor copied into a longer buffer nobody wipes.
-	if _, err := d.Streams.Out.Write(pw.Bytes()); err != nil {
+	if err := render.WriteLine(s.Out, pw.Bytes()); err != nil {
 		return fmt.Errorf("write password: %w", err)
 	}
-	if _, err := io.WriteString(d.Streams.Out, "\n"); err != nil {
-		return fmt.Errorf("write password: %w", err)
-	}
-	warnIfWeak(d.Streams.Err, policy)
+	warnIfWeak(s.Err, policy)
 	return nil
 }
 
-// warnIfWeak flags a short but accepted length on stderr; a failed write of a
-// warning is not worth failing a command that already succeeded.
+// warnIfWeak flags a short but accepted length on stderr.
 func warnIfWeak(w io.Writer, policy passgen.Policy) {
 	switch {
 	case !policy.IsWeak():
 	case policy.Words() > 0:
-		fmt.Fprintf(w, "%s: warning: a %d-word passphrase is weak; use at least %d words\n",
-			programName, policy.Words(), passgen.WeakBelowWords)
+		warnf(w, "a %d-word passphrase is weak; use at least %d words", policy.Words(), passgen.WeakBelowWords)
 	default:
-		fmt.Fprintf(w, "%s: warning: a %d-character password is weak; use at least %d\n",
-			programName, policy.Length(), passgen.WeakBelow)
+		warnf(w, "a %d-character password is weak; use at least %d", policy.Length(), passgen.WeakBelow)
 	}
 }

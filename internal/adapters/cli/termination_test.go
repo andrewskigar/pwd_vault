@@ -2,14 +2,12 @@ package cli_test
 
 import (
 	"context"
-	"errors"
 	"os"
-	"runtime"
-	"slices"
 	"syscall"
 	"testing"
 
 	"nook/internal/adapters/cli"
+	"nook/internal/adapters/cli/signals"
 )
 
 func TestTerminationCauseSetsTheExitCode(t *testing.T) {
@@ -18,9 +16,9 @@ func TestTerminationCauseSetsTheExitCode(t *testing.T) {
 		cause error
 		want  int
 	}{
-		{name: "SIGTERM", cause: cli.SignalError{Signal: syscall.SIGTERM}, want: 143},
-		{name: "SIGHUP", cause: cli.SignalError{Signal: syscall.SIGHUP}, want: 129},
-		{name: "SIGINT", cause: cli.SignalError{Signal: os.Interrupt}, want: 130},
+		{name: "SIGTERM", cause: signals.Received{Signal: syscall.SIGTERM}, want: 143},
+		{name: "SIGHUP", cause: signals.Received{Signal: syscall.SIGHUP}, want: 129},
+		{name: "SIGINT", cause: signals.Received{Signal: os.Interrupt}, want: 130},
 		{name: "plain cancel", cause: nil, want: 130},
 	}
 	commands := []struct {
@@ -54,59 +52,5 @@ func TestTerminationCauseSetsTheExitCode(t *testing.T) {
 				assertUnchanged(t, path, before)
 			})
 		}
-	}
-}
-
-func TestSignalErrorNamesTheSignal(t *testing.T) {
-	err := cli.SignalError{Signal: syscall.SIGTERM}
-
-	if got, want := err.Error(), "received "+syscall.SIGTERM.String(); got != want {
-		t.Fatalf("Error() = %q, want %q", got, want)
-	}
-}
-
-func TestNotifyTerminationStopCancelsWithoutASignalCause(t *testing.T) {
-	ctx, stop := cli.NotifyTermination(t.Context())
-
-	stop()
-
-	select {
-	case <-ctx.Done():
-	default:
-		t.Fatal("ctx is not done after stop")
-	}
-	if _, ok := errors.AsType[cli.SignalError](context.Cause(ctx)); ok {
-		t.Fatalf("cause = %v, want no SignalError", context.Cause(ctx))
-	}
-	stop() // a second stop is harmless
-}
-
-func TestNotifyTerminationEndsWithItsParent(t *testing.T) {
-	parent, cancel := context.WithCancel(t.Context())
-	ctx, stop := cli.NotifyTermination(parent)
-	defer stop()
-
-	cancel()
-
-	<-ctx.Done()
-	if !errors.Is(context.Cause(ctx), context.Canceled) {
-		t.Fatalf("cause = %v, want context.Canceled", context.Cause(ctx))
-	}
-}
-
-func TestTerminationSignals(t *testing.T) {
-	got := cli.TerminationSignals()
-
-	want := []os.Signal{os.Interrupt, syscall.SIGTERM}
-	if runtime.GOOS != "windows" {
-		// Windows never delivers SIGHUP; console close arrives as SIGTERM.
-		want = append(want, syscall.SIGHUP)
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("TerminationSignals() = %v, want %v", got, want)
-	}
-	got[0] = syscall.SIGKILL
-	if again := cli.TerminationSignals(); !slices.Equal(again, want) {
-		t.Fatalf("after mutating a result, TerminationSignals() = %v, want %v", again, want)
 	}
 }

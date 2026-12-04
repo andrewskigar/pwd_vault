@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"io"
 
 	"nook/internal/app"
@@ -25,25 +24,8 @@ type warningStore struct {
 
 func (s warningStore) Load(ctx context.Context, c app.Credential) (domain.Vault, app.VaultKey, error) {
 	v, key, err := s.VaultStore.Load(ctx, c)
-	if err == nil {
-		warnIfExposed(s.warn, s.VaultStore, s.path)
+	if reporter, ok := s.VaultStore.(exposureReporter); err == nil && ok && reporter.Exposed() {
+		warnf(s.warn, "%s", exposureWarning(s.path))
 	}
 	return v, key, err
-}
-
-// vaultService is the service every command that unlocks the vault uses: the
-// store at path behind the exposure warning.
-func vaultService(d Deps, path string) *app.Service {
-	return app.NewService(warningStore{VaultStore: d.NewStore(path), warn: d.Streams.Err, path: path}, d.Clock)
-}
-
-// warnIfExposed prints the platform's exposure warning for path to w when
-// store implements exposureReporter and reports true. A failed write is
-// ignored, like warnIfWeak.
-func warnIfExposed(w io.Writer, store app.VaultStore, path string) {
-	reporter, ok := store.(exposureReporter)
-	if !ok || !reporter.Exposed() {
-		return
-	}
-	fmt.Fprintln(w, exposureWarning(path))
 }

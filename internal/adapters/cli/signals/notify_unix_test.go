@@ -1,6 +1,6 @@
 //go:build unix
 
-package cli_test
+package signals_test
 
 import (
 	"context"
@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"nook/internal/adapters/cli"
+	"nook/internal/adapters/cli/signals"
 )
 
 func TestNotifyTerminationCancelsOnSIGTERM(t *testing.T) {
-	ctx, stop := cli.NotifyTermination(t.Context())
+	ctx, stop := signals.NotifyTermination(t.Context())
 	defer stop()
 
 	// Exactly one signal: NotifyTermination releases its handler after the
@@ -28,7 +28,7 @@ func TestNotifyTerminationCancelsOnSIGTERM(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("ctx was not cancelled within 5s of SIGTERM")
 	}
-	if se, ok := errors.AsType[cli.SignalError](context.Cause(ctx)); !ok || se.Signal != syscall.SIGTERM {
-		t.Fatalf("cause = %v, want SignalError{SIGTERM}", context.Cause(ctx))
+	if se, ok := errors.AsType[signals.Received](context.Cause(ctx)); !ok || se.Signal != syscall.SIGTERM {
+		t.Fatalf("cause = %v, want Received{SIGTERM}", context.Cause(ctx))
 	}
 }

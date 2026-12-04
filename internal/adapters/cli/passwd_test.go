@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"nook/internal/adapters/cli"
+	"nook/internal/adapters/cli/signals"
 )
 
 // newMasterPassword is a 12+ character replacement, so no weak warning.
@@ -405,8 +406,8 @@ func TestPasswdTerminatedWhileTypingTheNewPasswordSavesNothing(t *testing.T) {
 		cause error
 		want  int
 	}{
-		{name: "SIGTERM", cause: cli.SignalError{Signal: syscall.SIGTERM}, want: 143},
-		{name: "SIGHUP", cause: cli.SignalError{Signal: syscall.SIGHUP}, want: 129},
+		{name: "SIGTERM", cause: signals.Received{Signal: syscall.SIGTERM}, want: 143},
+		{name: "SIGHUP", cause: signals.Received{Signal: syscall.SIGHUP}, want: 129},
 		{name: "plain cancel", cause: nil, want: 130},
 	}
 	for _, c := range causes {

@@ -82,7 +82,7 @@ func (s *secretSource) keyFileForNewVault(path string) (digest []byte, created b
 // noteCreatedKeyFile tells the user that the vault now depends on a file
 // they must not lose.
 func noteCreatedKeyFile(w io.Writer, path string) {
-	fmt.Fprintf(w, "%s: note: created key file %s; the vault cannot be opened without it, so keep a copy somewhere safe, apart from the vault\n", programName, path)
+	notef(w, "created key file %s; the vault cannot be opened without it, so keep a copy somewhere safe, apart from the vault", path)
 }
 
 // ReadKeyFile is Deps.ReadFile for main: the file's bytes, refusing one over

@@ -20,8 +20,9 @@ govulncheck ./...
   `internal/adapters/agent`), import files (`FuzzReadCSV` in
   `internal/adapters/transfer`), the raw-mode secret prompt, the shell quoting
   of the `view it with` hint and the TOTP secrets found in notes
-  (`FuzzReadSecretLine`, `FuzzShellQuote`, `FuzzFindTOTP` in
-  `internal/adapters/cli`). Their
+  (`FuzzReadSecretLine` in `internal/adapters/cli/terminal`, `FuzzShellQuote`
+  in `internal/adapters/cli`, `FuzzFindTOTP` in `internal/adapters/cli/totp`).
+  Their
   seeds run with `go test ./...`; explore with, for example,
   `go test -run '^$' -fuzz '^FuzzOpen$' -fuzztime 1m ./internal/adapters/encfile`.
   Commit any input it finds (under the package's `testdata/fuzz/`) with the
@@ -57,7 +58,11 @@ The code follows a hexagonal layout
 | `internal/app`              | core: use cases (unlock, add, update, rename, delete, import, master-password change, conflict replay), the `Credential` and `VaultKey` types, and the `VaultStore`, `KeyCache` and `Clock` ports |
 | `internal/passgen`          | core: password and passphrase generation from an injected randomness source (the 2048-word list is embedded) |
 | `internal/otp`              | core: one-time codes (TOTP, RFC 6238) from a parsed key, for `get --field totp` |
-| `internal/adapters/cli`     | driving adapter: the cobra command tree and exit codes |
+| `internal/adapters/cli`     | driving adapter: the cobra command tree (one file per command), the ports it consumes and exit codes |
+| `internal/adapters/cli/render` | how output looks: the plain block, table, JSON and `--field` values scripts parse, and the styled `Pretty` view for a terminal |
+| `internal/adapters/cli/terminal` | the raw-mode hidden prompt (implements `cli.Prompter`) and whether stdout gets pretty output |
+| `internal/adapters/cli/signals` | termination signals as context cancellation and shell exit codes |
+| `internal/adapters/cli/totp` | finds a TOTP secret in an entry's notes and computes the current code with `internal/otp` |
 | `internal/adapters/encfile` | driven adapter: the encrypted vault file (implements `app.VaultStore`) |
 | `internal/adapters/clipboard` | driven adapter: the system clipboard for `get --copy` (implements `cli.Clipboard`): Win32 on Windows, clipboard tools elsewhere |
 | `internal/adapters/agent`   | driven adapter: the unlock agent and its client (implements `cli.Agent`): a named pipe on Windows, a Unix socket on Linux, macOS and FreeBSD, a stub elsewhere |

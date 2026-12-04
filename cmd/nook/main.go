@@ -11,6 +11,8 @@ import (
 
 	"nook/internal/adapters/agent"
 	"nook/internal/adapters/cli"
+	"nook/internal/adapters/cli/signals"
+	"nook/internal/adapters/cli/terminal"
 	"nook/internal/adapters/clipboard"
 	"nook/internal/adapters/encfile"
 	"nook/internal/app"
@@ -35,13 +37,13 @@ func run() int {
 	// check between steps; a second one gets Go's default action. Hidden
 	// prompts read Ctrl+C as a byte in raw mode and handle SIGTERM and SIGHUP
 	// themselves, ending the process through os.Exit.
-	ctx, stop := cli.NotifyTermination(context.Background())
+	ctx, stop := signals.NotifyTermination(context.Background())
 	defer stop()
 
 	env := agent.Env{Executable: os.Executable, LookupEnv: os.LookupEnv, ConfigDir: os.UserConfigDir}
 	return cli.Execute(ctx, os.Args[1:], cli.Deps{
 		Streams:   cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
-		Prompter:  cli.NewTerminalPrompter(os.Stdin, os.Stderr, os.Exit),
+		Prompter:  terminal.NewPrompter(os.Stdin, os.Stderr, os.Exit),
 		LookupEnv: os.LookupEnv,
 		ConfigDir: os.UserConfigDir,
 		NewStore: func(path string) app.VaultStore {
@@ -58,7 +60,7 @@ func run() int {
 		ServeAgent:   func(ctx context.Context) error { return agent.Serve(ctx, env) },
 		OpenImport:   func(path string) (io.ReadCloser, error) { return os.Open(path) },
 		WritePrivate: encfile.WritePrivateFile,
-		Pretty:       cli.StdoutIsPretty(os.Stdout, os.LookupEnv),
+		Pretty:       terminal.StdoutIsPretty(os.Stdout, os.LookupEnv),
 		ReadFile:     cli.ReadKeyFile,
 	})
 }
