@@ -75,7 +75,9 @@ code { overflow-wrap: anywhere; }
 
 /* Window: the one surface for anything shown inside the envelope or on
    paper: terminal output, the vault, install steps, logo specimens.
-   Parts: an optional .window-bar on top, a body, an optional .side panel. */
+   Parts: an optional .window-bar on top, a body, an optional .side panel.
+   Put a window inside a .wrap, never on the same element: its margin reset
+   would cancel the wrap's centring. */
 .window { margin: 0; background: var(--window); color: var(--ink); border: var(--rule-hair) solid var(--rule); border-radius: var(--radius-window); overflow: hidden; }
 .window-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s4); padding: var(--s2) var(--s5); border-bottom: var(--rule-hair) solid var(--rule); background: var(--wash); font-size: var(--size-small); color: var(--muted); }
 .window-body { padding: var(--s5); }
