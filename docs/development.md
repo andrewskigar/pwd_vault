@@ -77,6 +77,33 @@ outside the standard library, except `golang.org/x/text/unicode/norm` and
 ([ADR-0001](adr/0001-hexagonal-layout.md)). Terms are defined in
 [CONTEXT.md](../CONTEXT.md).
 
+## Website
+
+`site/` holds the project website: static HTML, CSS and SVG with no build
+step.
+
+| Path               | What it is |
+|--------------------|------------|
+| `site/index.html`  | the landing page |
+| `site/brand.html`  | the brand and design system: logo, colours, type, components, voice |
+| `site/css/tokens.css` | every colour (light and dark), type size, space and the security tint pattern |
+| `site/css/site.css` | shared layout and components |
+| `site/js/site.js`  | the theme button and copy buttons |
+| `site/img/`        | logo, mark, favicon and the tint tile as SVG files |
+
+- Preview it with `npx -y serve@14.2.4 site -l 4321` and open
+  `http://localhost:4321/`; `.claude/launch.json` runs the same server for the
+  Claude desktop app's browser pane.
+- Pages follow the system light or dark setting, and the header button
+  overrides it for the site. Change colours only in `tokens.css`, as a light
+  and dark pair.
+- Terminal output on the pages comes from running nook; capture it again when
+  the output it shows changes.
+- The pages workflow ([pages.yml](../.github/workflows/pages.yml)) publishes
+  `site/` to GitHub Pages when it changes on `main`. The repository's Pages
+  source must be set to GitHub Actions (Settings, Pages).
+- The fonts (Schibsted Grotesk and IBM Plex Mono) load from Google Fonts.
+
 ## Releasing
 
 1. Make sure `main` is green in CI and the [CHANGELOG](../CHANGELOG.md)
