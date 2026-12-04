@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 32" width="252" height="64">
   <title>nook</title>
-  <style>.a{fill:#2433a6}.c{fill:#d93a22}.w{stroke:#14163a}@media (prefers-color-scheme:dark){.a{fill:#9aa6ff}.c{fill:#ff6a4e}.w{stroke:#e9ecf8}}</style>
+  <style>.a{fill:#161616}.c{fill:#c2410c}.w{stroke:#161616}@media (prefers-color-scheme:dark){.a{fill:#ececec}.c{fill:#ff8a3d}.w{stroke:#ececec}}</style>
   <defs><clipPath id="base"><rect width="84" height="30"/></clipPath></defs>
   <path class="a" d="M4 30V14A12 12 0 0 1 28 14V30H23V15A7 7 0 0 0 9 15V30Z"/>
   <g class="c"><rect x="12.5" y="20" width="7" height="10"/></g>

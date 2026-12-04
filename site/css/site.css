@@ -1,7 +1,7 @@
 /* VOICE   work tool for careful people: plain, exact, a little dry
    IDEA    a security envelope: tint hides, a window shows what is printed
    PICTURE the envelope band, a tinted field with a terminal in its window
-   COLOUR  white paper, blue-black ink, envelope blue tint, vermilion seal
+   COLOUR  greys: white paper, near-black ink, grey tint; one orange accent
    TYPE    Schibsted Grotesk 800 for titles, 400 for text; IBM Plex Mono
    LAYOUT  title across the top, the envelope band full-bleed beneath it;
            on a phone: title, envelope, install, in that order */
@@ -10,9 +10,9 @@
 html { scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 var(--size-body)/1.55 var(--sans); font-size-adjust: from-font; overflow-x: clip; }
 img, svg { max-width: 100%; }
-a { color: var(--blue); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 2px solid var(--void); outline-offset: 3px; border-radius: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 h1, h2, h3 { margin: 0; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; font-weight: 800; }
 h1 { font-size: var(--size-display); }
 h2 { font-size: var(--size-title); }
@@ -22,7 +22,7 @@ code, kbd, pre { font-family: var(--mono); font-size: 0.92em; }
 code { overflow-wrap: anywhere; }
 .small { font-size: var(--size-small); color: var(--muted); }
 .vh:where(:not(:focus-within, :active)) { position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; border: 0 !important; white-space: nowrap !important; }
-.skip:focus-within, .skip:active { position: fixed; z-index: 10; top: var(--s2); left: var(--s2); padding: var(--s2) var(--s4); background: var(--paper); color: var(--blue); border: 2px solid var(--blue); border-radius: var(--radius-control); }
+.skip:focus-within, .skip:active { position: fixed; z-index: 10; top: var(--s2); left: var(--s2); padding: var(--s2) var(--s4); background: var(--paper); color: var(--accent); border: 2px solid var(--accent); border-radius: var(--radius-control); }
 
 /* Layout */
 .band { padding: clamp(40px, 6vw, var(--s9)) max(5vw, 16px); }
@@ -35,14 +35,14 @@ code { overflow-wrap: anywhere; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) max(5vw, 16px); border-bottom: var(--rule-hair) solid var(--rule); }
 .top nav { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); margin-left: auto; }
 .top nav a { color: var(--ink); text-decoration: none; padding-block: var(--s2); }
-.top nav a:hover { color: var(--blue); text-decoration: underline; }
+.top nav a:hover { color: var(--accent); text-decoration: underline; }
 .logo { display: inline-flex; color: var(--ink); }
 .logo svg { height: 28px; width: auto; }
 
 /* Theme button: shows the scheme in use, offers the other one. Which icon
    shows is decided in CSS from the same signals as color-scheme. */
 .theme { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--muted); border-radius: var(--radius-control); background: transparent; color: var(--ink); cursor: pointer; }
-.theme:hover { border-color: var(--blue); color: var(--blue); }
+.theme:hover { border-color: var(--accent); color: var(--accent); }
 .theme svg { width: 20px; height: 20px; }
 .theme .when-dark { display: none; }
 :root[data-theme="dark"]:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme .when-dark,
@@ -68,9 +68,9 @@ code { overflow-wrap: anywhere; }
 .perf { height: 0; border-top: 2px dashed var(--paper); opacity: 0.9; }
 
 /* Buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s5); border-radius: var(--radius-control); border: 2px solid var(--blue); font: 600 1rem/1 var(--sans); text-decoration: none; cursor: pointer; background: var(--blue); color: var(--on-blue); }
-.btn:hover { background: color-mix(in srgb, var(--blue) 86%, var(--ink)); text-decoration: none; }
-.btn.ghost { background: transparent; color: var(--blue); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s5); border-radius: var(--radius-control); border: 2px solid var(--accent); font: 600 1rem/1 var(--sans); text-decoration: none; cursor: pointer; background: var(--accent); color: var(--on-accent); }
+.btn:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); text-decoration: none; }
+.btn.ghost { background: transparent; color: var(--accent); }
 .btn.ghost:hover { background: var(--wash); }
 .btn:active { transform: translateY(1px); }
 
@@ -95,11 +95,10 @@ code { overflow-wrap: anywhere; }
 .k-card { color: var(--term-card); }
 .k-note { color: var(--term-note); }
 .k-other { color: var(--term-other); }
-.term .seal { color: var(--void-text); }
 
 /* Callouts */
-.note { border-left: var(--rule-heavy) solid var(--blue); padding: var(--s1) 0 var(--s1) var(--s4); }
-.note.limit { border-color: var(--void); }
+.note { border-left: var(--rule-heavy) solid var(--ink); padding: var(--s1) 0 var(--s1) var(--s4); }
+.note.limit { border-color: var(--accent); }
 
 /* Kind tags, as the CLI colours them */
 .kind { display: inline-block; font: 500 0.8125rem/1 var(--mono); padding: 4px 7px; border: 1px solid currentColor; border-radius: 3px; }

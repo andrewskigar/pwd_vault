@@ -22,24 +22,29 @@
 .ctas { display: flex; flex-wrap: wrap; gap: var(--s3); }
 .env { padding: 0 max(5vw, 16px) clamp(40px, 6vw, 88px); }
 .env .perf { margin-inline: calc(-1 * max(5vw, 16px)); margin-bottom: clamp(32px, 5vw, 72px); }
-.env .wrap { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: end; }
-.env .term pre { font-size: 0.875rem; }
-.label { background: var(--paper); padding: var(--s5); border-radius: 2px; display: grid; gap: var(--s3); }
-.label h2 { font-size: 1.375rem; letter-spacing: -0.01em; }
+/* The terminal and its caption are one window: the caption is its side panel. */
+.win { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); }
+.win figcaption { display: grid; align-content: start; gap: var(--s3); padding: var(--s5); border-left: var(--rule-hair) solid var(--rule); background: var(--wash); }
+.win h2 { font-size: 1.375rem; letter-spacing: -0.01em; }
+/* Install and trust: one panel on the tint, two columns that start together. */
+.panel { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); background: var(--paper); border-radius: 2px; }
+.panel > div { display: grid; align-content: start; gap: var(--s5); padding: clamp(24px, 4vw, 48px); }
+.panel > div + div { border-left: var(--rule-hair) solid var(--rule); }
+.panel h2 { font-size: var(--size-title); }
 .sec-head { display: grid; gap: var(--s3) var(--s8); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; padding-top: var(--s5); margin-bottom: var(--s7); }
 .sec-head p { color: var(--muted); }
 .route { list-style: none; margin: 0 0 var(--s8); padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); position: relative; }
-.route::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: var(--rule-heavy); background: var(--blue); }
+.route::before { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; height: var(--rule-heavy); background: var(--ink); }
 .route li { position: relative; padding-top: var(--s6); }
-.route li::before { content: ""; position: absolute; top: 0; left: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--paper); border: var(--rule-heavy) solid var(--blue); }
-.route li:last-child::before { background: var(--void); border-color: var(--void); border-radius: 2px; }
+.route li::before { content: ""; position: absolute; top: 0; left: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--paper); border: var(--rule-heavy) solid var(--ink); }
+.route li:last-child::before { background: var(--accent); border-color: var(--accent); border-radius: 2px; }
 .route h3 { margin-bottom: var(--s2); }
 .route p { font-size: 0.9375rem; color: var(--muted); }
 .demo { display: grid; gap: var(--s6); grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
 .cmds { display: grid; gap: var(--s2); }
 .cmds button { display: block; width: 100%; min-height: 44px; text-align: left; padding: var(--s3) var(--s4); border: 2px solid var(--muted); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: 500 0.9375rem var(--mono); cursor: pointer; }
-.cmds button:hover { border-color: var(--blue); }
-.cmds button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
+.cmds button:hover { border-color: var(--accent); }
+.cmds button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
 .why { min-height: 4.8em; margin-block: var(--s4); }
 .vault { padding: var(--s5); border-radius: 2px; }
 .vault-in { background: var(--paper); padding: var(--s4) var(--s5); border-radius: 2px; }
@@ -51,12 +56,12 @@
 .slot .small { display: block; margin-bottom: 3px; }
 .box { display: flex; align-items: center; min-height: 36px; padding: 0 var(--s2); border-radius: 3px; font: 500 0.8125rem var(--mono); overflow-wrap: anywhere; }
 .box.sealed { color: transparent; user-select: none; }
-.box.open { border: 2px solid var(--void); color: var(--ink); background: var(--paper); }
-.box.mem { border: 2px dashed var(--void); color: var(--void-text); background: var(--paper); font-family: var(--sans); }
+.box.open { border: 2px solid var(--accent); color: var(--ink); background: var(--paper); }
+.box.mem { border: 2px dashed var(--accent); color: var(--accent); background: var(--paper); font-family: var(--sans); }
 .box.none { border: 1px dashed var(--rule); color: var(--muted); font-family: var(--sans); }
 .index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 var(--s7); }
 .index div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--s4); padding-block: var(--s3); border-bottom: var(--rule-hair) solid var(--rule); }
-.index code { font-weight: 600; color: var(--blue); }
+.index code { font-weight: 600; color: var(--accent); }
 .nots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s6); }
 @media (max-width: 68.75em) { .nots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 37.5em) { .nots { grid-template-columns: minmax(0, 1fr); } }
@@ -64,11 +69,11 @@
 .limit-row { margin-top: var(--s7); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s6); align-items: center; }
 .split { display: grid; gap: var(--s6) var(--s8); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .close { color: var(--ink); }
-.close .label { padding: clamp(24px, 4vw, 48px); gap: var(--s5); }
 .close .cmd + .cmd { margin-top: var(--s2); }
 @media (forced-colors: active) { .cmds button[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: 2px; } }
 @media (max-width: 56.25em) {
-  .hero, .env .wrap, .sec-head, .demo, .split { grid-template-columns: minmax(0, 1fr); }
+  .hero, .win, .panel, .sec-head, .demo, .split { grid-template-columns: minmax(0, 1fr); }
+  .win figcaption, .panel > div + div { border-left: 0; border-top: var(--rule-hair) solid var(--rule); }
   .route { grid-template-columns: minmax(0, 1fr); gap: var(--s5); padding-left: var(--s6); }
   .route::before { left: 7px; right: auto; top: 8px; bottom: 8px; width: var(--rule-heavy); height: auto; }
   .route li { padding-top: 0; }
@@ -86,7 +91,7 @@
 <a class="skip vh" href="#content">Skip to main content</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs><clipPath id="wb"><rect width="84" height="30"/></clipPath></defs>
-  <symbol id="mark" viewBox="0 0 32 32"><path style="fill:var(--arch,var(--blue))" d="M4 30V14A12 12 0 0 1 28 14V30H23V15A7 7 0 0 0 9 15V30Z"/><rect style="fill:var(--cursor,var(--void))" x="12.5" y="20" width="7" height="10"/></symbol>
+  <symbol id="mark" viewBox="0 0 32 32"><path style="fill:var(--arch,var(--ink))" d="M4 30V14A12 12 0 0 1 28 14V30H23V15A7 7 0 0 0 9 15V30Z"/><rect style="fill:var(--cursor,var(--accent))" x="12.5" y="20" width="7" height="10"/></symbol>
   <symbol id="lockup" viewBox="0 0 126 32"><use href="#mark" width="32" height="32"/><g transform="translate(42 0)" fill="none" stroke-width="5" clip-path="url(#wb)" style="stroke:var(--word,currentColor)"><path d="M2.5 30V20.5A6.5 6.5 0 0 1 15.5 20.5V30"/><circle cx="30.25" cy="20.75" r="6.75"/><circle cx="51.75" cy="20.75" r="6.75"/><path d="M66.5 2V30M79 13.5 69 23.5M73 19.5 80.5 30"/></g></symbol>
 </svg>
 
@@ -112,7 +117,7 @@
 <section class="tint env">
   <div class="perf"></div>
   <div class="wrap">
-    <div class="term"><pre><span class="p">$ </span><span class="c">nook unlock</span>
+    <figure class="term win"><pre><span class="p">$ </span><span class="c">nook unlock</span>
 Master password:
 Unlocked vault at /home/alice/.config/nook/vault.db; it locks after 15m idle or 8h at most.
 <span class="p">$ </span><span class="c">nook list</span>
@@ -133,12 +138,13 @@ Unlocked vault at /home/alice/.config/nook/vault.db; it locks after 15m idle or 
 <span class="d">Updated</span>   <span class="d">2026-12-04 09:14 UTC</span>
 <span class="d">Expires</span>   2027-01-31  in 58 days
 Password copied to the clipboard; it will be cleared in 30s (Ctrl+C clears it now)
-Clipboard cleared.</pre></div>
-    <div class="label">
-      <h2>The window shows what nook prints</h2>
+Clipboard cleared.</pre>
+      <figcaption>
+        <h2>The window shows what nook prints</h2>
       <p>The password went to the clipboard and was never printed. After 30 seconds nook cleared the clipboard, because it still held that password.</p>
       <p class="small">Output as the terminal view draws it, from a sample vault on 4 December 2026.</p>
-    </div>
+      </figcaption>
+    </figure>
   </div>
 </section>
 
@@ -211,15 +217,15 @@ Clipboard cleared.</pre></div>
 
 <section class="tint env close" id="install">
   <div class="perf"></div>
-  <div class="wrap">
-    <div class="label">
-      <h2 style="font-size:var(--size-title)">Install nook</h2>
+  <div class="wrap panel">
+    <div>
+      <h2>Install nook</h2>
       <p>No version is tagged yet, so build it with Go. The toolchain <code>go.mod</code> names downloads by itself; on Windows the binary is <code>nook.exe</code>.</p>
       <div><div class="cmd"><pre id="c3">git clone https://github.com/andrewskigar/nook</pre><button type="button" command="--copy" commandfor="c3">Copy<span class="vh"> the clone command</span></button><span class="tip" role="status"></span></div><div class="cmd"><pre id="c4">cd nook &amp;&amp; go install ./cmd/nook</pre><button type="button" command="--copy" commandfor="c4">Copy<span class="vh"> the build command</span></button><span class="tip" role="status"></span></div></div>
       <p>Then <code>nook init</code> creates your vault. Release binaries, when they come, will be reproducible and carry signed build provenance you can check with <code>gh attestation verify</code>.</p>
       <div class="ctas"><a class="btn" href="https://github.com/andrewskigar/nook">Source on GitHub</a><a class="btn ghost" href="https://github.com/andrewskigar/nook/blob/main/docs/install.md">Install and build guide</a></div>
     </div>
-    <div class="label">
+    <div>
       <h2>Check before you trust it</h2>
       <p>Read <a href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md">SECURITY.md</a> for the model and its limits, and the <a href="https://github.com/andrewskigar/nook/tree/main/docs/adr">architecture decisions</a> for why it works this way.</p>
       <p class="small">Found a vulnerability? <a href="https://github.com/andrewskigar/nook/blob/main/SECURITY.md#reporting-a-vulnerability">Report it privately</a>.</p>
@@ -272,7 +278,7 @@ Clipboard cleared.</pre></div>
     if (!value) return `<div class="slot"><span class="small">${label}</span><div class="box none">no ${label}</div></div>`;
     if (state === "open") return `<div class="slot"><span class="small">${label}, printed</span><div class="box open">${esc(value)}</div></div>`;
     if (state === "mem") return `<div class="slot"><span class="small">${label}, opened</span><div class="box mem">compared, not printed</div></div>`;
-    return `<div class="slot"><span class="small">${label}, sealed</span><div class="box sealed tint fine" aria-label="sealed">sealed</div></div>`;
+    return `<div class="slot"><span class="small">${label}, sealed</span><div class="box sealed tint fine">sealed</div></div>`;
   };
   const show = mode => {
     const m = modes[mode];

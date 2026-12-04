@@ -1,9 +1,8 @@
 /* nook design tokens. The one source for colour, type, space and the
    security tint; brand.html documents every value here.
 
-   Idea: a security envelope. The tint pattern hides what is inside, the
-   window shows only what nook prints, and the vermilion marks the one thing
-   that matters: the secret.
+   Idea: a security envelope. The grey tint hides what is inside, the window
+   shows only what nook prints, and one orange marks what matters.
 
    Theme: the page follows the system light or dark preference. The
    <meta name="color-scheme"> in each page's head carries a reader's override
@@ -15,39 +14,35 @@
 :root {
   color-scheme: light dark;
 
-  /* Colour pairs: paper, ink, envelope blue, vermilion. */
-  --paper-light: #ffffff;       --paper-dark: #0c1130;
-  --ink-light: #14163a;         --ink-dark: #e9ecf8;
-  --muted-light: #565b7e;       --muted-dark: #a6abcb;
-  --blue-light: #2433a6;        --blue-dark: #9aa6ff;
-  --tint-light: #2433a6;        --tint-dark: #36449f;
-  --window-light: #ffffff;      --window-dark: #151b45;
-  --wash-light: #eef0fb;        --wash-dark: #131940;
-  --rule-light: #d6d9ec;        --rule-dark: #2b3270;
-  --void-light: #d93a22;        --void-dark: #ff6a4e;
-  --void-text-light: #b42f1a;   --void-text-dark: #ff8c75;
-  --on-blue-light: #ffffff;     --on-blue-dark: #0c1130;
-  /* Terminal: the CLI's terminal view paints kinds cyan, magenta, yellow, blue. */
-  --term-card-light: #9c2f93;   --term-card-dark: #f08be4;
-  --term-note-light: #8a5d00;   --term-note-dark: #e9bb4c;
-  --term-other-light: #3f6386;  --term-other-dark: #9dbbd8;
+  /* Colour pairs: greys do the work, orange is the one accent.
+     Text colours pass 4.5:1 on paper and wash in both themes. */
+  --paper-light: #ffffff;       --paper-dark: #121212;
+  --ink-light: #161616;         --ink-dark: #ececec;
+  --muted-light: #5c5c5c;       --muted-dark: #a3a3a3;
+  --accent-light: #c2410c;      --accent-dark: #ff8a3d;
+  --on-accent-light: #ffffff;   --on-accent-dark: #121212;
+  --tint-light: #8f8f8f;        --tint-dark: #3a3a3a;
+  --window-light: #ffffff;      --window-dark: #1c1c1c;
+  --wash-light: #f3f3f3;        --wash-dark: #1a1a1a;
+  --rule-light: #dcdcdc;        --rule-dark: #333333;
 
   /* Used colours: light first; the blocks below switch them. */
   --paper: var(--paper-light);
   --ink: var(--ink-light);
   --muted: var(--muted-light);
-  --blue: var(--blue-light);
+  --accent: var(--accent-light);
+  --on-accent: var(--on-accent-light);
   --tint: var(--tint-light);
   --window: var(--window-light);
   --wash: var(--wash-light);
   --rule: var(--rule-light);
-  --void: var(--void-light);
-  --void-text: var(--void-text-light);
-  --on-blue: var(--on-blue-light);
-  --term-card: var(--term-card-light);
-  --term-note: var(--term-note-light);
-  --term-other: var(--term-other-light);
-  --term-site: var(--blue);
+
+  /* Terminal: the CLI paints kinds in four ANSI colours; on the web the
+     word carries the kind, so only site, the common one, takes the accent. */
+  --term-site: var(--accent);
+  --term-card: var(--ink);
+  --term-note: var(--muted);
+  --term-other: var(--muted);
   --term-dim: var(--muted);
 
   /* Type: Schibsted Grotesk for words, IBM Plex Mono for what you type. */
@@ -87,17 +82,12 @@
     --paper: var(--paper-dark);
     --ink: var(--ink-dark);
     --muted: var(--muted-dark);
-    --blue: var(--blue-dark);
+    --accent: var(--accent-dark);
+    --on-accent: var(--on-accent-dark);
     --tint: var(--tint-dark);
     --window: var(--window-dark);
     --wash: var(--wash-dark);
     --rule: var(--rule-dark);
-    --void: var(--void-dark);
-    --void-text: var(--void-text-dark);
-    --on-blue: var(--on-blue-dark);
-    --term-card: var(--term-card-dark);
-    --term-note: var(--term-note-dark);
-    --term-other: var(--term-other-dark);
   }
 }
 
@@ -107,17 +97,12 @@
     --paper: light-dark(var(--paper-light), var(--paper-dark));
     --ink: light-dark(var(--ink-light), var(--ink-dark));
     --muted: light-dark(var(--muted-light), var(--muted-dark));
-    --blue: light-dark(var(--blue-light), var(--blue-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --on-accent: light-dark(var(--on-accent-light), var(--on-accent-dark));
     --tint: light-dark(var(--tint-light), var(--tint-dark));
     --window: light-dark(var(--window-light), var(--window-dark));
     --wash: light-dark(var(--wash-light), var(--wash-dark));
     --rule: light-dark(var(--rule-light), var(--rule-dark));
-    --void: light-dark(var(--void-light), var(--void-dark));
-    --void-text: light-dark(var(--void-text-light), var(--void-text-dark));
-    --on-blue: light-dark(var(--on-blue-light), var(--on-blue-dark));
-    --term-card: light-dark(var(--term-card-light), var(--term-card-dark));
-    --term-note: light-dark(var(--term-note-light), var(--term-note-dark));
-    --term-other: light-dark(var(--term-other-light), var(--term-other-dark));
   }
 }
 
