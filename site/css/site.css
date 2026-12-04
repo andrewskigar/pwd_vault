@@ -1,17 +1,18 @@
 /* VOICE   work tool for careful people: plain, exact, a little dry
    IDEA    a security envelope: tint hides, a window shows what is printed
    PICTURE the envelope band, a tinted field with a terminal in its window
-   COLOUR  greys: white paper, near-black ink, grey tint; one orange accent
+   COLOUR  greys do the work; one orange, used sparingly
    TYPE    Schibsted Grotesk 800 for titles, 400 for text; IBM Plex Mono
-   LAYOUT  title across the top, the envelope band full-bleed beneath it;
-           on a phone: title, envelope, install, in that order */
+   LAYOUT  one left edge for all text; objects (windows, code, buttons) sit
+           beside or below it; sections part by space, not rules */
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 var(--size-body)/1.55 var(--sans); font-size-adjust: from-font; overflow-x: clip; }
 img, svg { max-width: 100%; }
-a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
-a:hover { text-decoration-thickness: 2px; }
+/* Links are ink with a quiet underline; the accent is kept for what matters. */
+a { color: var(--ink); text-decoration-color: var(--edge); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-color: currentColor; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 h1, h2, h3 { margin: 0; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; font-weight: 800; }
 h1 { font-size: var(--size-display); }
@@ -22,27 +23,35 @@ code, kbd, pre { font-family: var(--mono); font-size: 0.92em; }
 code { overflow-wrap: anywhere; }
 .small { font-size: var(--size-small); color: var(--muted); }
 .vh:where(:not(:focus-within, :active)) { position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; border: 0 !important; white-space: nowrap !important; }
-.skip:focus-within, .skip:active { position: fixed; z-index: 10; top: var(--s2); left: var(--s2); padding: var(--s2) var(--s4); background: var(--paper); color: var(--accent); border: 2px solid var(--accent); border-radius: var(--radius-control); }
+.skip:focus-within, .skip:active { position: fixed; z-index: 10; top: var(--s2); left: var(--s2); padding: var(--s2) var(--s4); background: var(--paper); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--radius-control); }
 
-/* Layout */
-.band { padding: clamp(40px, 6vw, var(--s9)) max(5vw, 16px); }
+/* Layout: bands stack; text shares one left edge. */
+.band { padding: clamp(48px, 7vw, var(--s9)) max(5vw, 16px); }
 .wrap { max-width: var(--page); margin-inline: auto; }
 .stack > * + * { margin-top: var(--s4); }
-.rule { border-top: var(--rule-heavy) solid var(--ink); }
-.cols { display: grid; gap: var(--s6) var(--s7); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.ctas { display: flex; flex-wrap: wrap; gap: var(--s3); }
+/* A section opens with its heading and one paragraph, stacked, left. */
+.sec-head { display: grid; gap: var(--s3); margin-bottom: var(--s7); }
+.sec-head p { color: var(--muted); }
 
 /* Header and footer */
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4) max(5vw, 16px); border-bottom: var(--rule-hair) solid var(--rule); }
 .top nav { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); margin-left: auto; }
-.top nav a { color: var(--ink); text-decoration: none; padding-block: var(--s2); }
-.top nav a:hover { color: var(--accent); text-decoration: underline; }
+.top nav a { text-decoration: none; padding-block: var(--s2); }
+.top nav a:hover { text-decoration: underline; }
 .logo { display: inline-flex; color: var(--ink); }
 .logo svg { height: 28px; width: auto; }
+.foot { padding: var(--s7) max(5vw, 16px) var(--s6); border-top: var(--rule-hair) solid var(--rule); }
+.foot .wrap { display: grid; gap: var(--s5) var(--s7); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.foot ul { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+.foot li { padding-block: 3px; }
+.foot a { color: var(--muted); text-decoration: none; }
+.foot a:hover { color: var(--ink); text-decoration: underline; }
 
 /* Theme button: shows the scheme in use, offers the other one. Which icon
    shows is decided in CSS from the same signals as color-scheme. */
-.theme { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--muted); border-radius: var(--radius-control); background: transparent; color: var(--ink); cursor: pointer; }
-.theme:hover { border-color: var(--accent); color: var(--accent); }
+.theme { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--edge); border-radius: var(--radius-control); background: transparent; color: var(--ink); cursor: pointer; }
+.theme:hover { background: var(--wash); }
 .theme svg { width: 20px; height: 20px; }
 .theme .when-dark { display: none; }
 :root[data-theme="dark"]:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme .when-dark,
@@ -53,10 +62,6 @@ code { overflow-wrap: anywhere; }
   :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .theme .when-dark { display: contents; }
   :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .theme .when-light { display: none; }
 }
-.foot { padding: var(--s7) max(5vw, 16px) var(--s6); border-top: var(--rule-heavy) solid var(--ink); }
-.foot .wrap { display: grid; gap: var(--s5) var(--s7); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
-.foot ul { list-style: none; margin: var(--s2) 0 0; padding: 0; }
-.foot li { padding-block: 3px; }
 
 /* Logo: the symbols read --arch, --cursor and --word, so a parent can recolour them */
 .mono { --arch: currentColor; --cursor: currentColor; }
@@ -65,27 +70,21 @@ code { overflow-wrap: anywhere; }
 .tint { position: relative; isolation: isolate; }
 .tint::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tint); -webkit-mask: var(--tint-img) 0 0 / 40px 20px repeat; mask: var(--tint-img) 0 0 / 40px 20px repeat; }
 .tint.fine::before { -webkit-mask-size: 24px 12px; mask-size: 24px 12px; }
-.perf { height: 0; border-top: 2px dashed var(--paper); opacity: 0.9; }
+/* Envelope: a full-bleed tint band that holds windows. */
+.envelope { padding: clamp(32px, 5vw, 72px) max(5vw, 16px); }
 
-/* Buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s5); border-radius: var(--radius-control); border: 2px solid var(--accent); font: 600 1rem/1 var(--sans); text-decoration: none; cursor: pointer; background: var(--accent); color: var(--on-accent); }
-.btn:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); text-decoration: none; }
-.btn.ghost { background: transparent; color: var(--accent); }
-.btn.ghost:hover { background: var(--wash); }
-.btn:active { transform: translateY(1px); }
+/* Window: the one surface for anything shown inside the envelope or on
+   paper: terminal output, the vault, install steps, logo specimens.
+   Parts: an optional .window-bar on top, a body, an optional .side panel. */
+.window { margin: 0; background: var(--window); color: var(--ink); border: var(--rule-hair) solid var(--rule); border-radius: var(--radius-window); overflow: hidden; }
+.window-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s4); padding: var(--s2) var(--s5); border-bottom: var(--rule-hair) solid var(--rule); background: var(--wash); font-size: var(--size-small); color: var(--muted); }
+.window-body { padding: var(--s5); }
+.window pre { margin: 0; padding: var(--s5); overflow-x: auto; font-size: 0.875rem; line-height: 1.6; }
+.window-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); }
+.side { display: grid; align-content: start; gap: var(--s3); padding: var(--s5); border-left: var(--rule-hair) solid var(--rule); background: var(--wash); }
+.side h2 { font-size: 1.375rem; letter-spacing: -0.01em; }
 
-/* Command line to copy */
-.cmd { position: relative; display: flex; align-items: stretch; border: 2px solid var(--ink); border-radius: var(--radius-control); background: var(--window); max-width: 640px; }
-.cmd pre { margin: 0; padding: var(--s3) var(--s4); flex: 1; overflow-x: auto; font-size: 0.95rem; line-height: 1.6; }
-.cmd pre::before { content: "$ "; color: var(--muted); }
-.cmd button { flex: none; min-width: 76px; border: 0; border-left: 2px solid var(--ink); background: transparent; color: var(--ink); font: 600 0.9rem var(--sans); cursor: pointer; border-radius: 0 4px 4px 0; }
-.cmd button:hover { background: var(--wash); }
-.tip { position: absolute; right: 0; bottom: calc(100% + 6px); padding: 3px 8px; border-radius: 4px; background: var(--ink); color: var(--paper); font: 600 var(--size-small) var(--sans); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
-.tip:not(:empty) { opacity: 1; }
-
-/* Terminal window: the envelope's window */
-.term { background: var(--window); color: var(--ink); border-radius: var(--radius-window); border: var(--rule-hair) solid var(--rule); box-shadow: 0 0 0 6px color-mix(in srgb, var(--window) 55%, transparent); overflow: hidden; }
-.term pre { margin: 0; padding: var(--s5); overflow-x: auto; font-size: 0.875rem; line-height: 1.6; }
+/* Terminal text, as nook's terminal view draws it */
 .term .p { color: var(--muted); user-select: none; }
 .term .c { font-weight: 600; }
 .term .d { color: var(--term-dim); }
@@ -96,20 +95,41 @@ code { overflow-wrap: anywhere; }
 .k-note { color: var(--term-note); }
 .k-other { color: var(--term-other); }
 
-/* Callouts */
-.note { border-left: var(--rule-heavy) solid var(--ink); padding: var(--s1) 0 var(--s1) var(--s4); }
+/* Buttons: one primary per view, in the accent; the rest are ghosts. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s5); border-radius: var(--radius-control); border: 1px solid var(--accent); font: 600 1rem/1 var(--sans); text-decoration: none; cursor: pointer; background: var(--accent); color: var(--on-accent); }
+.btn:hover { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--edge); }
+.btn.ghost:hover { background: var(--wash); }
+.btn:active { transform: translateY(1px); }
+
+/* Command line to copy */
+.cmd { position: relative; display: flex; align-items: stretch; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--window); max-width: 640px; }
+.cmd pre { margin: 0; padding: var(--s3) var(--s4); flex: 1; overflow-x: auto; font-size: 0.95rem; line-height: 1.6; }
+.cmd pre::before { content: "$ "; color: var(--muted); }
+.cmd button { flex: none; min-width: 76px; border: 0; border-left: 1px solid var(--edge); background: transparent; color: var(--ink); font: 600 0.9rem var(--sans); cursor: pointer; border-radius: 0 5px 5px 0; }
+.cmd button:hover { background: var(--wash); }
+.cmd + .cmd { margin-top: var(--s2); }
+.tip { position: absolute; right: 0; bottom: calc(100% + 6px); padding: 3px 8px; border-radius: 4px; background: var(--ink); color: var(--paper); font: 600 var(--size-small) var(--sans); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.tip:not(:empty) { opacity: 1; }
+
+/* Callouts: a note's bar is grey, a limitation's is the accent. */
+.note { border-left: var(--rule-heavy) solid var(--edge); padding: var(--s1) 0 var(--s1) var(--s4); }
 .note.limit { border-color: var(--accent); }
 
-/* Kind tags, as the CLI colours them */
-.kind { display: inline-block; font: 500 0.8125rem/1 var(--mono); padding: 4px 7px; border: 1px solid currentColor; border-radius: 3px; }
+/* Kind tags */
+.kind { display: inline-block; font: 500 0.8125rem/1 var(--mono); padding: 4px 7px; border: 1px solid var(--rule); border-radius: 3px; color: var(--muted); }
 
-/* Tables */
+/* Tables and row lists: hairlines only */
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; vertical-align: top; padding: var(--s2) var(--s4) var(--s2) 0; border-bottom: var(--rule-hair) solid var(--rule); }
-th { font-weight: 700; border-bottom: 2px solid var(--ink); }
+th { font-weight: 700; }
 td code { white-space: nowrap; }
 
+@media (max-width: 56.25em) {
+  .window-split { grid-template-columns: minmax(0, 1fr); }
+  .side { border-left: 0; border-top: var(--rule-hair) solid var(--rule); }
+}
 @media (max-width: 37.5em) {
   .top nav { order: 3; margin-left: 0; width: 100%; }
   .top .theme { margin-left: auto; }
@@ -117,7 +137,7 @@ td code { white-space: nowrap; }
 }
 @media (forced-colors: active) {
   .tint::before { display: none; }
-  .btn, .theme, .cmd button { border: 2px solid ButtonText; }
+  .btn, .theme, .cmd, .window { border: 1px solid CanvasText; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

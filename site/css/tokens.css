@@ -14,7 +14,8 @@
 :root {
   color-scheme: light dark;
 
-  /* Colour pairs: greys do the work, orange is the one accent.
+  /* Colour pairs: greys do the work, orange is the one accent, used sparingly:
+     the primary button, the logo cursor, focus and limitations.
      Text colours pass 4.5:1 on paper and wash in both themes. */
   --paper-light: #ffffff;       --paper-dark: #121212;
   --ink-light: #161616;         --ink-dark: #ececec;
@@ -25,6 +26,8 @@
   --window-light: #ffffff;      --window-dark: #1c1c1c;
   --wash-light: #f3f3f3;        --wash-dark: #1a1a1a;
   --rule-light: #dcdcdc;        --rule-dark: #333333;
+  /* Edges of things you press: 3:1 against paper, as WCAG asks of controls. */
+  --edge-light: #8a8a8a;        --edge-dark: #6b6b6b;
 
   /* Used colours: light first; the blocks below switch them. */
   --paper: var(--paper-light);
@@ -36,11 +39,12 @@
   --window: var(--window-light);
   --wash: var(--wash-light);
   --rule: var(--rule-light);
+  --edge: var(--edge-light);
 
   /* Terminal: the CLI paints kinds in four ANSI colours; on the web the
-     word carries the kind, so only site, the common one, takes the accent. */
-  --term-site: var(--accent);
-  --term-card: var(--ink);
+     word carries the kind, so all four stay muted and the accent stays free. */
+  --term-site: var(--muted);
+  --term-card: var(--muted);
   --term-note: var(--muted);
   --term-other: var(--muted);
   --term-dim: var(--muted);
@@ -88,6 +92,7 @@
     --window: var(--window-dark);
     --wash: var(--wash-dark);
     --rule: var(--rule-dark);
+    --edge: var(--edge-dark);
   }
 }
 
@@ -103,6 +108,7 @@
     --window: light-dark(var(--window-light), var(--window-dark));
     --wash: light-dark(var(--wash-light), var(--wash-dark));
     --rule: light-dark(var(--rule-light), var(--rule-dark));
+    --edge: light-dark(var(--edge-light), var(--edge-dark));
   }
 }
 

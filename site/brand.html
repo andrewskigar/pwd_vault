@@ -14,45 +14,39 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/site.css">
 <style>
-/* Page-only layout for the brand reference; every value comes from tokens.css. */
-.intro { display: grid; gap: var(--s6) var(--s8); grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; }
-.intro .tint { min-height: 260px; display: grid; place-items: center; border-radius: 2px; }
-.intro .tint .term { padding: var(--s6) var(--s7); }
-.intro .tint svg { width: min(260px, 60vw); height: auto; display: block; }
-.sec { display: grid; gap: var(--s5) var(--s8); grid-template-columns: minmax(0, 300px) minmax(0, 1fr); padding-top: var(--s5); }
+/* Page-only layout for the brand reference. Components come from
+   css/site.css and every value from css/tokens.css. */
+.intro { display: grid; gap: var(--s5); }
+.intro h1 { max-width: 14ch; }
+.logo-window .window-body { display: grid; place-items: center; min-height: 220px; }
+.logo-window svg { width: min(280px, 64vw); height: auto; display: block; }
 .sec + .sec { margin-top: var(--s9); }
-.sec > header p { margin-top: var(--s3); color: var(--muted); }
 .tiles { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
-.tile { border: var(--rule-hair) solid var(--rule); padding: var(--s5); display: grid; gap: var(--s3); align-content: start; }
+.tile { padding: var(--s5); display: grid; gap: var(--s3); align-content: start; background: var(--window); border: var(--rule-hair) solid var(--rule); border-radius: var(--radius-window); }
 .tile .art { min-height: 120px; display: grid; place-items: center; }
 .tile.ink { background: var(--ink); color: var(--paper); border-color: var(--ink); --arch: var(--paper); --cursor: var(--accent); --word: var(--paper); }
 .build { width: 100%; max-width: 360px; height: auto; }
 .build text { font: 500 1.4px var(--mono); fill: var(--muted); }
 .dont .art { position: relative; }
-.dont .art::after { content: ""; position: absolute; inset: 20% 30%; background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); pointer-events: none; }
+.dont .art::after { content: ""; position: absolute; inset: 20% 30%; background: linear-gradient(to top right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); pointer-events: none; }
 .sw { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: var(--s2) var(--s4); align-items: center; padding-block: var(--s3); border-bottom: var(--rule-hair) solid var(--rule); }
-.sw i { width: 56px; height: 40px; border: var(--rule-hair) solid var(--rule); }
+.sw i { width: 56px; height: 40px; border: var(--rule-hair) solid var(--rule); border-radius: 3px; }
 .sw b { display: block; font-weight: 700; }
 .sw code { color: var(--muted); font-size: 0.8125rem; }
-.sw .ratio { font: 500 0.875rem var(--mono); white-space: nowrap; text-align: right; }
-.sw .ratio.low { color: var(--accent); }
+.sw .ratio { font: 500 0.875rem var(--mono); white-space: nowrap; text-align: right; color: var(--muted); }
 .spec > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--s4); align-items: baseline; padding-block: var(--s4); border-bottom: var(--rule-hair) solid var(--rule); }
 .spec .lab { font-size: var(--size-small); color: var(--muted); }
 .space div { display: flex; align-items: center; gap: var(--s4); padding-block: 3px; font: 500 0.8125rem var(--mono); color: var(--muted); }
-.space span { height: 14px; background: var(--ink); flex: none; }
-.pair { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
-.pair > div { padding: var(--s4); border-top: var(--rule-heavy) solid var(--ink); background: var(--wash); }
-.pair > div.no { border-color: var(--accent); }
-.pair .lab { font-weight: 700; margin-bottom: var(--s2); }
-.demo { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
-.swatch-band { height: 96px; }
-@media (max-width: 56.25em) {
-  .intro, .sec { grid-template-columns: minmax(0, 1fr); }
-}
+.space span { height: 14px; background: var(--muted); flex: none; border-radius: 2px; }
+.pair { display: grid; gap: var(--s4) var(--s6); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.pair .lab { font-weight: 700; margin-bottom: var(--s1); }
+.row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.swatch-band { height: 96px; border-radius: var(--radius-window); overflow: hidden; }
 @media (max-width: 37.5em) {
   .spec > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 }
 </style>
+
 </head>
 <body>
 <a class="skip vh" href="#content">Skip to main content</a>
@@ -76,15 +70,21 @@
       <p>nook keeps passwords the way a bank posts a PIN: in a security envelope. The grey tint hides what is inside, a window shows only what nook prints, and one orange mark stands for the secret itself. Everything on this page is a token in <code>site/css/tokens.css</code> or a file in <code>site/img/</code>.</p>
       <p class="small">Version 0.1, December 2026. Proposal; nothing here is released.</p>
     </div>
-    <div class="tint"><div class="term"><svg viewBox="0 0 126 32" role="img" aria-label="nook logo"><use href="#lockup"/></svg></div></div>
   </div>
 </section>
 
-<section class="band" style="padding-top:0">
+<section class="tint envelope">
+  <div class="wrap window logo-window">
+    <div class="window-bar"><span>img/logo.svg</span><span>mark and wordmark</span></div>
+    <div class="window-body"><svg viewBox="0 0 126 32" role="img" aria-label="nook logo"><use href="#lockup"/></svg></div>
+  </div>
+</section>
+
+<section class="band">
 <div class="wrap">
 
-  <div class="sec rule" id="logo">
-    <header><h2>Logo</h2><p>An arch with a block cursor inside it. The arch is the nook, a niche in a wall, and also the letter n. The cursor is the thing kept there: what you type at a terminal.</p></header>
+  <div class="sec" id="logo">
+    <header class="sec-head"><h2>Logo</h2><p>An arch with a block cursor inside it. The arch is the nook, a niche in a wall, and also the letter n. The cursor is the thing kept there: what you type at a terminal.</p></header>
     <div class="stack">
       <div class="tiles">
         <div class="tile"><div class="art"><svg class="build" viewBox="-6 -4 44 38" role="img" aria-label="Construction of the mark on a 32-unit grid">
@@ -110,27 +110,26 @@
     </div>
   </div>
 
-  <div class="sec rule" id="colour">
-    <header><h2>Colour</h2><p>Greys do the work: paper, ink, a muted grey and the tint. One orange marks what matters: the cursor, links and buttons, focus, and limitations. Night swaps paper and ink and keeps the same idea. The ratio column is measured live against the paper in the theme you are viewing.</p></header>
+  <div class="sec" id="colour">
+    <header class="sec-head"><h2>Colour</h2><p>Greys do the work: paper, ink, a muted grey, the tint and hairlines. One orange, used sparingly: the primary button, the logo's cursor, the focus ring and limitations. Links are ink with a grey underline. Night swaps paper and ink and keeps the same idea. The ratio column is measured live against the paper in the theme you are viewing.</p></header>
     <div>
       <div id="swatches"></div>
       <h3 style="margin-top:var(--s7)">Terminal kinds</h3>
-      <p style="margin-top:var(--s2)">nook's terminal view colours each entry kind in ANSI (cyan, magenta, yellow, blue). On the web the word carries the kind, so only site, the most common, takes the accent:</p>
-      <div class="demo" style="margin-top:var(--s4)"><span class="kind k-site">site</span><span class="kind k-card">card</span><span class="kind k-note">note</span><span class="kind k-other">other</span></div>
-      <div id="kinds"></div>
+      <p style="margin-top:var(--s2)">nook's terminal view colours each entry kind in ANSI (cyan, magenta, yellow, blue). On the web the word carries the kind, so all four stay muted and the accent stays free:</p>
+      <div class="row" style="margin-top:var(--s4)"><span class="kind k-site">site</span><span class="kind k-card">card</span><span class="kind k-note">note</span><span class="kind k-other">other</span></div>
     </div>
   </div>
 
-  <div class="sec rule" id="tint">
-    <header><h2>Security tint</h2><p>Two families of crossing waves on a 40 × 20 tile, the pattern printed inside envelopes so nobody reads the letter through the paper.</p></header>
+  <div class="sec" id="tint">
+    <header class="sec-head"><h2>Security tint</h2><p>Two families of crossing waves on a 40 × 20 tile, the pattern printed inside envelopes so nobody reads the letter through the paper.</p></header>
     <div class="stack">
       <div class="tiles"><div class="tint swatch-band"></div><div class="tint fine swatch-band"></div></div>
       <p>Use it as a field that runs to the edges of the screen, never as a texture behind words. Text sits on paper or inside a window cut into the tint. The fine tile (24 × 12) is for objects under about 200 px. It is a CSS mask filled with <code>--tint</code>, so it follows the theme; <code>img/tint.svg</code> is the same tile for other tools.</p>
     </div>
   </div>
 
-  <div class="sec rule" id="type">
-    <header><h2>Type</h2><p>Schibsted Grotesk for everything you read, a sturdy newspaper grotesk. IBM Plex Mono only for what you type or nook prints. Four sizes, no more.</p></header>
+  <div class="sec" id="type">
+    <header class="sec-head"><h2>Type</h2><p>Schibsted Grotesk for everything you read, a sturdy newspaper grotesk. IBM Plex Mono only for what you type or nook prints. Four sizes, no more.</p></header>
     <div class="spec">
       <div><span class="lab">Display<br>clamp 40–68 px, 800</span><span style="font:800 var(--size-display)/1.05 var(--sans);letter-spacing:-.02em">One file, one password</span></div>
       <div><span class="lab">Title<br>28–40 px, 800</span><span style="font:800 var(--size-title)/1.05 var(--sans);letter-spacing:-.02em">How the vault is sealed</span></div>
@@ -140,45 +139,45 @@
     </div>
   </div>
 
-  <div class="sec rule" id="space">
-    <header><h2>Space and shape</h2><p>A 4 px grid. Paper has square corners; things you press get 6 px, windows get 10 px. Rules: a 1 px hairline between rows, a 3 px ink rule to open a section.</p></header>
+  <div class="sec" id="space">
+    <header class="sec-head"><h2>Space and shape</h2><p>A 4 px grid. Paper has square corners; things you press get 6 px, windows get 10 px. Rules: a 1 px hairline between rows, a 3 px ink rule to open a section.</p></header>
     <div class="space" id="spaces"></div>
   </div>
 
-  <div class="sec rule" id="parts">
-    <header><h2>Components</h2><p>Few parts, each doing one job. Copy buttons write to the clipboard and say so.</p></header>
+  <div class="sec" id="parts">
+    <header class="sec-head"><h2>Components</h2><p>Few parts, each doing one job. Copy buttons write to the clipboard and say so.</p></header>
     <div class="stack" style="--gap:var(--s5)">
-      <div class="demo"><a class="btn" href="#parts">Build from source</a><a class="btn ghost" href="#parts">Read the security model</a></div>
+      <div class="row"><a class="btn" href="#parts">Build from source</a><a class="btn ghost" href="#parts">Read the security model</a></div>
       <div class="cmd"><pre id="c1">go install ./cmd/nook</pre><button type="button" command="--copy" commandfor="c1">Copy<span class="vh"> the install command</span></button><span class="tip" role="status"></span></div>
-      <div class="term" aria-label="Terminal example"><pre><span class="p">$ </span><span class="c">nook get github</span>
+      <div class="window term"><div class="window-bar"><span>Terminal</span></div><pre><span class="p">$ </span><span class="c">nook get github</span>
 <span class="b">github</span>  <span class="k-site">site</span>
 <span class="d">────────────────────────────────</span>
 <span class="d">Username</span>  alice
 <span class="d">Password</span>  <span class="d">••••••••</span>
 <span class="d">URL</span>       <span class="u">https://github.com</span>
 <span class="d">Expires</span>   2027-01-31  <span class="k-note">in 11 days</span></pre></div>
-      <p class="note">A note adds a fact the reader needs next. Its bar is ink.</p>
+      <p class="note">A note adds a fact the reader needs next. Its bar is grey.</p>
       <p class="note limit">A limitation says what nook does not protect against. Its bar is orange, and it sits beside the claim it qualifies.</p>
       <div class="scroll"><table><thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>audit</code></td><td>find reused or short passwords and expired entries, offline</td></tr><tr><td><code>generate</code></td><td>print a random password or passphrase</td></tr></tbody></table></div>
-      <div class="tint" style="padding:var(--s5) 0"><div class="perf"></div></div>
-      <p class="small">Above: a perforation, the dashed tear line along the top of a tint band.</p>
+      <div class="tint envelope" style="border-radius:var(--radius-window)"><div class="window"><div class="window-bar"><span>Window bar: what this shows</span><span>a detail</span></div><div class="window-split"><div class="window-body"><p>The body holds output, steps or a specimen.</p></div><div class="side"><h2>Side panel</h2><p>The caption, top-aligned, on the wash.</p></div></div></div></div>
+      <p class="small">Above: the window on the envelope. It is the only surface for things shown on the tint, and the same window is used on paper.</p>
     </div>
   </div>
 
-  <div class="sec rule" id="voice">
-    <header><h2>Voice</h2><p>Write like the README: plain, specific, and honest about limits. The people reading are deciding whether to trust nook with every password they have.</p></header>
+  <div class="sec" id="voice">
+    <header class="sec-head"><h2>Voice</h2><p>Write like the README: plain, specific, and honest about limits. The people reading are deciding whether to trust nook with every password they have.</p></header>
     <div class="stack">
       <div class="pair">
-        <div><p class="lab">Say what it does</p><p>Copies the password and clears the clipboard after 30 seconds.</p></div>
-        <div class="no"><p class="lab">Not</p><p>Seamless, secure clipboard integration.</p></div>
+        <div class="note"><p class="lab">Say what it does</p><p>Copies the password and clears the clipboard after 30 seconds.</p></div>
+        <div class="note limit"><p class="lab">Not</p><p>Seamless, secure clipboard integration.</p></div>
       </div>
       <div class="pair">
-        <div><p class="lab">Put the limit beside the claim</p><p>While the vault is unlocked, a process running as you can still get the key, as with ssh-agent.</p></div>
-        <div class="no"><p class="lab">Not</p><p>Military-grade, unbreakable encryption.</p></div>
+        <div class="note"><p class="lab">Put the limit beside the claim</p><p>While the vault is unlocked, a process running as you can still get the key, as with ssh-agent.</p></div>
+        <div class="note limit"><p class="lab">Not</p><p>Military-grade, unbreakable encryption.</p></div>
       </div>
       <div class="pair">
-        <div><p class="lab">Quote the binary exactly</p><p><code>Added "github"</code>, captured from a real run.</p></div>
-        <div class="no"><p class="lab">Not</p><p>Output written by hand to look right.</p></div>
+        <div class="note"><p class="lab">Quote the binary exactly</p><p><code>Added "github"</code>, captured from a real run.</p></div>
+        <div class="note limit"><p class="lab">Not</p><p>Output written by hand to look right.</p></div>
       </div>
       <p>Also: no slogans, emoji or exclamation marks; sentence case everywhere; the product is always lowercase <b>nook</b>, even at the start of a sentence; use the terms in CONTEXT.md (vault, entry, vault key, sealed, unlock agent).</p>
     </div>
@@ -203,16 +202,15 @@
     ["--paper", "Paper", "page ground"],
     ["--ink", "Ink", "text, rules, logo word"],
     ["--muted", "Muted ink", "captions, dim terminal text"],
-    ["--accent", "Orange", "links, buttons, logo cursor, focus ring, limitation bar; text on it is --on-accent"],
+    ["--accent", "Orange", "primary button, logo cursor, focus ring, limitation bar; text on it is --on-accent"],
     ["--tint", "Tint", "security pattern only"],
     ["--wash", "Wash", "quiet panels, hover"],
     ["--rule", "Rule", "hairlines between rows"],
+    ["--edge", "Edge", "borders of buttons and command boxes, 3:1 on paper"],
     ["--window", "Window", "terminal and panel surfaces"]
   ];
-  const kinds = [["--term-site", "site"], ["--term-card", "card"], ["--term-note", "note"], ["--term-other", "other"]];
   const row = ([v, name, role]) => `<div class="sw"><i style="background:var(${v})"></i><span><b>${name}</b><code>${v}</code> · <span class="small">${role}</span></span><span class="ratio" data-v="${v}"></span></div>`;
   document.getElementById("swatches").innerHTML = colours.map(row).join("");
-  document.getElementById("kinds").innerHTML = kinds.map(([v, k]) => row([v, k, "kind colour"])).join("");
   document.getElementById("spaces").innerHTML = [4, 8, 12, 16, 24, 32, 48, 72, 112].map((px, i) => `<div><span style="width:${px}px"></span>--s${i + 1} · ${px}px</div>`).join("");
 
   const probe = document.createElement("i");
