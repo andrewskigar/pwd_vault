@@ -5,3 +5,7 @@
 # cmd/nook itself is not ignored
 /nook
 /nook.exe
+
+# Release builds (scripts/build-release.sh <version> dist); ignored so a
+# second run in the same checkout still sees a clean tree
+/dist/
